@@ -22,9 +22,9 @@ macOS, use `source .venv/bin/activate`. From the repository root, install the
 package and development tools, print the example plan, and run the test suite.
 
 ```sh
-python -m pip install -e ".[dev]"
-python -m gmcs configs/example.yaml
-python -m pytest
+python3 -m pip install -e ".[dev]"
+python3 -m gmcs configs/example.yaml
+python3 -m pytest
 ```
 
 The example prints six JSON records, one per line, covering two replicates and
