@@ -1,82 +1,72 @@
 # GMCS
 
-GMCS is an academic multi-agent learning research project using an original fictional
-grid-based strategy game as a controlled experimental environment. Its objective is to
-compare decentralized, centralized and hierarchical decision-making while preserving
-the same underlying game dynamics and measuring relevant differences in information
-access, coordination, learning and execution costs.
+GMCS is an academic research project for comparing decentralized, centralized and
+hierarchical decision-making in a fictional grid-based strategy game. The initial
+release produces a **paired trial plan**. Each replicate assigns the same scenario
+seed to every selected architecture and a separate policy seed to each one.
+The plan contains assignments only. Gameplay and learning are future milestones.
 
-## Status
+## Install and run
 
-**Phase 1: repository foundation only.** Configuration, reproducible random streams,
-package boundaries and tests are implemented. No playable game, terrain generator,
-decision policy, reward formula, trainer, evaluator or renderer exists yet.
+Use Python 3.11 or newer. In a terminal, clone the repository and create an
+isolated Python environment for its dependencies.
 
-## Installation
-
-Python 3.11 or newer is required. From a terminal:
-
-```bash
+```sh
 git clone https://github.com/HThomasH/GMCS.git
 cd GMCS
 python -m venv .venv
 ```
 
-Activate the environment (`source .venv/bin/activate` on Linux/macOS, or
-`.venv\Scripts\Activate.ps1` on Windows PowerShell), then:
+In PowerShell, activate it with `.\.venv\Scripts\Activate.ps1`. On Linux or
+macOS, use `source .venv/bin/activate`. From the repository root, install the
+package and development tools, print the example plan, and run the test suite.
 
-```bash
+```sh
 python -m pip install -e ".[dev]"
+python -m gmcs configs/example.yaml
 python -m pytest
-python -m ruff check .
-python -m build
 ```
 
-For future learning work, install `python -m pip install -e ".[dev,learning]"`.
-Choose the appropriate PyTorch CPU/CUDA distribution for the runtime; the simulation
-does not require or import PyTorch. The project metadata is the dependency source
-of truth. For reported experiments, archive the exact resolved package versions,
-Python version, hardware/backend, Git revision and resolved configuration.
+The example prints six JSON records, one per line, covering two replicates and
+three decision modes. Within each replicate, compare the `scenario_seed` fields
+to check pairing. Edit the YAML to change the grid dimensions, root seed,
+replicate count or modes. Grid dimensions describe the planned game input.
+Generating a plan does not allocate a grid.
+
+For use as a library, install with `python -m pip install .`. The base
+dependencies are NumPy and PyYAML. The `learning` extra declares PyTorch for
+future learning modules (`python -m pip install -e ".[learning]"`).
 
 ## Google Colab
 
-In a Python notebook cell (Python 3.11+ runtime):
+In a fresh Python 3.11+ Colab runtime with repository access, run this cell.
+The editable install makes GMCS available to the notebook kernel. A CPU runtime
+is sufficient.
 
 ```python
 !git clone https://github.com/HThomasH/GMCS.git
 %cd GMCS
 %pip install -e ".[dev]"
-!python -m pytest
 ```
 
-For future learning, use the runtime's compatible PyTorch installation or install the
-learning extra. Restart the notebook runtime if an imported dependency changes.
-The package does not require a display, network access during execution, a GPU,
-or notebook-specific APIs.
-
-## Foundation smoke example
+In a second cell, use the same API as the terminal entry point.
 
 ```python
 from gmcs.config import load_config
-from gmcs.randomness import make_rng
+from gmcs.experiments import plan_trials
 
-config = load_config("configs/base.yaml")
-rng = make_rng(config.seed, "environment/episode/0")
-print(config.decision_mode.value)
-print(rng.integers(0, 100, size=5))
+config = load_config("configs/example.yaml")
+trials = list(plan_trials(config))
+print(trials[0])
 ```
 
-Changing the decision mode is metadata only in this phase. Identical seeds and
-stream names reproduce the same NumPy generator sequence in a fixed software
-environment. Seed different components independently; do not rely on global RNGs.
+## Project map
 
-## Repository map
-
-- `src/gmcs/`: importable research package.
-- `configs/`: versioned YAML experiment configurations.
-- `tests/`: smoke, configuration, randomness and architecture tests.
-- `docs/architecture.md`: responsibilities, dependency directions and design decisions.
-- `docs/game_specification.md`: authoritative future gameplay specification.
-- `AGENTS.md`: permanent development and research integrity guidelines.
-
-Next milestone: specify the game before implementing its state or mechanics.
+| Location | Purpose |
+| --- | --- |
+| [src/gmcs](src/gmcs/) | Typed component interfaces, configuration and reproducible trial planning |
+| [configs/example.yaml](configs/example.yaml) | Complete example experiment |
+| [tests](tests/) | Configuration, component boundaries and headless smoke tests |
+| [Architecture](docs/architecture.md) | Dependency directions, design trade-offs and experimental controls |
+| [Gameplay specification](docs/game_specification.md) | Authoritative home for approved mechanics and open game questions |
+| [Contributor guidelines](AGENTS.md) | Permanent development and research practices |

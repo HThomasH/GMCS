@@ -1,41 +1,37 @@
-# GMCS gameplay specification
+# Gameplay specification
 
-**Status: draft skeleton — no gameplay decisions approved.**
+**Status — foundation draft.** This document owns the semantics of the original
+fictional grid game used in GMCS experiments. A gameplay decision becomes
+authoritative here before a rule, generator or policy relies on it.
 
-This document is the authoritative source for the future original fictional
-grid-based game. All mechanics below remain undecided. Code and tests must follow
-the approved specification; configuration cannot silently define new mechanics.
+## Agreed scope
 
-## Scope and invariants
+The environment is grid-based. Each experiment supplies positive integer row
+and column counts. The example uses an 8 × 8 grid solely as an input to a trial
+plan. The simulator will use the same game dynamics for decentralized,
+centralized and hierarchical decision makers. Each mode's information access
+will be declared explicitly in the experiment protocol.
 
-- Fictional grid-based strategy environment for controlled multi-agent research.
-- The same game rules and state transition semantics apply to all decision modes.
-- Decision architecture is distinct from game mechanics, and observations must
-  expose explicitly authorized information only.
-- Headless execution and seeded repeatability are requirements.
+## Decisions awaiting specification
 
-## Specification sections to resolve
-
-| Section | Required decisions |
+| Area | Question an implementation needs answered |
 | --- | --- |
-| World representation | Grid shape, topology, coordinates, boundaries and state fields |
-| Terrain | Cell types, generation constraints and scenario inputs |
-| Actors and ownership | Actor types, identities, teams, hierarchy if relevant, state attributes |
-| Time | Tick/turn semantics, action timing and ordering |
-| Actions | Intent vocabulary, legal preconditions and invalid-action semantics |
-| Transition rules | Conflicts, interactions, stochasticity, state invariants |
-| Information | Visibility, observation contents, memory and communication |
-| Episode lifecycle | Initial conditions, reset, termination and truncation |
-| Outcomes | Win/loss/draw or other outcome definitions |
-| Configuration | Parameter types, defaults, valid ranges, schema versions |
-| Conformance | Worked examples, boundary cases and exact expected transitions |
+| Grid and initial state | What do coordinates mean? Which cells are adjacent, and what happens at an edge? Which state fields define an initial scenario? |
+| Terrain | Which cell properties exist and which constraints make an input scenario valid? |
+| Actors | What identifies an actor, who can control it, and how is ownership represented? |
+| Timing and actions | Who may act, when are intents collected, and how are conflicts or invalid actions resolved? |
+| Observation | What may each perspective observe, retain and communicate at each decision point? |
+| Randomness | Which events consume random draws, and which events must match across paired trials? |
+| End of episode | Which terminal outcomes exist? How does an externally imposed time limit affect measurement? |
 
-Rewards and scientific evaluation metrics are separate from gameplay outcomes and
-will be defined in dedicated documents once the research protocol is agreed.
+Training objectives and evaluation metrics will refer to named game outcomes.
+They have separate owners in the architecture so changes to a learning objective
+can be studied while keeping game dynamics fixed.
 
-## Change control
+## Accepting a rule
 
-For each approved mechanic, record its semantic rule, data/parameter types,
-units and bounds, edge cases, examples and tests. Change the spec before or
-alongside code changes, and document compatibility and experiment impact.
-Until approved, do not implement gameplay, terrain generation or policies.
+Document the relevant state and inputs, units and valid ranges, the exact
+transition or observation, and the behavior at boundaries. Give at least one
+worked example with an expected result that a deterministic test can check.
+For changes affecting existing experiments, record the specification revision
+and whether earlier results can still be compared.

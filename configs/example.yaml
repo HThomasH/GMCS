@@ -1,0 +1,11 @@
+version: 1
+game:
+  rows: 8
+  columns: 8
+experiment:
+  seed: 42
+  replicates: 2
+  modes:
+    - decentralized
+    - centralized
+    - hierarchical

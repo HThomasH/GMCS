@@ -1,4 +1,5 @@
-# Python and tools
+.venv/
+venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -7,15 +8,10 @@ __pycache__/
 .mypy_cache/
 .coverage
 htmlcov/
+.ipynb_checkpoints/
 build/
 dist/
-.venv/
-venv/
-.ipynb_checkpoints/
-
-# Experiment outputs and local settings
 runs/
-artifacts/
 checkpoints/
 *.pt
 *.pth
@@ -24,5 +20,3 @@ checkpoints/
 !.env.example
 .DS_Store
 Thumbs.db
-.vscode/
-.idea/

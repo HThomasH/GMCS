@@ -1,1 +1,1 @@
-"""GMCS research package; no runtime initialization on import."""
+"""Foundations for controlled experiments in multi-agent decision making."""
