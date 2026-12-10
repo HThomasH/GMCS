@@ -1,0 +1,6 @@
+schema_version: 1
+experiment:
+  seed: 42
+  decision_mode: decentralized
+# Gameplay parameters will be defined in the authoritative game specification.
+gameplay: {}

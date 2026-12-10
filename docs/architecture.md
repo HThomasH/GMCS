@@ -1,40 +1,111 @@
-# GMCS architecture
+# GMCS architecture — Phase 1
 
-GMCS compares where decisions are made in a fictional grid game. A controlled comparison needs a shared world, rules, and measurement procedure. Whether groups also receive different information, compute budgets, or rewards is a separate experimental choice. Record such differences explicitly before interpreting results.
+## Research intent
 
-## Module boundaries
+The independent variable is the decision architecture at execution time:
+decentralized (local decisions), centralized (one joint decision maker), or
+hierarchical (decisions and coordination at multiple levels). These are experimental
+conditions, not implemented algorithms. Training organization is a separate
+variable: centralized training with decentralized execution is possible in principle
+and must not be conflated with centralized execution.
 
-All module names below are relative to `gmcs`. The table specifies ownership and the direction of internal dependencies. External NumPy and PyYAML dependencies are declared in `pyproject.toml`.
+## Package boundaries
 
-| Module | Responsibility and public entry point | Internal imports today |
+Each row names the owning module and its intended interface, **not an implemented
+game API**. Concrete signatures and value types are deferred until the game
+specification is approved.
+
+| Module | Responsibility / prospective boundary | Allowed internal dependencies |
 | --- | --- | --- |
-| `config` | Read a YAML file at the application boundary and return a frozen, typed configuration via `load_config`. | None |
-| `randomness` | Derive a local NumPy generator for a named subsystem and replicate from a root seed. | None |
-| `state` | Own authoritative data records. `Transition` holds the before-state, applied actions, and after-state. The board representation is open. | None |
-| `rules` | `Rules.initial_state` and `Rules.advance` define where state is created and transformed. A future implementation receives game settings at construction. | None |
-| `observations` | `ObservationModel.observe` projects state into the information available to one decision recipient. | None |
-| `policies` | `Policy.decide` takes the recipient's observation and an explicit random generator. The decision type can vary by role. | None |
-| `rewards` | `RewardModel.score` maps a completed transition to feedback. | `state` |
-| `training` | Reserved for future optimization and PyTorch adapters. | None |
-| `evaluation` | Reserved for future experimental comparisons and metrics. | None |
-| `visualization` | `Renderer.render` is an optional read-only consumer of a state snapshot. | None |
-| `__main__` | Headless configuration check, available through `python -m gmcs`. | `config` |
+| `config` | Load validated versioned experiment settings | None |
+| `randomness` | Explicit named NumPy RNG factory | None |
+| `contracts` | Shared passive value types and protocols (future) | None |
+| `environment` | State, ownership, snapshot representation | contracts |
+| `rules` | Validate intents; resolve transitions and termination | contracts, environment |
+| `observations` | Produce authorized observations or messages from state | contracts, environment |
+| `policies` | Map authorized views and policy state to intents | contracts |
+| `rewards` | Map transition/outcomes to learning signal | contracts, environment |
+| `simulation` | Compose a policy-agnostic environment step/reset | contracts, environment, rules, observations, rewards |
+| `training` | Optimize policies using simulation samples | contracts, simulation, policies, config, randomness |
+| `evaluation` | Fixed-policy evaluation, logging and metrics | contracts, simulation, policies, config, randomness |
+| `visualization` | Read-only presentation of snapshots/records | contracts |
+| `experiments` | Wire all components, resolve settings and own RNGs | All other modules |
 
-## Composition and information flow
+An allowed dependency is permission, not an obligation. Every module may use
+appropriate standard-library and third-party libraries; only learning-specific
+implementations should import PyTorch. The root package imports nothing eagerly.
+Do not place domain logic in `contracts`; avoid importing concrete modules through
+the root package. The dependency table is acyclic.
 
-A future runner will bind a config to implementations and own the mutable random generators. At a decision point it will obtain observations from a state snapshot, pass each permitted view to its policy, assemble the decisions that the rules accept, then request the next state. It can wrap the inputs and result in a transition for reward and evaluation consumers. Training, evaluation, and visualization may consume lower-level interfaces. Lower-level modules must never import these consumers. The runner and the procedure for assembling decisions are deferred until the game specification defines turn timing.
+## Future runtime data flow
 
-The observation boundary is also the boundary for a future human controller. A controller can satisfy the policy interface using the same view as an automated participant. Centralized, decentralized, and hierarchical modes select future decision wiring. Mode selection alone grants no extra state access. A privileged diagnostic renderer must remain outside the controller's inputs.
+```text
+experiment composition root -> simulator, observation builder, policy, evaluator
+authoritative state -> observation builder -> authorized view -> policy -> intent
+state + intents + environment RNG -> rules -> transition + next state
+transition -> reward calculator -> learning signal
+transition/records -> evaluator -> metrics
+snapshot/records -> visualization (optional, read-only)
+```
 
-## Design choices and costs
+The simulator wires rules, observation generation and reward calculation, but never
+requires a policy implementation. Training/evaluation own the episode loop and
+pass intents to the simulator. The composition root supplies configured parameters
+and independent RNGs. The contract types will define explicit ownership and avoid
+aliasing mutable NumPy arrays into policy-facing observations. Policies must not
+import environment state or rules; information needed for legal action choice must
+be supplied through the approved observation/action interface.
 
-- **Flat modules and typed protocols.** Each responsibility has an importable home. Structural typing permits a small test double or alternative implementation without framework subclasses. Generic state, observation, action, and reward types defer tensor layouts and cardinality decisions. Concrete representations will require additional validation when defined.
-- **Snapshot ownership.** A frozen transition stores references without copying a NumPy board on every step. Producers must preserve retained snapshots, and consumers must treat them as read-only. Choose an array ownership and copy strategy when the first concrete state is specified, and test mutation isolation at that point.
-- **Validated configuration at the edge.** Explicit keys catch misspelled experiment parameters. Adding a parameter requires updating the schema, example, and tests together. The example dimensions are a configuration fixture.
-- **Independent random streams.** Seed, replicate, and a stable subsystem identifier determine a NumPy PCG64 stream. The environment can therefore receive identical streams across decision modes even when policies consume different numbers of draws. Matching streams do not guarantee identical events once trajectories or rule call schedules diverge. Replay also requires matching code, dependencies, and configuration.
-- **Optional learning stack.** The base package runs on CPU and has no display dependency. The learning extra makes PyTorch available for future training; device choice and deterministic PyTorch execution belong with the first learner.
-- **One package across local execution and Colab.** Editable installation gives tests and notebooks the same imports. The package specifies compatible dependency ranges. Record exact package versions, platform, configuration, replicate and commit for each published experiment.
+## Implemented foundation interfaces
 
-## Decisions awaiting a specification
+- `load_config(path: str | Path) -> ExperimentConfig`: strict YAML using a safe
+  loader, duplicate-key rejection and immutable typed configuration; schema 1
+  specifies seed, execution mode and a reserved empty gameplay mapping.
+- `make_rng(seed: int, stream: str) -> numpy.random.Generator`: independent
+  reproducible PCG64 stream derived from the root seed and SHA-256 namespace.
+  Each call starts a new generator. Hold and pass it explicitly rather than
+  calling repeatedly within a trajectory. Use stable IDs (e.g.
+  `scenario/7/terrain`, `environment/episode/7`, `policy/episode/7/agent/3`).
+  Shared scenario/environment streams should not incorporate mode if conditions
+  are meant to be paired. Policy streams may encode condition and agent IDs.
+  Equal seeds across conditions do not guarantee paired event draws when
+  trajectories diverge; address this in the experimental protocol.
 
-The gameplay questions are tracked in [the game specification](game_specification.md). Before comparing architectures, specify which information and compute constraints are matched, which factors vary, how training and evaluation seeds are separated, and how independent replicates and uncertainty will be reported. No research conclusion follows from validating this scaffold.
+## Decisions and trade-offs
+
+| Decision | Rationale / cost |
+| --- | --- |
+| src-layout and setuptools | Tests exercise the installed package rather than accidental root imports; requires an editable install or built wheel. |
+| NumPy core plus optional PyTorch | Lightweight CPU/Colab simulation and swappable policies; tensor conversion boundaries must be designed later. |
+| Plain typed config and YAML | Readable, strict, few dependencies; explicit migration needed when the schema grows. |
+| Named RNG streams instead of global seeding or sequential spawning | Stable with respect to component initialization order; requires stable namespace discipline and recorded versions. |
+| Separate authoritative state, rules, views and policies | Supports fair comparisons, isolation and alternate controllers; adds explicit data/ownership boundaries. |
+| No Gymnasium/PettingZoo interface yet | Avoid premature action/observation constraints; adapters can be implemented later when justified. |
+| No GUI or training driver yet | Prevents coupling and misleading stubs; no end-to-end episodes can run at this stage. |
+| Version ranges for development; exact resolved environments for experiments | Portable installation, particularly in Colab; version ranges alone are insufficient to reproduce published results. |
+
+## Experimental controls to define
+
+Lock the game version, scenario distribution, initial states, action schedule,
+termination rules and metrics across modes. Define information/communication
+allowances explicitly (including costs, if varied); separate training structure
+from execution structure. Specify comparable action opportunities, training and
+inference budgets, agent counts and policy capacity, paired evaluation scenarios,
+number of seeds, uncertainty intervals and held-out evaluation. Training reward
+is not automatically the scientific outcome metric. Record complete run metadata
+and do not tune on test scenarios.
+
+## Open questions before concrete implementation
+
+1. What are the grid topology, coordinate convention, state schema and ownership?
+2. Which actors, actions, simultaneous/sequential resolution, invalid-action and
+   termination semantics are authoritative?
+3. What information and communication are available at each decision level?
+4. Which parameters belong to game configuration versus the experimental protocol?
+5. What reward and metrics, fairness criterion and statistical analysis are appropriate?
+6. Which serialization/checkpoint and performance requirements are warranted?
+7. Do interoperability adapters or human control become necessary later?
+
+Resolve gameplay questions in the game specification, and experimental choices in
+a versioned protocol. A license is intentionally not selected without the author's
+decision. GPU/PyTorch reproducibility and actual Colab execution are future checks.
