@@ -14,7 +14,7 @@ isolated Python environment for its dependencies.
 ```sh
 git clone https://github.com/HThomasH/GMCS.git
 cd GMCS
-python -m venv .venv
+python3 -m venv .venv
 ```
 
 In PowerShell, activate it with `.\.venv\Scripts\Activate.ps1`. On Linux or
