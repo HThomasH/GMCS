@@ -1,0 +1,23 @@
+version: 1
+game_config: individual_game.yaml
+unit_config: units.yaml
+max_steps: 40
+goal_hidden: 24
+train_goals: true
+train_execution: true
+train_types: [tank, ship, drone]
+erl:
+  generations: 3
+  population_size: 3
+  elite_count: 1
+  gradient_candidates: 1
+  rollout_episodes: 2
+  fitness_episodes: 2
+  validation_episodes: 3
+  test_episodes: 3
+  hidden: 32
+  learning_rate: 0.003
+  gamma: 1.0
+  epochs: 2
+  workers: 1
+  device: cpu

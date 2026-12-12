@@ -1,3 +1,7 @@
 include AGENTS.md
+include benchmarks/*.py
 include configs/*.yaml
 include docs/*.md
+include examples/*.py
+include notebooks/*.ipynb
+include scripts/*.py

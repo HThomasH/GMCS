@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GMCS Replay</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101923; }
+    body { margin: 0 auto; padding: 1.25rem; max-width: 76rem; color: #eef4fa; }
+    header, .controls, .legend { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+    header { justify-content: space-between; margin-bottom: 1rem; }
+    h1 { font-size: 1.35rem; margin: 0; }
+    h2 { font-size: 1rem; margin: 0 0 .6rem; }
+    .controls { margin-bottom: 1rem; }
+    button, select { font: inherit; padding: .35rem .65rem; }
+    #seek { flex: 1; min-width: 8rem; }
+    .layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(14rem, 1fr); gap: 1rem; }
+    canvas { width: 100%; height: auto; display: block; border-radius: .25rem; }
+    aside { padding: .85rem; background: #1b2835; border-radius: .35rem; align-self: start; }
+    #units { margin: 0; padding: 0; list-style: none; max-height: 28rem; overflow: auto; }
+    #units li { padding: .35rem 0; border-top: 1px solid #354450; }
+    .legend { color: #c9d6e4; margin-top: .75rem; font-size: .9rem; }
+    .swatch { display: inline-block; width: .75em; height: .75em; margin-right: .25em; }
+    [hidden] { display: none !important; }
+    #empty { padding: .85rem; background: #1b2835; border-radius: .35rem; }
+    a { color: #a4d5ff; }
+    @media (max-width: 42rem) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>GMCS Replay</h1>
+    <output id="status" aria-live="polite"></output>
+  </header>
+  <section id="empty">
+    <h2>No recording loaded</h2>
+    <p>This HTML template needs a recording to display the map.</p>
+    <p><a href="../../runs/baseline-replay.html">Open the example replay</a>
+       or follow the <a href="../../README.md#run-a-baseline-and-watch-the-replay">README</a>
+       to generate a replay.</p>
+  </section>
+  <div id="controls" class="controls" hidden>
+    <button id="previous" type="button" aria-label="Previous tick">‹</button>
+    <button id="play" type="button">Play</button>
+    <button id="next" type="button" aria-label="Next tick">›</button>
+    <input id="seek" type="range" min="0" value="0" aria-label="Replay tick">
+    <label>View <select id="observer"><option value="">Full state</option></select></label>
+    <label><input id="vision" type="checkbox" checked disabled> Shade unseen cells</label>
+  </div>
+  <div id="layout" class="layout" hidden>
+    <div>
+      <canvas id="board" width="896" height="896" aria-label="Replay grid"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside>
+      <h2>Units</h2>
+      <ul id="units"></ul>
+    </aside>
+  </div>
+  <script id="replay-data" type="application/json">"__GMCS_REPLAY_DATA__"</script>
+  <script>
+    "use strict";
+    const element = id => document.getElementById(id);
+    const replay = JSON.parse(element("replay-data").textContent);
+    function startReplay(replay) {
+      const seek = element("seek");
+      const observer = element("observer");
+      const vision = element("vision");
+      const board = element("board");
+      const ctx = board.getContext("2d");
+      const size = replay.size;
+      const width = board.width;
+      const cell = width / size;
+      const terrainColors = ["#bec6a7", "#43819b", "#6f717b"];
+      const teamColors = new Map(replay.teams.map((id, i) => [id, ["#183ca5", "#a42c31"][i]]));
+      const glyphs = {tank: "T", ship: "S", drone: "D"};
+      let timer = null;
+
+      seek.max = replay.frames.length - 1;
+      const observers = Object.keys(replay.frames[0].observers);
+      for (const id of observers) observer.add(new Option(`Unit ${id} observation`, id));
+      observer.disabled = observers.length === 0;
+
+      function legendItem(label, color) {
+        const item = document.createElement("span");
+        if (color) {
+          const swatch = document.createElement("span");
+          swatch.className = "swatch";
+          swatch.style.backgroundColor = color;
+          item.append(swatch);
+        }
+        item.append(label);
+        return item;
+      }
+
+      element("legend").append(
+        ...["Land", "Water", "Mountain"].map((label, i) => legendItem(label, terrainColors[i])),
+        ...replay.teams.map(id => legendItem(`Team ${id}`, teamColors.get(id))),
+        legendItem("T Tank · S Ship · D Drone"),
+      );
+
+      const center = ([row, column]) => [(column + .5) * cell, (row + .5) * cell];
+
+      function drawTerrain(vision) {
+        for (let i = 0; i < replay.terrain.length; ++i) {
+          const x = (i % size) * cell;
+          const y = Math.floor(i / size) * cell;
+          ctx.fillStyle = terrainColors[replay.terrain[i]];
+          ctx.fillRect(x, y, cell + .5, cell + .5);
+          if (vision && vision.charCodeAt(i) === 0) {
+            ctx.fillStyle = "rgba(12, 21, 33, .63)";
+            ctx.fillRect(x, y, cell + .5, cell + .5);
+          }
+        }
+        ctx.strokeStyle = "rgba(16, 25, 35, .28)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let i = 1; i < size; ++i) {
+          ctx.moveTo(i * cell, 0);
+          ctx.lineTo(i * cell, width);
+          ctx.moveTo(0, i * cell);
+          ctx.lineTo(width, i * cell);
+        }
+        ctx.stroke();
+      }
+
+      function drawGoal(unit, goal) {
+        if (!goal?.destination) return;
+        const [x, y] = center(unit.cell);
+        const [gx, gy] = center(goal.destination);
+        ctx.save();
+        ctx.strokeStyle = teamColors.get(unit.team);
+        ctx.lineWidth = Math.max(2, cell * .09);
+        ctx.setLineDash([cell * .35, cell * .18]);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(gx, gy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(gx, gy, cell * .44, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawUnit(unit, goal) {
+        const [x, y] = center(unit.cell);
+        const radius = cell * .34;
+        ctx.fillStyle = teamColors.get(unit.team);
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = goal?.kind === "hold" ? 2.5 : 1;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.font = `bold ${cell * .46}px system-ui`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(glyphs[unit.type], x, y);
+        ctx.fillStyle = "#17212b";
+        ctx.fillRect(x - radius, y + radius + 1, radius * 2, Math.max(cell * .09, 2));
+        ctx.fillStyle = "#a9f175";
+        ctx.fillRect(x - radius, y + radius + 1, radius * 2 * unit.health / unit.max_health,
+                     Math.max(cell * .09, 2));
+      }
+
+      function drawMemory(memory) {
+        const [x, y] = center(memory.cell);
+        ctx.save();
+        ctx.strokeStyle = "#fff";
+        ctx.setLineDash([3, 2]);
+        ctx.strokeRect(x - cell * .38, y - cell * .38, cell * .76, cell * .76);
+        ctx.restore();
+      }
+
+      function unitDescription(unit, goal) {
+        const [row, column] = unit.cell;
+        let text = `#${unit.id} · ${unit.type} · team ${unit.team} · (${row}, ${column})` +
+                   ` · ${unit.health}/${unit.max_health} HP`;
+        if (goal?.kind === "hold") text += " · HOLD";
+        if (goal?.destination) {
+          const [y, x] = goal.destination;
+          text += ` · GOTO (${x}, ${y})`;
+        }
+        return text;
+      }
+
+      function row(text) {
+        const li = document.createElement("li");
+        li.textContent = text;
+        return li;
+      }
+
+      function render() {
+        const frame = replay.frames[Number(seek.value)];
+        const layer = observer.value ? frame.observers[observer.value] : null;
+        const visible = new Set(layer ? [observer.value, ...layer.current] : []);
+        const units = frame.units.filter(unit => !layer || visible.has(unit.id));
+        const goalFor = id => (!layer || observer.value === id) ? frame.goals[id] : undefined;
+        vision.disabled = !layer;
+        drawTerrain(layer && vision.checked && atob(layer.vision));
+        if (layer) layer.memory.forEach(drawMemory);
+        units.forEach(unit => drawGoal(unit, goalFor(unit.id)));
+        units.forEach(unit => drawUnit(unit, goalFor(unit.id)));
+
+        const scores = replay.teams.map(id => `Team ${id} ${frame.scores[id].toFixed(3)}`);
+        const outcome = frame.outcome;
+        const reason = outcome?.reason.replaceAll("_", " ");
+        const result = outcome
+          ? `${outcome.winner === null ? "Draw" : `Team ${outcome.winner} wins`} (${reason})`
+          : "In progress";
+        element("status").textContent = [`Tick ${frame.tick}`, ...scores, result].join(" · ");
+        const rows = units.map(unit => row(unitDescription(unit, goalFor(unit.id))));
+        if (layer) {
+          rows.push(...layer.memory.map(item =>
+            row(`#${item.id} · team ${item.team} · last seen at (${item.cell.join(", ")})` +
+                ` on tick ${item.tick}`)));
+        }
+        element("units").replaceChildren(...(rows.length ? rows : [row("No units in this view")]));
+        element("previous").disabled = Number(seek.value) === 0;
+        element("next").disabled = seek.value === seek.max;
+        element("play").disabled = replay.frames.length === 1;
+      }
+
+      function stopPlayback() {
+        clearInterval(timer);
+        timer = null;
+        element("play").textContent = "Play";
+      }
+
+      function step(delta) {
+        seek.value = Math.max(0, Math.min(Number(seek.max), Number(seek.value) + delta));
+        render();
+      }
+
+      element("previous").onclick = () => { stopPlayback(); step(-1); };
+      element("next").onclick = () => { stopPlayback(); step(1); };
+      element("play").onclick = () => {
+        if (timer !== null) {
+          stopPlayback();
+          return;
+        }
+        if (seek.value === seek.max) {
+          seek.value = 0;
+          render();
+        }
+        element("play").textContent = "Pause";
+        timer = setInterval(() => {
+          step(1);
+          if (seek.value === seek.max) stopPlayback();
+        }, 350);
+      };
+      seek.oninput = () => { stopPlayback(); render(); };
+      observer.onchange = render;
+      vision.onchange = render;
+      render();
+      element("controls").hidden = false;
+      element("layout").hidden = false;
+      element("empty").hidden = true;
+    }
+
+    if (Array.isArray(replay?.frames) && replay.frames.length > 0) {
+      startReplay(replay);
+    }
+  </script>
+</body>
+</html>

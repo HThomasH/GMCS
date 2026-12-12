@@ -3,6 +3,14 @@
 Follow these project-local guidelines. ECC workflows do not apply to GMCS.
 Write source code, examples and documentation in English.
 
+## Collaboration and continuity
+
+- Delegate all project implementation work to Sol agents. The principal agent
+  owns design, orchestration, verification and review of their changes.
+- On resuming work, read `continuity.md` before proceeding. Keep it current as
+  decisions, results, blockers and next steps change. Clearly distinguish
+  user-approved decisions from proposals awaiting validation.
+
 ## Changing behavior
 
 - Record gameplay decisions in `docs/game_specification.md` before implementing

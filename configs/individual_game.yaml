@@ -1,0 +1,10 @@
+version: 2
+game:
+  size: 10
+  island_fraction: 0.5
+  mountain_fraction: 0.125
+  time_step: 0.5
+experiment:
+  seed: 42
+  replicates: 1
+  modes: [decentralized]

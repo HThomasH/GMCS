@@ -1,0 +1,13 @@
+version: 2
+game:
+  size: 64
+  island_fraction: 0.55
+  mountain_fraction: 0.16
+  time_step: 0.25
+experiment:
+  seed: 42
+  replicates: 2
+  modes:
+    - decentralized
+    - centralized
+    - hierarchical

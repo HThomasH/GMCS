@@ -1,0 +1,277 @@
+# GMCS continuity
+
+Last updated: 12 December 2026. Read this file when resuming work and update it
+as decisions, results, blockers and next steps change. Documentation and code
+are in English. Project-local instructions exclude ECC workflows. Sol agents
+implement changes. The principal agent designs, orchestrates, verifies and reviews.
+
+## Implemented and authoritative
+
+- The headless CPU simulator implements terrain, deployment, movement, combat,
+  perception and sighting memory, communication, scoring, episodes, replay and
+  policy interfaces. Rules are revision 9 in
+  [the game specification](docs/game_specification.md).
+- State, observations, policies, rewards, learning and rendering have separate
+  owners: see [architecture](docs/architecture.md). Each policy receives its
+  authorized detached report. The host alone owns authoritative state.
+- No learned centralized controller is implemented or trained. Scripted
+  controller interfaces and baselines do not establish an architecture comparison.
+- Preserve the current rules and experiment protocol unless a change is explicitly
+  approved and documented. Existing working-tree changes and untracked files
+  represent substantial ongoing work. Preserve them. Generated runs and
+  checkpoints are ignored by Git.
+
+## Stage 11: ERL mechanics
+
+[Stage 11](docs/erl.md) trains a single population on Cue Duel, not GMCS units
+or a controller. Evolution and fresh-rollout PPO share selection schedules.
+Validation and test do not affect selection. Checkpoints archive configuration,
+source and runtime details and support checked resumption.
+
+The recorded seed-42 run used eight generations, 704 episodes, 5,632 steps and
+64 Adam steps. Both CPU and GTX 1660 Ti selected `gen-6-0`: 98.07% cue accuracy,
+test fitness +0.4629. Generation work was 4.41 s CPU versus 11.67 s GPU.
+This verifies learning mechanics on a small benchmark, not strategic self-play.
+
+## Stage 12: individual policies and latest corrected experiment
+
+[Stage 12](docs/individual.md) adapts ERL to complete GMCS episodes. Tanks,
+ships and drones each have separate goal and execution actor-critics: six
+components, 20,850 parameters per roster in the historical version 1 pilot.
+Version 2 uses eight opponent slots, 146 encoded features, 149 execution
+inputs, 19 goal logits, 17 execution logits and 28,266 parameters per roster.
+Units act independently
+from their own reports. Assigned goals bypass the selector. PPO and mutation
+respect frozen components. Reward is team score change. Fitness is terminal
+normalized score. Trials pair both seats.
+
+The initial 8 x 8 results were discarded because different seeds produced
+identical layouts. The corrected 10 x 10 pilot partitions terrain by content
+hash: 12 distinct training layouts, three validation and three test layouts,
+without cross-split overlap. This remains the version 1 protocol.
+
+Seed 42 used two tanks, one ship and one drone per side, 0.5-second ticks and
+40 ticks per match. Three candidates, three generations and one refinement per
+generation. Each device ran 72 matches, 2,880 ticks and 36 head-specific Adam
+steps. CPU and CUDA produced the same scores:
+
+| Generation | Selected version | Validation mean | Reward-changing rollout ticks |
+| --- | --- | ---: | ---: |
+| 1 | init-1 | -0.1181 | 4 / 160 |
+| 2 | gen-2-1 | -0.0903 | 2 / 160 |
+| 3 | gen-3-1 | -0.1319 | 8 / 160 |
+
+Final test mean: -0.0556 over six matches (four draws, two losses). Means against
+random-legal, rule-based and stationary references: -0.0417, -0.1250, 0.0000.
+The champion proposed 545 moves, 335 idles and 23 attacks. All six components
+received PPO updates, but no PPO-refined candidate ranked first. The exported
+champion came from evolution. Only 14 / 480 rollout ticks changed score. There
+is no sustained improvement demonstrated. One layout per reference confounds
+opponent and map effects. These are single-seed pilots without uncertainty estimates.
+
+Generation work: CPU 40.54 s, GTX 1660 Ti 72.17 s. Peak process memory:
+603.5 / 1,303.3 MiB. Peak PyTorch CUDA allocation 18.2 MiB. Measurements used
+Windows, Python 3.14 and PyTorch 2.11.0+cu128. Imports and checkpoint I/O were
+excluded. Small individual decisions make GPU transfers expensive. Colab was
+not measured. See local ignored outputs `runs/stage12-cpu/` and
+`runs/stage12-cuda/`, [configuration](configs/individual.yaml),
+[scenario](configs/individual_game.yaml), [units](configs/units.yaml),
+[implementation](src/gmcs/individual/) and [notebook](notebooks/individual.ipynb).
+
+## Fixed map approved: 12 December 2026
+
+The user approved **Les Trois Passes** and continued discussion of army sizing
+and duration on 12 December 2026. The map was previously a proposal awaiting
+validation. It is now approved. The user subsequently approved four tanks,
+two ships and two drones per side, 120 ticks at 0.5 seconds per tick and a
+maximum of 60 seconds. Unit statistics and game rules are unchanged.
+
+The canonical [version 1 map](configs/les_trois_passes.yaml) stores `rows` and
+`start`, replacing the duplicate ASCII grid previously archived here. It is a
+32 x 32 island with two bays and two mountain chains interrupted by two offset
+passes, each three cells wide. A starts south at `(25, 15)` and B north at
+`(5, 15)`, using zero-based `(row, column)` anchors.
+
+The map contains 428 LAND, 536 WATER and 60 MOUNTAIN cells with 180-degree
+rotational symmetry. TerrainMap validation passed. Minimum terrain-only
+distances between deployment squares are 19 through the center and 24.90 via
+either side, using diagonal movement costs. These are geometry checks, not
+learning results. The ignored preview remains `runs/map-proposal/map.png`.
+
+The new [version 2 learning experiment](configs/individual_fixed.yaml) uses
+`training_map: les_trois_passes.yaml` and `game_config: fixed_game.yaml`.
+Training rollouts and selection fitness share this one fixed map. Validation
+and test remain procedural 32 x 32 maps separated by terrain hash and excluding
+the fixed training map's hash. Version 1 is unchanged. See the
+[protocol](docs/individual.md#approved-fixed-map-experiment).
+
+The fixed experiment now references `configs/units_fixed.yaml` with approved
+4/2/2 composition and a 120-tick limit. Version 1 remains intact. The old
+2/1/1, 40-tick smoke is historical. ERL settings remain provisional. Use a
+new output directory and do not resume incompatible earlier checkpoints.
+The separate 852-match ERL pilot is now approved. The completed results are recorded below.
+
+## Army-sizing evidence and approved settings
+
+See [the benchmark report](docs/army_sizing.md) for definitions, limitations,
+reproduction command and paths `runs/army-sizing/summary.csv` and `plan.json`.
+The reference-only campaign ran 48 matches in 94.18 seconds of wall time with
+three workers, using seeds 11/22/33 and rule/rule, random/random and both mixed
+seats. Each composition had 12 matches with four prefixes of the same games.
+
+| Tanks/ships/drones per side | Score-changing ticks at 20/40/60/80 seconds |
+| --- | --- |
+| 2/1/1 | 5 / 13 / 14 / 19 |
+| 3/2/1 | 6 / 21 / 26 / 27 |
+| 4/2/2 | 17 / 41 / 45 / 47 |
+| 5/3/2 | 34 / 67 / 72 / 74 |
+
+At 60 seconds those compositions had 6/6/7/7 matches with score changes,
+9/9/10/9 with destruction and 6/9/9/9 with hits from all three types, out of
+12 each. Blocked movement proposals were 0.7/4.9/7.9/9.0%. Summed worker
+times across 12 prefixes were 27.4/42.8/71.9/90.1 seconds, not wall time.
+With 4/2/2 the three rule/rule matches mutually eliminated at tick 54 with
+zero reward. Mixed matches supplied 44/45 score-changing ticks. Only 1/12
+matches visited a lateral tank mask and 1/12 a ship bay mask. These proxies
+do not establish full route use. Small sample size, changing proportions and
+reference-policy dependence prevent learning claims.
+
+The one-generation seed-42 CPU integration in `runs/les-trois-passes-check/`
+used 2/1/1 and 20 seconds. Its four rollout and 12 fitness matches on the
+fixed map all had no score variation. Rollouts had 0/160 rewarded ticks.
+Six additional validation matches used other maps. This is an integration
+check, not evidence of learning.
+
+The neural startup diagnostic is complete in `runs/army-sizing-neural/`, with
+`diagnostic.py`, `parameters.json`, `results.json` and `summary.json`. It used
+Stage 12 CPU with one thread, initialization seed 42, rollout seeds 11/22,
+both seats and 120 ticks. `init-0` faced `init-1` or rule. No learning occurred
+and weights were unchanged. For 4/2/2, eight matches took 40.72 seconds with
+5/20/21 reward-changing ticks at 20/40/60 seconds and 50 candidate ATTACK
+proposals, one in self-play. For 5/3/2 the values were 51.01 seconds,
+12/25/28 ticks and 58 ATTACK proposals, four in self-play. All eight self-play
+matches had no score variation. All eight versus rule changed score and
+were lost by `init-0`. Capacity changes with army size and this is a small
+startup diagnostic, not learning evidence.
+
+The user approved **4 tanks, 2 ships and 2 drones per side, 60 seconds
+(120 ticks)** on 12 December 2026. Keep rule opponents from the start of the
+future pilot alongside self-play and compare multiple seeds. Rules are
+unchanged. Verification after the approved configuration update passed 332
+tests and seven subtests, Ruff, package build and the headless example.
+Two verification matches replayed `configs/individual_fixed.yaml` with model
+seed 42, `init-0` versus rule, trial seed 11 and both seats, without
+optimization. Each deployed 16 units with 24 initial points per team. Both
+matched the earlier 4/2/2 diagnostic exactly for map hash, scores, action
+totals and all 120 per-tick rewards in each match.
+
+## Approved ERL pilot
+
+See [the approved protocol](docs/individual.md#approved-erl-pilot).
+Three independent seeds 42/43/44 run five generations with four
+candidates and one elite after generation one. PPO refines one candidate
+per generation for two epochs on four fresh seat-paired trials. Fitness
+uses four common seat-paired trials per candidate, independent of rollout
+seeds. Each four-pair rollout or fitness schedule contains two rule,
+one current and one history pair, substituting current for empty history.
+The dedicated `rule_mix_v1` schedule enforces these quotas.
+
+Validation uses six pairs per generation and final test 12 pairs,
+balanced across rule/random/stationary. Procedural held-out maps are
+disjoint and fixed per seed. The budget is 52 matches per generation
+plus 24 final test matches, 284 per seed, 852 overall and 102,240 ticks maximum.
+The primary measure is validation mean G5 minus G1 per seed, with
+exploratory progress only if the average change is positive and at least two
+of three seeds improve. Report by opponent, nonzero reward frequency and cost.
+Never tune using test results or claim statistical significance from this
+criterion. Reward is unchanged. The user approved this previously proposed
+pilot on 12 December 2026. The completed results are recorded below.
+
+The pilot is configured separately in `configs/individual_pilot.yaml`.
+`scripts/run_individual_pilot.py --output runs/erl-pilot --seed 42 --until 1`
+creates four standalone YAML snapshots in `seed-42/inputs/` and runs in
+`seed-42/run/`. Use `--resume` with the same output path to continue. Repeat
+for seeds 43 and 44. The launcher fixes PyTorch threads to one, refuses to
+overwrite seed directories and checks identical inputs before resuming.
+Old incompatible checkpoints must not be reused.
+
+The three seed processes have completed. Outputs are
+`runs/erl-pilot/seed-42/run/`, `runs/erl-pilot/seed-43/run/` and
+`runs/erl-pilot/seed-44/run/`. If interrupted, resume each affected seed with
+`python scripts/run_individual_pilot.py --output runs/erl-pilot --seed 42 --resume`,
+substituting 43 or 44 as appropriate and preserving code, runtime and inputs.
+Preflight verified 30 schedules and 120 distinct training pair seeds, plus
+18 unique validation layouts and 36 unique test layouts. Held-out layouts
+are mutually disjoint and exclude the fixed training map. Completed results and the next diagnostic are recorded below.
+
+## Completed pilot and post hoc diagnostic
+
+The approved pilot completed 852 matches, 102,107 ticks and 180 optimizer
+steps. Validation G1 to G5 was -0.072917 to -0.081597 for seed 42,
+-0.064236 to -0.079861 for 43 and -0.072917 to -0.067708 for 44.
+The mean changed from -0.070023 to -0.076389, a decline of -0.006366.
+Only one seed improved. The predeclared exploratory progress criterion failed.
+PPO had 341/14,358 rewarded rollout ticks (2.375%) and supplied three newly
+refined champions out of 15 generation winners.
+
+The 120 PPO collection matches ended in 60/60 losses against rule and one
+win, 54 draws and five losses across 60 against current/history combined.
+These are terminal results checked from per-trial `updates[0].scores`, not
+rewarded-tick counts, and do not establish a causal explanation.
+
+Final procedural-test mean was -0.079282, with rule/random/stationary means
+-0.236111/-0.001736/0. Outcomes were zero wins, 48 draws and 24 losses.
+Rule caused 23 losses and one draw, random one loss and 23 draws, stationary
+24 draws. Three CPU processes ran concurrently, with about 30 minutes between
+first and last checkpoint saves and 5,374.88 seconds of summed generation
+work. The save interval is not a measured campaign runtime. All 18 checkpoints
+and 18 component exports were loaded and fingerprints verified. Local records
+are `runs/erl-pilot/summary.json` and `runs/erl-pilot/results.csv`. Rules,
+rewards and settings remain unchanged.
+
+The recommendation for the next experiments is one fixed map for all four
+phases, separate evaluation seeds and reversed seats, leaving generalization
+for later. This is not enabled by default and is not an approved change to
+the existing configuration. The completed pilot's procedural held-out protocol
+and failed criterion remain intact. A separate POST HOC inference-only
+diagnostic on Les Trois Passes is complete. It compared G1 and G5 on paired
+validation trials and tested G5, with 144 matches, 17,280 ticks, 54 new
+paired-trial seeds, both seats and unchanged weights. Reproduction command
+`python scripts/evaluate_fixed_pilot.py --pilot runs/erl-pilot --output runs/fixed-eval --seed 42`
+and repeat for seeds 43 and 44. Records are
+`runs/fixed-eval/seed-{42,43,44}/evaluation.json`.
+
+Fixed-map validation G1 to G5 was -0.076389 to -0.072917 for seed 42
+(+0.003472), -0.079861 to -0.085069 for 43 (-0.005208), and -0.092014 to
+-0.060764 for 44 (+0.031250). The mean was -0.082755 to -0.072917
+(+0.009838). Two of three seeds improved, but the increase is concentrated
+in seed 44. Against rule the mean changed from -0.251736 to -0.222222.
+Random stayed at +0.003472 and stationary at 0.
+
+Fixed-map G5 test mean was -0.076389, with zero wins, 47 draws and 25 losses.
+Rule mean was -0.227431 with 24/24 losses, random -0.001736 with 23 draws
+and one loss, stationary 0 with 24 draws. This post hoc diagnostic proves no
+learning gain, does not replace the original failed criterion and changes no
+settings. Verification passed 390 tests and seven subtests, with Ruff passing.
+Candidates proposed at least one ATTACK in 0/24 fixed-test G5 matches against
+stationary, 4/24 against random and 24/24 against rule, checked using
+`actions.get("attack", 0) > 0` per match. These are proposals, not hits.
+Next step is discussing future single-map experiments and a first-contact
+diagnostic, without assuming causality from these observations.
+
+## Reward and loss audit
+
+[The audit](docs/reward_loss_audit.md) records current score-delta rewards,
+gamma-1 telescoping returns, independent goal/execution PPO losses and the
+0.5 critic coefficient. All 90 pilot head reports satisfy the weighted loss
+identity. In 144 fixed-map inference matches, reward sums match score changes
+within 1e-12, 94 matches have no reward, 274/17,280 team ticks have immediate
+reward and 4,073/17,280 have nonzero future return. These diagnostics do not
+establish causality. Fourteen analytical PPO tests and targeted Ruff pass.
+
+`runs/device-audit/results.json` contains actual device measurements. CPU
+single-observation CPU-I/O latency is 0.130 ms versus CUDA 0.676 ms. CUDA is
+faster only at batch 4096 with resident tensors among measured cases. Complete
+PPO refinement median is 0.228 s CPU versus 0.279 s CUDA. No device, reward,
+loss coefficient, setting or archived weight was changed. Real G1-batch audit
+and CUDA sensitivity results are pending.

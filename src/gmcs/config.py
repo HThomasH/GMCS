@@ -5,7 +5,12 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-import yaml
+from gmcs.terrain_generation import TerrainSettings
+from gmcs.timing import validate_time_step
+from gmcs.units import StateValidationError, UnitSpec, UnitType, parse_specs, validate_composition
+from gmcs.yaml_io import load_yaml
+
+_DEFAULT_TIME_STEP = 0.25
 
 
 class Mode(StrEnum):
@@ -18,6 +23,8 @@ class Mode(StrEnum):
 class GameConfig:
     rows: int
     columns: int
+    terrain: TerrainSettings | None = None
+    time_step: float = _DEFAULT_TIME_STEP
 
 
 @dataclass(frozen=True)
@@ -33,31 +40,13 @@ class Config:
     experiment: ExperimentConfig
 
 
-class _UniqueKeyLoader(yaml.SafeLoader):
-    """Safe YAML loader that rejects duplicate mapping keys."""
-
-
-def _construct_mapping(loader: _UniqueKeyLoader, node: yaml.MappingNode) -> dict:
-    mapping: dict = {}
-    for key_node, value_node in node.value:
-        key = loader.construct_object(key_node, deep=True)
-        try:
-            if key in mapping:
-                raise ValueError(f"Duplicate configuration key: {key!r}")
-            mapping[key] = loader.construct_object(value_node, deep=True)
-        except TypeError as exc:
-            raise ValueError("Configuration keys must be scalar values") from exc
-    return mapping
-
-
-_UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_mapping)
-
-
-def _mapping(value: Any, name: str, keys: set[str]) -> dict:
+def _mapping(
+    value: Any, name: str, keys: set[str], *, optional: set[str] | None = None,
+) -> dict:
     if not isinstance(value, dict):
         raise ValueError(f"{name} must be a mapping")
     missing = keys - value.keys()
-    unknown = value.keys() - keys
+    unknown = value.keys() - keys - (optional or set())
     if missing:
         raise ValueError(f"{name} is missing keys: {', '.join(sorted(missing))}")
     if unknown:
@@ -74,22 +63,31 @@ def _integer(value: Any, name: str, minimum: int, maximum: int | None = None) ->
     return value
 
 
+def _game_config(value: Any, version: int) -> GameConfig:
+    if version == 1:
+        game = _mapping(value, "game", {"rows", "columns"})
+        return GameConfig(
+            rows=_integer(game["rows"], "game.rows", 1),
+            columns=_integer(game["columns"], "game.columns", 1),
+        )
+    game = _mapping(
+        value, "game", {"size", "island_fraction", "mountain_fraction"}, optional={"time_step"}
+    )
+    time_step = validate_time_step(game.get("time_step", _DEFAULT_TIME_STEP))
+    terrain = TerrainSettings(game["size"], game["island_fraction"], game["mountain_fraction"])
+    return GameConfig(rows=terrain.size, columns=terrain.size, terrain=terrain, time_step=time_step)
+
+
 def load_config(path: str | Path) -> Config:
-    """Read a version-1 YAML file and return its immutable configuration.
+    """Read a versioned YAML file and return its immutable configuration.
 
     File-system errors propagate; malformed YAML or invalid configuration raises
     ValueError with a description suitable for a user.
     """
-    try:
-        with open(path, encoding="utf-8") as file:
-            data = yaml.load(file, Loader=_UniqueKeyLoader)
-    except yaml.YAMLError as exc:
-        raise ValueError(f"Invalid YAML: {exc}") from exc
-
-    root = _mapping(data, "configuration", {"version", "game", "experiment"})
-    if type(root["version"]) is not int or root["version"] != 1:
-        raise ValueError("version must be the integer 1")
-    game = _mapping(root["game"], "game", {"rows", "columns"})
+    root = _mapping(load_yaml(path), "configuration", {"version", "game", "experiment"})
+    version = root["version"]
+    if type(version) is not int or version not in (1, 2):
+        raise ValueError("version must be the integer 1 or 2")
     experiment = _mapping(root["experiment"], "experiment", {"seed", "replicates", "modes"})
     modes = experiment["modes"]
     if not isinstance(modes, list) or not modes:
@@ -103,13 +101,25 @@ def load_config(path: str | Path) -> Config:
     if len(set(parsed_modes)) != len(parsed_modes):
         raise ValueError("experiment.modes must list each selected mode only once")
     return Config(
-        game=GameConfig(
-            rows=_integer(game["rows"], "game.rows", 1),
-            columns=_integer(game["columns"], "game.columns", 1),
-        ),
+        game=_game_config(root["game"], version),
         experiment=ExperimentConfig(
             seed=_integer(experiment["seed"], "experiment.seed", 0, 2**64 - 1),
             replicates=_integer(experiment["replicates"], "experiment.replicates", 1),
             modes=parsed_modes,
         ),
     )
+
+
+def load_unit_setup(path: str | Path) -> tuple[dict[UnitType, UnitSpec], dict[UnitType, int]]:
+    """Load a version-1 unit catalog and the shared team composition."""
+    root = _mapping(load_yaml(path), "unit setup", {"version", "specs", "composition"})
+    if type(root["version"]) is not int or root["version"] != 1:
+        raise StateValidationError("Unit setup version must be the integer 1")
+    if not isinstance(root["composition"], dict):
+        raise StateValidationError("Composition must be a mapping")
+    try:
+        composition = {UnitType(kind): count for kind, count in root["composition"].items()}
+    except ValueError as error:
+        raise StateValidationError(f"Invalid composition: {error}") from error
+    validate_composition(composition)
+    return parse_specs(root["specs"]), composition
