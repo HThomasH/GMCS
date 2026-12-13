@@ -52,7 +52,9 @@ def test_state_and_terrain_dependencies_point_inward() -> None:
             "gmcs.units",
         },
         "perception": {"gmcs.game_state", "gmcs.terrain", "gmcs.units"},
-        "interactions": {"gmcs.game_state", "gmcs.perception", "gmcs.timing", "gmcs.units"},
+        "interactions": {
+            "gmcs.actions", "gmcs.game_state", "gmcs.perception", "gmcs.timing", "gmcs.units",
+        },
         "scoring": {"gmcs.game_state", "gmcs.units"},
         "outcomes": {"gmcs.game_state", "gmcs.scoring", "gmcs.units"},
         "rewards": {"gmcs.game_state", "gmcs.scoring"},
@@ -66,11 +68,11 @@ def test_state_and_terrain_dependencies_point_inward() -> None:
         },
         "actions": set(),
         "goals": set(),
-        "observations": {"gmcs.goals"},
+        "observations": {"gmcs.actions", "gmcs.goals"},
         "memory": {"gmcs.observations"},
         "information": {
-            "gmcs.game_state", "gmcs.memory", "gmcs.observations", "gmcs.perception",
-            "gmcs.units",
+            "gmcs.actions", "gmcs.game_state", "gmcs.memory", "gmcs.observations",
+            "gmcs.perception", "gmcs.units",
         },
         "communication": {"gmcs.goals", "gmcs.observations"},
         "action_masks": {
@@ -92,9 +94,18 @@ def test_state_and_terrain_dependencies_point_inward() -> None:
             "gmcs.actions", "gmcs.goals", "gmcs.movement", "gmcs.observations",
             "gmcs.policies", "gmcs.terrain", "gmcs.units",
         },
+        "contact_policy": {
+            "numpy.random", "gmcs.actions", "gmcs.perception", "gmcs.policies",
+            "gmcs.reference_navigation", "gmcs.terrain", "gmcs.units",
+        },
+        "tactical_policy": {
+            "numpy.random", "gmcs.actions", "gmcs.contact_policy", "gmcs.goals",
+            "gmcs.movement", "gmcs.observations", "gmcs.perception", "gmcs.policies",
+            "gmcs.reference_navigation", "gmcs.terrain", "gmcs.units",
+        },
         "replay": {
-            "gmcs.game_state", "gmcs.goals", "gmcs.observations", "gmcs.outcomes", "gmcs.scoring",
-            "gmcs.terrain", "gmcs.units",
+            "gmcs.actions", "gmcs.game_state", "gmcs.goals", "gmcs.observations", "gmcs.outcomes",
+            "gmcs.scoring", "gmcs.terrain", "gmcs.units",
         },
         "visualization": {"gmcs.replay"},
         "runner": {

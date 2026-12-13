@@ -73,7 +73,7 @@ def _neighbors(
 
 def _distances(
     terrain: TerrainView, allowed: Terrain | None, occupied: Set[Cell],
-    goals: tuple[Cell, ...], stop_at: Cell | None = None,
+    goals: tuple[Cell, ...], stop_at: Cell | None = None, *, max_cost: float = inf,
 ) -> dict[Cell, float]:
     """Find terrain distances from the given cells, optionally stopping early."""
     distance = dict.fromkeys(goals, 0.0)
@@ -86,7 +86,7 @@ def _distances(
             break
         for move in _neighbors(terrain, allowed, cell, occupied):
             step_cost = cost + move.distance
-            if step_cost < distance.get(move.destination, inf):
+            if step_cost <= max_cost and step_cost < distance.get(move.destination, inf):
                 distance[move.destination] = step_cost
                 heappush(queue, (step_cost, move.destination))
     return distance

@@ -1,5 +1,8 @@
 # Stage 12 · Individual policies
 
+The [revision 10 pilot](individual_rev10.md) adds pivots and incoming fire
+sectors through a separate experiment and policy schema.
+
 The decentralized adapter runs the [Stage 11 population loop](erl.md) on
 complete GMCS episodes with [revision 9](game_specification.md) rules.
 The [diagnostic notebook](../notebooks/individual.ipynb) checks layout

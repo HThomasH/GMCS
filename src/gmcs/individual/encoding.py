@@ -10,10 +10,16 @@ from gmcs.training import Observation
 
 OFFSETS = ((-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1))
 KINDS = ("tank", "ship", "drone")
+LEGACY_SCHEMA = 1
+PIVOT_SCHEMA = 2
 
 
-def width(capacity: int) -> int:
-    return 10 + 8 * 7 + 10 * capacity
+def width(capacity: int, schema: int = LEGACY_SCHEMA) -> int:
+    return 10 + 8 * 7 + 10 * capacity + (9 if schema == PIVOT_SCHEMA else 0)
+
+
+def execution_width(capacity: int, schema: int) -> int:
+    return 9 + capacity + (8 if schema == PIVOT_SCHEMA else 0)
 
 
 def enemies(report: UnitReport, capacity: int) -> tuple[ContactMemory, ...]:
@@ -26,7 +32,8 @@ def enemies(report: UnitReport, capacity: int) -> tuple[ContactMemory, ...]:
     return tuple(sightings)
 
 
-def encode(inputs: UnitDecisionInput, capacity: int) -> tuple[float, ...]:
+def encode(inputs: UnitDecisionInput, capacity: int,
+           schema: int = LEGACY_SCHEMA) -> tuple[float, ...]:
     report = inputs.report
     own, grid = report.own_unit, report.terrain
     row, col = own.position
@@ -61,6 +68,9 @@ def encode(inputs: UnitDecisionInput, capacity: int) -> tuple[float, ...]:
         ))
     # A missing slot has known=0. Historical records have known=1 and current=0.
     result.extend([0.0] * (10 * (capacity - len(contacts))))
+    if schema == PIVOT_SCHEMA:
+        cue = report.incoming_fire_direction
+        result.extend((cue is None, *(cue == sector for sector in Direction)))
     return tuple(map(float, result))
 
 
@@ -78,7 +88,7 @@ def goal_options(inputs: UnitDecisionInput, capacity: int) -> tuple[Goal | None,
 
 
 def execution_input(
-    inputs: UnitDecisionInput, capacity: int,
+    inputs: UnitDecisionInput, capacity: int, schema: int = LEGACY_SCHEMA,
 ) -> tuple[Observation, tuple[Action | None, ...]]:
     report, mask = inputs.report, inputs.mask
     if report.goal is None:
@@ -94,5 +104,7 @@ def execution_input(
         for m in enemies(report, capacity)
     )
     actions.extend([None] * (9 + capacity - len(actions)))
+    if schema == PIVOT_SCHEMA:
+        actions.extend(Action.pivot(direction) for direction in Direction)
     legal = tuple(action is not None and mask.allows(action) for action in actions)
-    return Observation(encode(inputs, capacity) + goal, legal), tuple(actions)
+    return Observation(encode(inputs, capacity, schema) + goal, legal), tuple(actions)

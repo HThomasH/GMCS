@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from gmcs.individual.experiment import run
+from gmcs.individual.experiment import evaluate_only, run
 
 
 def main():
@@ -14,9 +14,21 @@ def main():
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--until", type=int)
     parser.add_argument("--device", choices=("cpu", "cuda"))
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--evaluate-only", action="store_true",
+                        help="Play validation using an untouched initial roster")
     args = parser.parse_args()
     try:
-        state = run(**vars(args))
+        if args.evaluate_only:
+            if args.resume or args.until is not None:
+                parser.error("--evaluate-only cannot be combined with --resume or --until")
+            report = evaluate_only(args.config, args.output, device=args.device, seed=args.seed)
+            print(json.dumps({key: report["metrics"][key]
+                              for key in ("episodes", "mean", "by_opponent")}, indent=2))
+            print(args.output / "evaluation.json")
+            return
+        state = run(args.config, args.output, resume=args.resume, until=args.until,
+                    device=args.device, seed=args.seed)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     path = args.output / f"generation-{state.generation}.json"

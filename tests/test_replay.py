@@ -1,12 +1,14 @@
 import json
 import re
 from base64 import b64decode
+from dataclasses import replace
 
 import pytest
 from numpy.random import default_rng
 
 from gmcs.actions import Action, Direction
 from gmcs.communication import Controller, Instruction
+from gmcs.engine import PivotStatus
 from gmcs.game_state import GameState, TeamState
 from gmcs.goals import Goal
 from gmcs.reference_policies import (
@@ -169,7 +171,60 @@ def test_replay_rejects_missing_frames_observers_and_unsupported_version(terrain
     with pytest.raises(ValueError, match="each selected observer"):
         recorder.capture(initial, tick=0)
     with pytest.raises(ValueError, match="Unsupported replay version"):
-        render_replay('{"version":2,"frames":[{}]}')
+        render_replay('{"version":3,"frames":[{}]}')
+
+
+def test_revision_ten_replay_records_only_selected_observer_sector_and_pivots(terrain):
+    initial = _initial(
+        terrain,
+        UnitState(0, 4, UnitType.TANK, (1, 1), 90, 25),
+        UnitState(1, 9, UnitType.TANK, (1, 2), 270, 25),
+    )
+    session = GameSession(initial, seed=7, time_step=1.0, max_steps=2, rules_revision=10)
+    recorder = ReplayRecorder(initial, observers=(0,), rules_revision=10)
+    reports = (
+        replace(session.report_for_unit(0), incoming_fire_direction=Direction.E),
+        replace(session.report_for_unit(1), incoming_fire_direction=Direction.W),
+    )
+    recorder.capture(initial, tick=0, reports=reports, pivoted_unit_ids=(1,))
+    data = _embedded(render_replay(recorder.to_json()))
+    assert data["version"] == 2
+    frame = data["frames"][0]
+    assert frame["units"][0]["orientation"] == 90
+    assert frame["pivoted"] == ["1"]
+    assert frame["observers"]["0"]["incoming_fire_direction"] == "e"
+    assert "1" not in frame["observers"]
+
+    for section, key, value in (
+        (frame["units"][0], "orientation", 360),
+        (frame["observers"]["0"], "incoming_fire_direction", "secret"),
+        (frame, "pivoted", ["1", "1"]),
+    ):
+        original = section[key]
+        section[key] = value
+        with pytest.raises(ValueError):
+            render_replay(json.dumps(data))
+        section[key] = original
+
+
+def test_revision_ten_replay_captures_pivot_outcome(terrain):
+    initial = _initial(
+        terrain,
+        UnitState(0, 4, UnitType.TANK, (1, 1), 90, 25),
+        UnitState(1, 9, UnitType.TANK, (6, 6), 270, 25),
+    )
+    session = GameSession(initial, seed=7, time_step=1.0, max_steps=2, rules_revision=10)
+    recorder = ReplayRecorder(initial, observers=(0,), rules_revision=10)
+    recorder.capture(initial, tick=0, reports=(session.report_for_unit(0),))
+    result = session.step({0: Action.pivot(Direction.N)})
+    pivots = (unit_id for unit_id, outcome in result.event.outcomes.items()
+              if outcome is PivotStatus.PIVOTED)
+    recorder.capture(result.state, tick=1, reports=(session.report_for_unit(0),),
+                     pivoted_unit_ids=pivots)
+    frame = _embedded(render_replay(recorder.to_json()))["frames"][1]
+    assert frame["pivoted"] == ["0"]
+    assert frame["units"][0]["orientation"] == 0
+    assert frame["units"][0]["cell"] == [1, 1]
 
 
 @pytest.mark.parametrize(

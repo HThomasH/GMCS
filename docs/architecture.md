@@ -28,29 +28,30 @@ on the left imports the one on the right. The package initializer has no imports
 | `actions`, `goals` | Define action and mask values and destination intents shared across control modes. | Standard library |
 | `movement` | Plans grid geometry, checks individual eligibility, resolves joint proposals and builds the successor. | → actions, game_state, terrain, units, timing, NumPy |
 | `perception` | Queries terrain line of sight, unit vision and visible unit IDs. | → game_state, terrain, units |
-| `interactions` | Checks target eligibility and resolves a joint attack batch. | → game_state, perception, timing, units |
+| `interactions` | Checks target eligibility, resolves joint attacks and determines the strongest incoming fire sector. | → actions, game_state, perception, timing, units |
 | `engine` | Owns one headless episode, resolves joint actions and records tick events. | → actions, game_state, movement, interactions, outcomes, terrain, timing, units, NumPy |
 | `scoring` | Derives surviving point totals and normalizes scores against the initial state. | → game_state, units |
 | `outcomes` | Checks terminal conditions and determines the winner from integer point totals. | → game_state, scoring, units |
 | `rules` | `Rules(state, action, rng) -> successor` describes a transition. The action type may hold joint intents. | Standard library |
-| `observations` | Defines the observation boundary and report values. | → goals |
+| `observations` | Defines the observation boundary and report values. | → actions, goals |
 | `memory` | `ObservationMemory` stores a single observer's latest sightings. | → observations |
-| `information` | Projects static and per-tick observations and feeds each unit's separate memory. | → game_state, memory, observations, perception, units |
+| `information` | Projects static and per-tick observations and feeds each unit's separate memory. | → actions, game_state, memory, observations, perception, units |
 | `communication` | Defines immutable controller reports and instructions. | → goals, observations |
 | `action_masks` | Projects tick-start rule eligibility into the unit's observable action space. | → actions, game_state, interactions, movement, observations, units |
 | `session` | Owns the engine and projector, routes reports and instructions, and invokes policies. | → action_masks, actions, communication, engine, game_state, information, observations, policies, units, NumPy |
 | `policies` | Defines goal, movement, target, action and team controller contracts. Composes unit decisions. | → actions, communication, goals, observations |
 | `reference_policies` | Supplies random legal, stationary, and deterministic rule-based bundles plus a destination and ship patrol controller for baselines. | → actions, communication, goals, policies, reference_navigation, units |
+| `tactical_policy` | Keeps private exploration, engagement and search goals for a scripted unit. | → actions, contact_policy, goals, movement, observations, perception, policies, reference_navigation, terrain, units, NumPy |
 | `reference_navigation` | Chooses staging and patrol cells and plans routes from public terrain and confirmed contacts. | → actions, goals, movement geometry, observations, policies, terrain, units |
 | `rewards` | `Reward(previous, action, successor) -> signal` is the strategy contract. `ScoreDeltaReward` computes the default per-team signal. | → game_state, scoring |
 | `training` | Defines masked observations, two-player episodes and task factories. | Standard library |
 | `erl` | Optional integrated evolutionary reinforcement learning runner. | → training, policies, yaml_io, provenance, NumPy, PyTorch, standard library |
 | `individual.encoding`, `individual.policy` | Encode a detached observation and sample a goal and a legal action. | → actions, goals, observations, policies, training, erl.model, erl.ppo, NumPy, PyTorch |
-| `individual.matches` | Trusted host for side-paired game sessions, reference opponents, terrain partitions and trajectory collection. | → individual.policy, config, initialization, session, terrain, terrain_generation, units, reference_policies, rewards, scoring, erl |
+| `individual.matches` | Trusted host for side-paired game sessions, reference opponents, terrain protocols, contact metrics and trajectory collection. | → individual.encoding, individual.policy, actions, config, contact_policy, initialization, interactions, session, terrain, terrain_generation, units, reference_policies, rewards, scoring, erl |
 | `individual.opponents` | Build quota-controlled paired pilot opponent schedules. | → erl.collection, erl.opponents, NumPy |
 | `individual.training`, `individual.experiment` | Batch fresh experience by type and component, configure the shared generation loop, export weights. | → individual.matches, individual.opponents, individual.policy, erl, config, terrain, yaml_io, PyTorch |
 | `evaluation` | `collect_metrics(initial, final, events)` checks the trajectory and returns individual and team records. | → engine, game_state, interactions, movement, perception, scoring, units |
-| `replay` | Records and validates versioned JSON frames from runner-supplied state snapshots and authorized reports. | → game_state, goals, observations, outcomes, scoring, terrain, units |
+| `replay` | Records and validates versioned JSON frames from runner-supplied state snapshots and authorized reports. | → actions, game_state, goals, observations, outcomes, scoring, terrain, units |
 | `visualization` | Generates a standalone HTML canvas player from recorded replay data. | → replay |
 
 The callable signatures above describe invoking a component instance. Python

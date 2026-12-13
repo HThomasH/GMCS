@@ -1,8 +1,10 @@
 """Trusted projection of engine state into independent per-unit reports."""
 
 from collections import Counter
+from collections.abc import Mapping
 from math import floor
 
+from gmcs.actions import Direction
 from gmcs.game_state import GameState
 from gmcs.memory import ObservationMemory
 from gmcs.observations import (
@@ -84,7 +86,9 @@ class InformationProjector:
         self._tick = None
         self._reports = {}
 
-    def capture(self, state: GameState, tick: int) -> dict[int, UnitReport]:
+    def capture(self, state: GameState, tick: int, *,
+                incoming_fire_directions: Mapping[int, Direction] | None = None,
+                ) -> dict[int, UnitReport]:
         """Capture a decision tick once and return reports indexed by observer ID."""
         terrain = self._terrain
         if terrain is None:
@@ -114,6 +118,7 @@ class InformationProjector:
                 self._memory[observer.unit_id].observe(tuple(visible), tick),
                 self._opponent_counts[observer.team_id],
                 deployment=self._deployments[observer.unit_id],
+                incoming_fire_direction=(incoming_fire_directions or {}).get(observer.unit_id),
             )
         self._tick = tick
         self._reports = reports

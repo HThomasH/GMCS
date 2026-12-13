@@ -2,12 +2,13 @@
 
 from collections import defaultdict
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from fractions import Fraction
-from math import dist, isfinite
+from math import atan2, degrees, dist, floor, isfinite
 from types import MappingProxyType
 
+from gmcs.actions import Direction
 from gmcs.game_state import GameState
 from gmcs.perception import can_see_cell
 from gmcs.timing import advance_cooldown, ready_this_step, validate_time_step
@@ -32,6 +33,9 @@ class InteractionStatus(StrEnum):
 class InteractionResult:
     state: GameState
     outcomes: Mapping[int, InteractionStatus]
+    incoming_fire_directions: Mapping[int, Direction] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
 
 
 def _check_attack(
@@ -95,6 +99,7 @@ def legal_target_ids(state: GameState, attacker_id: int, *, time_step: float) ->
 
 def resolve_interactions(
     state: GameState, proposals: Mapping[int, int], *, time_step: float,
+    include_incoming_directions: bool = False,
 ) -> InteractionResult:
     """Apply one interaction batch using one snapshot and no random draws."""
     seconds = validate_time_step(time_step)
@@ -108,11 +113,25 @@ def resolve_interactions(
     damage: dict[int, int | Fraction] = defaultdict(int)
     delays: dict[int, float] = {}
     outcomes: dict[int, InteractionStatus] = {}
+    strongest: dict[int, tuple[int | Fraction, int]] = {}
     for attacker_id, target_id in sorted(proposals.items()):
         check = _check_attack(snapshot, units.get(attacker_id), _lookup(units, target_id), seconds)
         if check is InteractionStatus.READY:
             spec = snapshot.specs[units[attacker_id].unit_type]
-            damage[target_id] += _decimal_quantity(spec.damage)
+            hit_damage = _decimal_quantity(spec.damage)
+            damage[target_id] += hit_damage
+            if include_incoming_directions and hit_damage > 0:
+                target = units[target_id]
+                attacker = units[attacker_id]
+                dr = attacker.position[0] - target.position[0]
+                dc = attacker.position[1] - target.position[1]
+                sector = (floor((degrees(atan2(dc, -dr)) % 360 + 22.5) / 45) % 8
+                          if dr or dc else 8)
+                previous = strongest.get(target_id)
+                if previous is None or hit_damage > previous[0] or (
+                    hit_damage == previous[0] and sector < previous[1]
+                ):
+                    strongest[target_id] = (hit_damage, sector)
             delays[attacker_id] = 1 / spec.attack_frequency
             outcomes[attacker_id] = InteractionStatus.HIT
         else:
@@ -128,4 +147,7 @@ def resolve_interactions(
             unit.attack_cooldown, seconds, delays.get(unit.unit_id, 0),
         )
     snapshot.validate()
-    return InteractionResult(snapshot, MappingProxyType(outcomes))
+    directions = {unit_id: tuple(Direction)[sector]
+                  for unit_id, (_, sector) in strongest.items()
+                  if sector < 8 and units[unit_id].lifecycle is Lifecycle.ACTIVE}
+    return InteractionResult(snapshot, MappingProxyType(outcomes), MappingProxyType(directions))

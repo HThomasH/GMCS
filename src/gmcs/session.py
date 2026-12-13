@@ -39,9 +39,11 @@ class GameSession:
         max_steps: int,
         controllers: Sequence[Controller] = (),
         assignments: Mapping[int, int] | None = None,
+        rules_revision: int = 9,
     ) -> None:
         self._engine = GameEngine(
             initial_state, seed=seed, time_step=time_step, max_steps=max_steps,
+            rules_revision=rules_revision,
         )
         team_ids = {team.team_id for team in initial_state.teams}
         self._controllers: dict[int, Controller] = {}
@@ -73,6 +75,10 @@ class GameSession:
         return self._engine.tick
 
     @property
+    def rules_revision(self) -> int:
+        return self._engine.rules_revision
+
+    @property
     def outcome(self) -> EpisodeOutcome | None:
         return self._engine.outcome
 
@@ -95,7 +101,10 @@ class GameSession:
     def step(self, actions: Mapping[int, Action] = _EMPTY_ACTIONS) -> StepResult:
         """Advance with trusted actions and sample every report once on success."""
         result = self._engine.step(actions)
-        self._reports = self._projector.capture(result.state, result.event.tick)
+        self._reports = self._projector.capture(
+            result.state, result.event.tick,
+            incoming_fire_directions=result.event.incoming_fire_directions,
+        )
         return result
 
     def report_for_unit(self, unit_id: int) -> UnitReport:
@@ -181,10 +190,12 @@ class GameSession:
     def action_mask(self, unit_id: int) -> ActionMask:
         """Return the unit's tick-start mask before goal restrictions."""
         report = self.report_for_unit(unit_id)
-        mask = build_action_mask(self._engine.state, report, time_step=self._engine.time_step)
+        mask = build_action_mask(self._engine.state, report, time_step=self._engine.time_step,
+                                 rules_revision=self.rules_revision)
         if self.outcome is not None:
             return replace(mask, moves=(False,) * len(mask.moves),
-                           attacks=(False,) * len(mask.attacks), idle=False)
+                           attacks=(False,) * len(mask.attacks), idle=False,
+                           pivots=(False,) * len(mask.pivots))
         return mask
 
     def decide_unit_action(

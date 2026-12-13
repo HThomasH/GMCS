@@ -5,6 +5,7 @@ from base64 import b64decode, b64encode
 from collections.abc import Iterable
 from math import isfinite
 
+from gmcs.actions import Direction
 from gmcs.game_state import GameState
 from gmcs.goals import GoalKind
 from gmcs.observations import UnitReport
@@ -42,7 +43,7 @@ def _cell(value: object, size: int) -> bool:
     )
 
 
-def _validate_units(frame: dict, size: int, teams: list[str], label: str) -> None:
+def _validate_units(frame: dict, size: int, teams: list[str], label: str, version: int) -> None:
     if not isinstance(frame["units"], list):
         raise ValueError(f"{label} requires a list of units")
     unit_types = {kind.value for kind in UnitType}
@@ -56,10 +57,13 @@ def _validate_units(frame: dict, size: int, teams: list[str], label: str) -> Non
             or not _number(unit["max_health"]) or not 0 < unit["health"] <= unit["max_health"]
         ):
             raise ValueError(f"{label} has an invalid unit")
+        if version == 2 and (not _number(unit.get("orientation"))
+                             or not 0 <= unit["orientation"] < 360):
+            raise ValueError(f"{label} has an invalid unit orientation")
         seen.add(unit["id"])
 
 
-def _validate_observers(frame: dict, size: int, teams: list[str], label: str) -> None:
+def _validate_observers(frame: dict, size: int, teams: list[str], label: str, version: int) -> None:
     if not isinstance(frame["observers"], dict):
         raise ValueError(f"{label} requires an observer mapping")
     for unit_id, datum in frame["observers"].items():
@@ -79,6 +83,9 @@ def _validate_observers(frame: dict, size: int, teams: list[str], label: str) ->
             or not isinstance(observer["memory"], list)
         ):
             raise ValueError(f"{label} has an invalid observer")
+        if version == 2 and ("incoming_fire_direction" not in observer or
+                             observer["incoming_fire_direction"] not in (None, *Direction)):
+            raise ValueError(f"{label} has an invalid incoming fire direction")
         for datum in observer["memory"]:
             memory = _record(datum, "id team cell tick", f"{label} memory")
             if (
@@ -89,12 +96,16 @@ def _validate_observers(frame: dict, size: int, teams: list[str], label: str) ->
                 raise ValueError(f"{label} has an invalid remembered contact")
 
 
-def _validate_frame(datum: object, tick: int, size: int, teams: list[str]) -> dict:
+def _validate_frame(datum: object, tick: int, size: int, teams: list[str], version: int) -> dict:
     label = f"Replay frame {tick}"
     frame = _record(datum, "tick units goals scores outcome observers", label)
     if type(frame["tick"]) is not int or frame["tick"] != tick:
         raise ValueError("Replay frame ticks must be consecutive starting at zero")
-    _validate_units(frame, size, teams, label)
+    _validate_units(frame, size, teams, label, version)
+    if version == 2 and (not isinstance(frame.get("pivoted"), list)
+                         or not all(_identifier(item) for item in frame["pivoted"])
+                         or len(set(frame["pivoted"])) != len(frame["pivoted"])):
+        raise ValueError(f"{label} has invalid pivoted unit IDs")
     if not isinstance(frame["goals"], dict):
         raise ValueError(f"{label} requires a goal mapping")
     for unit_id, datum in frame["goals"].items():
@@ -117,7 +128,7 @@ def _validate_frame(datum: object, tick: int, size: int, teams: list[str]) -> di
             or (outcome["winner"] is not None and outcome["winner"] not in teams)
         ):
             raise ValueError(f"{label} has an invalid outcome")
-    _validate_observers(frame, size, teams, label)
+    _validate_observers(frame, size, teams, label, version)
     return frame
 
 
@@ -126,7 +137,7 @@ def parse_replay(recording: str) -> dict:
     data = json.loads(recording)
     if not isinstance(data, dict) or type(data.get("version")) is not int:
         raise ValueError("Replay recording must have an integer version")
-    if data["version"] != REPLAY_VERSION:
+    if data["version"] not in (1, 2):
         raise ValueError(f"Unsupported replay version {data['version']}")
     _record(data, "size terrain teams frames", "Replay recording")
     size, terrain, teams, frames = (data[key] for key in ("size", "terrain", "teams", "frames"))
@@ -146,7 +157,7 @@ def parse_replay(recording: str) -> dict:
         raise ValueError("Replay recording must contain at least one frame")
     observer_ids = None
     for tick, datum in enumerate(frames):
-        frame = _validate_frame(datum, tick, size, teams)
+        frame = _validate_frame(datum, tick, size, teams, data["version"])
         if observer_ids is None:
             observer_ids = frame["observers"].keys()
         elif frame["observers"].keys() != observer_ids:
@@ -159,7 +170,12 @@ def parse_replay(recording: str) -> dict:
 class ReplayRecorder:
     """Collect tick snapshots and optional unit overlays as portable JSON."""
 
-    def __init__(self, initial: GameState, *, observers: Iterable[int] = ()) -> None:
+    def __init__(
+        self, initial: GameState, *, observers: Iterable[int] = (), rules_revision: int = 9,
+    ) -> None:
+        if type(rules_revision) is not int or rules_revision not in (9, 10):
+            raise ValueError("Replay requires rules revision 9 or 10")
+        self._version = 2 if rules_revision == 10 else 1
         self._terrain = initial.terrain
         self._scoring = EpisodeScoring.from_initial_state(initial)
         self._observers = frozenset(observers)
@@ -176,6 +192,7 @@ class ReplayRecorder:
         tick: int,
         outcome: EpisodeOutcome | None = None,
         reports: Iterable[UnitReport] = (),
+        pivoted_unit_ids: Iterable[int] = (),
     ) -> None:
         """Record one snapshot, with goals and overlays from reports for that tick."""
         if type(tick) is not int or tick != len(self._frames):
@@ -186,6 +203,12 @@ class ReplayRecorder:
             raise ValueError("Replay terrain changed between frames")
 
         unit_ids = {unit.unit_id for unit in state.units}
+        pivots = tuple(pivoted_unit_ids)
+        if (len(set(pivots)) != len(pivots) or
+                any(type(unit_id) is not int or unit_id not in unit_ids for unit_id in pivots)):
+            raise ValueError("Replay pivots must be unique known unit IDs")
+        if self._version == 1 and pivots:
+            raise ValueError("Replay version 1 cannot record pivots")
         by_unit = {}
         for report in reports:
             unit_id = report.own_unit.unit_id
@@ -217,7 +240,14 @@ class ReplayRecorder:
                 ],
             }
 
-        self._frames.append({
+        if self._version == 2:
+            for unit_id in self._observers:
+                direction = by_unit[unit_id].incoming_fire_direction
+                overlays[str(unit_id)]["incoming_fire_direction"] = (
+                    None if direction is None else direction.value
+                )
+
+        frame = {
             "tick": tick,
             "units": [
                 {"id": str(unit.unit_id), "team": str(unit.team_id), "type": unit.unit_type.value,
@@ -233,14 +263,22 @@ class ReplayRecorder:
                 "winner": None if outcome.winning_team_id is None else str(outcome.winning_team_id),
             },
             "observers": overlays,
-        })
+        }
+        if self._version == 2:
+            for unit, datum in zip(
+                (unit for unit in sorted(state.units, key=lambda unit: unit.unit_id)
+                 if unit.lifecycle is Lifecycle.ACTIVE), frame["units"],
+            ):
+                datum["orientation"] = unit.orientation
+            frame["pivoted"] = [str(unit_id) for unit_id in sorted(pivots)]
+        self._frames.append(frame)
 
     def to_json(self) -> str:
         """Return a self-contained recording with one static terrain grid."""
         if not self._frames:
             raise ValueError("Capture at least one frame before exporting a replay")
         return json.dumps({
-            "version": REPLAY_VERSION,
+            "version": self._version,
             "size": self._terrain.size,
             "terrain": self._terrain.cells.ravel().tolist(),
             "teams": [str(team_id) for team_id in self._scoring.team_ids],

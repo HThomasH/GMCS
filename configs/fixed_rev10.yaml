@@ -1,0 +1,7 @@
+version: 1
+rules_revision: 10
+map: les_trois_passes.yaml
+units: units_rev10.yaml
+time_step: 0.5
+max_steps: 360
+seeds: [42, 43, 44]

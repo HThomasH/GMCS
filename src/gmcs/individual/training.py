@@ -13,7 +13,7 @@ from gmcs.erl.population import Candidate
 from gmcs.erl.ppo import update
 from gmcs.erl.trainer import generation_step
 from gmcs.individual.matches import collect
-from gmcs.individual.opponents import rule_mix_v1
+from gmcs.individual.opponents import contact_mix_v1, rule_mix_v1
 from gmcs.individual.policy import Roster
 
 
@@ -33,7 +33,7 @@ def summarize(matches):
     for match in matches:
         by_opponent[match.opponent].append(match.score)
         counts.update(match.actions)
-    return {
+    result = {
         "episodes": len(matches), "steps": sum(len(m.rewards) for m in matches),
         "mean": fmean(m.score for m in matches),
         "by_opponent": {key: fmean(values) for key, values in by_opponent.items()},
@@ -42,6 +42,12 @@ def summarize(matches):
         "scores": [m.score for m in matches],
         "maps": [{"seed": m.map_seed, "sha256": m.layout} for m in matches[::2]],
     }
+    if matches and matches[0].metrics is not None:
+        result["matches"] = [
+            {"side": m.side, "opponent": m.opponent, "score": m.score, **m.metrics}
+            for m in matches
+        ]
+    return result
 
 
 def evaluate(scenario, candidates, split, trials, pool, workers):
@@ -79,8 +85,9 @@ def learn(settings, scenario, source, version, trials, pool):
 
 
 def advance(settings, scenario, fixed, state, *, opponent_schedule=None):
+    scheduler = {None: schedule, "rule_mix_v1": rule_mix_v1, "contact_mix_v1": contact_mix_v1}
     return generation_step(
         settings, fixed, state, learn=partial(learn, settings, scenario),
         score=partial(evaluate, scenario), bind=lambda roster: roster.agent,
-        schedule_fn=rule_mix_v1 if opponent_schedule == "rule_mix_v1" else schedule,
+        schedule_fn=scheduler[opponent_schedule],
     )

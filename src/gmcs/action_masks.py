@@ -8,7 +8,8 @@ from gmcs.observations import UnitReport
 from gmcs.units import Lifecycle
 
 
-def build_action_mask(state: GameState, report: UnitReport, *, time_step: float) -> ActionMask:
+def build_action_mask(state: GameState, report: UnitReport, *, time_step: float,
+                      rules_revision: int = 9) -> ActionMask:
     """Project rule eligibility onto the observer's current contact IDs."""
     unit_id = report.own_unit.unit_id
     directions = legal_move_directions(state, unit_id, time_step=time_step)
@@ -20,4 +21,6 @@ def build_action_mask(state: GameState, report: UnitReport, *, time_step: float)
         target_ids=current_ids,
         attacks=tuple(target_id in targets for target_id in current_ids),
         idle=state.get_unit(unit_id).lifecycle is Lifecycle.ACTIVE,
+        pivots=((state.get_unit(unit_id).lifecycle is Lifecycle.ACTIVE,) * 8
+                if rules_revision == 10 else ()),
     )

@@ -158,6 +158,15 @@
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(glyphs[unit.type], x, y);
+        if (unit.orientation !== undefined) {
+          const angle = unit.orientation * Math.PI / 180;
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = Math.max(2, cell * .07);
+          ctx.beginPath();
+          ctx.moveTo(x + Math.sin(angle) * radius * .65, y - Math.cos(angle) * radius * .65);
+          ctx.lineTo(x + Math.sin(angle) * radius * 1.25, y - Math.cos(angle) * radius * 1.25);
+          ctx.stroke();
+        }
         ctx.fillStyle = "#17212b";
         ctx.fillRect(x - radius, y + radius + 1, radius * 2, Math.max(cell * .09, 2));
         ctx.fillStyle = "#a9f175";
@@ -211,8 +220,17 @@
           ? `${outcome.winner === null ? "Draw" : `Team ${outcome.winner} wins`} (${reason})`
           : "In progress";
         element("status").textContent = [`Tick ${frame.tick}`, ...scores, result].join(" · ");
-        const rows = units.map(unit => row(unitDescription(unit, goalFor(unit.id))));
+        const rows = units.map(unit => {
+          let description = unitDescription(unit, goalFor(unit.id));
+          if (frame.pivoted?.includes(unit.id) && (!layer || observer.value === unit.id)) {
+            description += " · pivoted";
+          }
+          return row(description);
+        });
         if (layer) {
+          if (layer.incoming_fire_direction) {
+            rows.push(row(`Incoming fire from ${layer.incoming_fire_direction.toUpperCase()}`));
+          }
           rows.push(...layer.memory.map(item =>
             row(`#${item.id} · team ${item.team} · last seen at (${item.cell.join(", ")})` +
                 ` on tick ${item.tick}`)));

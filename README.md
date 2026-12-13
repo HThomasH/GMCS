@@ -38,6 +38,10 @@ dependencies are NumPy and PyYAML. The optional `learning` extra adds PyTorch.
 
 ## Stage 12 · Train individual policies
 
+The [revision 10 training profile](docs/individual_rev10.md) uses Les Trois
+Passes with pivots, private incoming fire sectors and a 360-tick limit.
+It includes a paired inference command for checking the complete setup.
+
 See the [reward and loss audit](docs/reward_loss_audit.md) for the current
 objective, analytical checks and measured CPU/CUDA costs.
 
@@ -418,6 +422,10 @@ print(metrics.units, metrics.teams)
 ```
 
 ## Run a baseline and watch the replay
+
+The [revision 10 behavior comparison](docs/revision10_evaluation.md) pairs
+the previous behavior with a directional fire response on Les Trois Passes.
+It uses the new 360-tick scenario and records standalone replays.
 
 The reference policy factories return interchangeable `UnitPolicies` bundles.
 

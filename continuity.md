@@ -273,5 +273,179 @@ establish causality. Fourteen analytical PPO tests and targeted Ruff pass.
 single-observation CPU-I/O latency is 0.130 ms versus CUDA 0.676 ms. CUDA is
 faster only at batch 4096 with resident tensors among measured cases. Complete
 PPO refinement median is 0.228 s CPU versus 0.279 s CUDA. No device, reward,
-loss coefficient, setting or archived weight was changed. Real G1-batch audit
-and CUDA sensitivity results are pending.
+loss coefficient, setting or archived weight was changed.
+
+The real seed-42 G1 audit in `runs/ppo-audit/audit.json` is complete. Eight
+matches produced 960 ticks and 19 immediate rewarded ticks. Independent
+returns and losses reproduce the exact PPO candidate fingerprint. All six
+critic MSEs were worse than a zero predictor before and after two optimizer
+steps. Initial encoder gradient norms from the weighted critic loss were
+10.2–44.3 times actor norms, not proportions of Adam updates. Tank/goal had
+43.6% sampled ratios outside clip and KL 0.02346 after two steps, which is
+not itself a PPO error. See the audit document for the six-head MSE table.
+
+The initialization diagnostic in `runs/critic-init/summary.json` held actors,
+hidden inputs and targets fixed while drawing 4,096 Xavier final value layers
+per head, 24,576 total. Zero of 4,096 per head beat the zero predictor.
+CUDA accelerated these large batches by 6.79–9.79 times. Summed medians were
+105.83 ms CPU (one thread) versus 13.20 ms CUDA including transfers and
+statistics, excluding startup and matrix generation. Paired collection was
+11.81 s CPU versus 13.42 s CUDA with identical scores, action counts and
+rewards. The PPO timing comparison used three repetitions.
+
+Reproduce with `scripts/audit_individual_ppo.py` and
+`scripts/critic_initialization.py` as documented in the audit. Matching pilot
+source is required. The next proposal is a paired single-map ablation that
+zeros only the final value layer while keeping actor parameters unchanged.
+No setting changed and no new training was launched. No gameplay gain or
+causal explanation follows from these diagnostic results.
+Full verification passed 418 tests and seven subtests, with Ruff passing.
+
+## User-requested training pause
+
+The user requested a training pause on 12 December 2026. The prior 852-match
+pilot is complete, and G5 checkpoints remain intact for all seeds. Preparation
+of the follow-up zero-critic probe was interrupted, with no verified result.
+Keep training and optimization probes paused until the user requests resumption.
+
+## Revision 10 decisions and evaluation
+
+The user approved two additions to the fictional game on 12 December 2026.
+A primary pivot action sets one of eight compass headings in place. A unit
+may fire from that heading on the following tick if it survives and its
+normal attack checks pass. A surviving unit's next report gives the sector
+of the individually strongest positive-damage hit. This hint lasts one
+decision tick and does not create visibility or attack eligibility. The
+[game specification](docs/game_specification.md#revision-10) defines both
+rules, including simultaneous fire and equal hit strengths. The user
+authorized Terra to implement these two features under the principal agent's
+supervision.
+
+The approved separate fixed-map experiment uses Les Trois Passes, a maximum
+of 360 half-second ticks and the existing elimination and surviving-value
+outcome rules. It deploys four tanks, two ships and two drones per side.
+The new unit catalog sets tank health, damage, shot interval and range to
+90, 45, 4.5 seconds and 3 cells. The ship values are 200, 20, 3 seconds
+and 4 cells. The drone values are 45, 12, 1 second and 3 cells. Point
+costs, vision and movement match the prior catalog. The older 120-tick
+experiment retains its configuration and revision 9 semantics.
+
+The evaluation compares behavior on Les Trois Passes and checks three
+controlled, equal-budget matchup hypotheses. Ships should prevail over
+tanks on the coast, tanks over drones in open passages and converging
+drones over ships. These are evaluation hypotheses. The accepted MVP
+sequence then compares a random-walk baseline with priority for legal
+shots and diagnoses first contact on the fixed map. A later comparison
+adds or removes the positions of currently visible allies from policy
+inputs. The pause on long training remains in effect.
+
+The side-thread publication advanced GitHub main to
+`996f9647bc000c6512eb02161c7fd70bc3c6aeff`, retaining both remote README
+commits. Verification passed 418 tests, seven subtests and Ruff. The local
+branch was left in place.
+
+The revision 10 engine, report, mask and replay changes are integrated.
+Compatibility checks reproduced 12 archived action traces and two archived
+120-tick policy runs without optimization. The [behavior evaluation](docs/revision10_evaluation.md)
+pairs revision 9 and revision 10 under the new 360-tick scenario with the same
+catalog and deployment. The 12-match comparison is complete under
+`runs/revision10-evaluation/`. Evaluation outputs include per-match metrics,
+action traces and replay viewers for the first seed. All four saved action
+traces reproduce through the engine. Mean score changed from −0.041667 to
++0.024306 across six pairs. Three pairs improved, one tied and two worsened.
+Both conditions won three matches. Treatment units received 119 cues, pivoted
+38 times and hit with all 13 attacks submitted immediately after a pivot.
+First visibility matched across the pairs.
+
+The 36-case controlled matchup evaluation in `runs/rev10-matchups/results.json`
+used equal points within each pairing and all three seeds, both camps and
+both map orientations. The coastal ships lost all 12 trials to tanks.
+Tanks in the open passage won all 12 against drones and converging drones
+won all 12 against ships. This records the results for the tested layouts
+and policies. The new catalog is still the approved one. Training is paused.
+
+Verification passed 447 tests and seven subtests, Ruff, source and wheel
+builds, and the headless README example.
+
+## Contact policy comparison and next steps
+
+The requested rule-policy comparison and seed-42 standalone replays are in
+`runs/contact-policy-evaluation/`; methodology, results and reproduction are
+in [contact policy evaluation](docs/contact_policy_evaluation.md). Both
+conditions use revision 10, the 200 HP ship catalog and the same indexed
+random streams, scenario and opponent. Six pairs cover seeds 42–44 and both
+seats. Baseline metrics reproduce the archived run, including two byte-exact
+action traces. The seed-42 team-0 pursuit replay was checked in Chrome.
+
+Drone 7 first saw an enemy at tick 25, first hit at result tick 28, hit seven
+times and died at tick 40; its baseline counterpart moved 114 times and never
+shot. Both games were wins, with score +0.270833 versus +0.083333. Archived
+observation probes reproduce the drone pursuit and tank 3 cooldown cases;
+the tank died at tick 28 in the new trajectory. Across all six pairs,
+hit-bearing contact episodes changed from 127/703 to 89/211, shots from
+158 to 222, damage dealt from 3,928 to 4,797 and damage received from 3,355
+to 4,590. Mean score fell from +0.024306 to +0.003472; three pairs improved
+and three worsened. These small, single-map results do not establish an
+overall performance gain.
+
+The pursuit replay lasts 144 ticks with 15 destructions. Unit 2 hits tank 11
+at tick 45 and holds position on the next decision despite eight legal moves,
+with the target still visible and in range. All four seed-42 replay action
+traces reproduce their states and scores through the engine.
+
+The separate 72-trial ship-health sensitivity check supports proposing 230 HP,
+but it is not an approved catalog change. The active value remains 200 HP.
+See the evaluation document for controlled outcomes and protocol limits.
+The user-approved training pause continues: no training or optimization until
+explicitly requested. Future revision 10 RL integration must version its
+inputs, outputs and checkpoints and preserve the historical pilot; visible
+ally positions remain a later ablation.
+
+## Symmetric pursuit replay
+
+The user requested pursuit on both teams on 13 December 2026. A separate
+seed-42 match with the same revision 10 scenario and both teams using
+`ContactPursuitPolicy` is available in `runs/contact-policy-both-42/`. The
+new `--both-pursuit 42` option records observations for all 16 units.
+The evaluation against the fixed reference remains available through the
+original command. Team 0 wins 13 to 10 surviving points at tick 360.
+Tank 8 moves into range at tick 175 and hits tank 0 at tick 176. Tank 10
+and ship 5 do not encounter one another in this trajectory. Rechecking
+tank 10's historical report separately shows that the new policy chooses
+south at decision tick 117 and makes ship 5 a legal target at tick 118.
+The complete replay reproduces through the engine and loads in Chrome.
+
+## Tactical reference policy
+
+The user approved implementing persistent exploration, contact pursuit,
+reacquisition and exposure-aware movement. The scripted implementation
+is documented in [the tactical policy report](docs/tactical_policy.md).
+The prior pursuit policies and historical experiment entry points are
+preserved. The revision 10 tactical evaluation uses 12 matches on Les
+Trois Passes with three seeds, same-policy controls and both mixed seats.
+Results and seed-42 standalone replays are in `runs/tactical-policy-verified/`.
+With both teams tactical, the median first contact is tick 5 versus tick
+37 for the pursuit controls. All 16 units in each tactical mirror match
+score a hit. Mixed tactical teams win five of six matches with mean
+normalized score +0.204861. Seed 43 still records 252 quiet ticks.
+The historical tank 0 dodge was verified independently using the original
+decision report and action batch. The training pause remains in effect.
+
+## Revision 10 RL integration
+
+The version 3 profile in `configs/individual_rev10.yaml` uses Les Trois
+Passes across all splits, with revision 10 rules, 360 half-second ticks,
+the approved 200 HP ship catalog and 4/2/2 units per side. The schema 2
+heads encode a missing or present incoming fire sector and eight masked
+pivots. Rollout, fitness, validation and test have disjoint seed streams.
+Both seats run against the fixed references. Episode reports include
+first contact, first attack, first hit and contact conversion.
+
+The inference command in [the pilot instructions](docs/individual_rev10.md)
+ran eight full validation games at seed 42 without optimizer steps.
+The initial roster submitted 11,441 pivot actions and 19 attack actions
+and scored -0.138021 on average. These are measurements of an untouched
+initial roster. Synthetic PPO tests cover both heads for each unit type,
+reproducible resume and schema compatibility. Revision 9 and its 120-tick
+configuration remain available through their original entry points and
+archived runs. The new pilot is ready to start. Training remains paused.

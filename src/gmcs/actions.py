@@ -19,6 +19,7 @@ class ActionKind(StrEnum):
     MOVE = "move"
     ATTACK = "attack"
     IDLE = "idle"
+    PIVOT = "pivot"
 
 
 def is_unit_id(value: object) -> bool:
@@ -36,7 +37,7 @@ class Action:
     def __post_init__(self) -> None:
         kind = ActionKind(self.kind)
         object.__setattr__(self, "kind", kind)
-        if kind is ActionKind.MOVE:
+        if kind in (ActionKind.MOVE, ActionKind.PIVOT):
             if self.target_id is not None:
                 raise ValueError("MOVE requires a direction and no target ID")
             object.__setattr__(self, "direction", Direction(self.direction))
@@ -49,6 +50,10 @@ class Action:
     @classmethod
     def move(cls, direction: Direction) -> "Action":
         return cls(ActionKind.MOVE, direction=direction)
+
+    @classmethod
+    def pivot(cls, direction: Direction) -> "Action":
+        return cls(ActionKind.PIVOT, direction=direction)
 
     @classmethod
     def attack(cls, target_id: int) -> "Action":
@@ -67,11 +72,13 @@ class ActionMask:
     target_ids: tuple[int, ...]
     attacks: tuple[bool, ...]
     idle: bool
+    pivots: tuple[bool, ...] = ()
 
     @property
     def kinds(self) -> tuple[bool, ...]:
-        """Flags in ActionKind order (MOVE, ATTACK, IDLE)."""
-        return any(self.moves), any(self.attacks), self.idle
+        """MOVE, ATTACK, IDLE flags; append PIVOT when the revision enables it."""
+        flags = (any(self.moves), any(self.attacks), self.idle)
+        return (*flags, any(self.pivots)) if self.pivots else flags
 
     @property
     def directions(self) -> tuple[Direction, ...]:
@@ -86,6 +93,9 @@ class ActionMask:
         match action.kind:
             case ActionKind.MOVE:
                 return action.direction in self.directions
+            case ActionKind.PIVOT:
+                return any(allowed and direction == action.direction
+                           for direction, allowed in zip(Direction, self.pivots))
             case ActionKind.ATTACK:
                 return action.target_id in self.targets
             case ActionKind.IDLE:

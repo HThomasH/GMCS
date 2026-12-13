@@ -1,6 +1,6 @@
 # Gameplay specification
 
-**Status — terrain, state, movement, interactions, episodes, information, scoring and policy interfaces, revision 9.** This document owns the semantics of the original
+**Status — revision 9 by default, with opt-in revision 10.** This document owns the semantics of the original
 fictional grid game used in GMCS experiments. A gameplay decision becomes
 authoritative here before a rule, generator or policy relies on it.
 
@@ -373,6 +373,92 @@ and its cumulative reward is 0.3. Team B receives -0.3. Revision 7 preserves
 tick transitions and changes winner reporting for time-limit finishes and
 zero-point elimination. Studies that use termination outcomes must apply the
 same revision to all trials.
+
+## Revision 10
+
+The integer game rules revision selects the rules for the entire episode.
+Revision 9 remains the default. The following additions apply to revision 10.
+Record the revision with the episode inputs and replays so that revision 9
+experiments can still run with their original rules and unit catalog.
+
+### Pivot in place
+
+`PIVOT(direction)` is a primary action with exactly one of the eight compass
+directions as payload. It uses the same headings as movement, starting north
+at 0 degrees and increasing clockwise in 45-degree increments. An active unit
+in a running episode may pivot to any of these headings, including the one it
+already faces. Its legal-action mask offers pivots independently of movement
+readiness, attack readiness and goal restrictions. Destroyed units have no
+legal pivots.
+
+Resolve movement, apply pivots and then evaluate the joint attack batch.
+The pivot changes only the unit's heading and uses its primary action for
+the whole tick. The unit stays in its cell, and both cooldowns advance as
+on an idle tick. A pivoting unit can be targeted in the same attack batch.
+The unit may attack from its new heading on the following tick if it survives
+and satisfies ordinary visibility, range and attack cooldown checks. Heading
+never changes the damage dealt by a successful attack.
+
+For example, a north-facing tank with an enemy due east can select
+`PIVOT(E)`. It stays at its original cell, ends the tick facing 90 degrees,
+and does no damage that tick. If it survives and the enemy is visible,
+in range and the tank is ready, its next decision can attack the enemy.
+
+### Incoming fire direction
+
+If a unit survives a tick in which at least one successful individual hit
+caused positive damage, its own next decision report carries the compass
+sector of the highest-damage individual hit. Use the attacker's position
+relative to the target in the attack snapshot, after movement and before any
+damage is applied. Use the nearest of the eight compass headings. Ties at
+sector boundaries go to the clockwise sector. Equal damage from different
+sectors chooses the first in compass order N, NE, E, SE, S, SW, W, NW.
+If positions coincide, the hit has no direction and ranks after hits with a
+direction at equal damage. A strongest hit without a direction yields an
+absent hint. Use individual damage, before combining attacks or clamping
+remaining health. Simultaneous shots from attackers destroyed in the same
+batch participate under the usual attack rules.
+
+The hint contains only that sector and is absent on reset, for destroyed
+units and for reports without an eligible hit in the preceding tick. Its
+lifetime is one decision tick. A new hint requires a new hit. The target's
+own report is the only unit report that carries it. Ordinary visibility,
+contact memory, attack eligibility and communication access still apply.
+The hint does not reveal the attacker's identity, distance, exact cell or
+health. In particular it never creates a contact or permits a blind attack.
+
+For example, a surviving tank takes hits of 20 from NE and two hits of 12
+from S. Its next report contains NE, even though the hits from S add up to
+more damage. If the tank instead suffers equal highest hits from N and E,
+its next report contains N in either proposal order. The following report
+omits the hint if the tank takes no positive damage on the intervening tick.
+
+### Les Trois Passes experiment
+
+The separately configured revision 10 experiment uses the fixed Les Trois
+Passes map and 360 ticks of 0.5 seconds, for a 180-second maximum. The episode
+ends on team elimination or the tick limit, and the winner is decided by
+surviving point value. Both teams deploy four tanks, two ships and two
+drones. Point values, vision, field of view and movement speed use the
+revision 9 fixed-map catalog values.
+
+| Unit | Health | Damage per hit | Attack interval (s) | Interaction range (cells) | Point value |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tank | 90 | 45 | 4.5 | 3 | 3 |
+| Ship | 200 | 20 | 3 | 4 | 4 |
+| Drone | 45 | 12 | 1 | 3 | 2 |
+
+Store attack frequency in the catalog as the reciprocal of the interval
+in seconds. The 120-tick historical fixed-map experiment keeps its original
+duration, catalog and revision.
+
+Equal-point comparisons on Les Trois Passes test three terrain-dependent
+hypotheses. Ships should prevail over tanks on the coast, tanks should
+prevail over drones in open passages, and converging drones should prevail
+over ships. Use the same point budget on both sides of each comparison,
+swap sides and record the deployment, policy and seed. Report the resulting
+surviving value and match outcome. These are hypotheses about controlled
+scenarios, so outcomes remain determined by the simulation rules above.
 
 ## Decisions awaiting specification
 

@@ -8,12 +8,16 @@ from math import fsum, isclose
 
 import numpy as np
 
+from gmcs.actions import Action, ActionKind
 from gmcs.config import Config
+from gmcs.contact_policy import ContactPursuitPolicy
 from gmcs.erl.collection import SPLITS, Trial
 from gmcs.erl.population import Candidate
 from gmcs.erl.ppo import Trajectory
+from gmcs.individual.encoding import LEGACY_SCHEMA, PIVOT_SCHEMA
 from gmcs.individual.policy import Agent
 from gmcs.initialization import initialize_game
+from gmcs.interactions import InteractionStatus
 from gmcs.reference_policies import random_legal_policies, rule_based_policies, stationary_policies
 from gmcs.rewards import ScoreDeltaReward
 from gmcs.scoring import EpisodeScoring
@@ -23,7 +27,23 @@ from gmcs.terrain_generation import generate_map
 from gmcs.units import Lifecycle, UnitSpec, UnitType
 
 
-def references():
+class RandomAttackPolicy:
+    """Choose a legal attack first, otherwise choose a legal move uniformly."""
+
+    def decide(self, inputs, rng, *, autonomous):
+        if targets := inputs.mask.targets:
+            return Action.attack(targets[int(rng.integers(len(targets)))])
+        if moves := inputs.mask.directions:
+            return Action.move(moves[int(rng.integers(len(moves)))])
+        return Action.idle()
+
+
+def references(rules_revision=9):
+    if rules_revision == 10:
+        return {
+            "random_attack": lambda kind, uid: RandomAttackPolicy(),
+            "pursuit": lambda kind, uid: ContactPursuitPolicy(),
+        }
     return {
         "random": lambda kind, uid: random_legal_policies(),
         "rule": lambda kind, uid: rule_based_policies(),
@@ -38,6 +58,13 @@ class Scenario:
     composition: dict[UnitType, int]
     max_steps: int
     training_map: TerrainMap | None = None
+    rules_revision: int = 9
+
+    def __post_init__(self):
+        if type(self.rules_revision) is not int or self.rules_revision not in (9, 10):
+            raise ValueError("Unknown game revision")
+        if self.rules_revision == 10 and self.training_map is None:
+            raise ValueError("Revision 10 requires a fixed map")
 
     def terrain_for(self, seed: int, split: str):
         """Partition by realized cell layout, since different seeds can generate the same map."""
@@ -46,7 +73,7 @@ class Scenario:
             sha256(self.training_map.cells.tobytes()).hexdigest()
             if self.training_map is not None else None
         )
-        if split == "train" and self.training_map is not None:
+        if self.training_map is not None and (split == "train" or self.rules_revision == 10):
             # Trial seeds still drive opponents and dynamics, but never generate this map.
             return self.training_map, None, fixed_digest
         for attempt in range(128):
@@ -75,6 +102,58 @@ class Match:
     rewards: tuple[float, ...]
     actions: dict[str, int]
     trajectories: dict[tuple[str, str, int], Trajectory]
+    metrics: dict | None = None
+
+
+class ContactMetrics:
+    """Count contacts from candidate reports and adjudicated actions."""
+
+    def __init__(self):
+        self.active = set()
+        self.attacked = set()
+        self.hit = set()
+        self.totals = Counter()
+        self.first_contact = None
+        self.first_attack = None
+        self.first_hit = None
+
+    def record(self, reports, event):
+        current = set()
+        for uid, report in reports.items():
+            action = event.actions[uid]
+            if action.kind is ActionKind.ATTACK and self.first_attack is None:
+                self.first_attack = event.tick
+            for memory in report.contacts:
+                contact = memory.contact
+                if not memory.current or contact.team_id == report.own_unit.team_id:
+                    continue
+                key = (uid, contact.unit_id)
+                current.add(key)
+                if self.first_contact is None:
+                    self.first_contact = report.tick
+                if key not in self.active:
+                    self.totals["episodes"] += 1
+                if action.kind is ActionKind.ATTACK and action.target_id == contact.unit_id:
+                    if key not in self.attacked:
+                        self.totals["attacked"] += 1
+                        self.attacked.add(key)
+                    if event.outcomes[uid] is InteractionStatus.HIT:
+                        if self.first_hit is None:
+                            self.first_hit = event.tick
+                        if key not in self.hit:
+                            self.totals["hit"] += 1
+                            self.hit.add(key)
+        self.active = current
+        self.attacked.intersection_update(current)
+        self.hit.intersection_update(current)
+
+    def summary(self):
+        return {
+            "first_contact_tick": self.first_contact, "first_attack_tick": self.first_attack,
+            "first_hit_tick": self.first_hit, "contact_episodes": self.totals["episodes"],
+            "episodes_with_attack": self.totals["attacked"],
+            "episodes_with_hit": self.totals["hit"],
+        }
 
 
 def play(
@@ -83,6 +162,9 @@ def play(
 ) -> Match:
     if split not in SPLITS or (training and split != "train"):
         raise ValueError("Only training matches can produce experience")
+    schema = PIVOT_SCHEMA if scenario.rules_revision == 10 else LEGACY_SCHEMA
+    if candidate.model.policy_schema != schema:
+        raise ValueError("Policy schema is incompatible with the game revision")
     terrain, map_seed, layout = scenario.terrain_for(trial.seed, split)
     state = initialize_game(terrain, scenario.specs, scenario.composition)
     scoring = EpisodeScoring.from_initial_state(state)
@@ -90,13 +172,14 @@ def play(
     reward = ScoreDeltaReward(scoring)
     session = GameSession(
         state, seed=trial.seed, time_step=scenario.config.game.time_step,
-        max_steps=scenario.max_steps,
+        max_steps=scenario.max_steps, rules_revision=scenario.rules_revision,
     )
     agents: dict[int, Agent] = {}
     policies, streams = {}, {}
     samples = defaultdict(list)
     fingerprints = {}
     counts = Counter()
+    metrics = ContactMetrics() if scenario.rules_revision == 10 else None
     rewards = []
     slots = Counter()
     for unit in state.units:
@@ -119,6 +202,7 @@ def play(
 
     while session.outcome is None:
         actions = {}
+        reports = {}
         for unit in state.units:
             if unit.lifecycle != Lifecycle.ACTIVE:
                 continue
@@ -128,7 +212,12 @@ def play(
             )
             if uid in agents:
                 counts[actions[uid].kind.value] += 1
-        successor = session.step(actions).state
+                if metrics is not None:
+                    reports[uid] = session.report_for_unit(uid)
+        result = session.step(actions)
+        successor = result.state
+        if metrics is not None:
+            metrics.record(reports, result.event)
         delta = reward(state, actions, successor)[side]
         rewards.append(delta)
         if training:
@@ -151,6 +240,7 @@ def play(
         )
     return Match(
         trial.opponent, side, map_seed, layout, score, tuple(rewards), dict(counts), trajectories,
+        metrics.summary() if metrics is not None else None,
     )
 
 

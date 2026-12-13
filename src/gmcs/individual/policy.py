@@ -11,7 +11,16 @@ from gmcs.actions import Action
 from gmcs.erl.model import ActorCritic
 from gmcs.erl.ppo import Step
 from gmcs.goals import Goal
-from gmcs.individual.encoding import KINDS, encode, execution_input, goal_options, width
+from gmcs.individual.encoding import (
+    KINDS,
+    LEGACY_SCHEMA,
+    PIVOT_SCHEMA,
+    encode,
+    execution_input,
+    execution_width,
+    goal_options,
+    width,
+)
 from gmcs.policies import UnitDecisionInput, resolve_goal
 from gmcs.training import Observation
 
@@ -24,6 +33,7 @@ class Architecture:
     train_goals: bool = True
     train_execution: bool = True
     train_types: tuple[str, ...] = KINDS
+    policy_schema: int = LEGACY_SCHEMA
 
     def __post_init__(self):
         for size in (self.capacity, self.goal_hidden, self.execution_hidden):
@@ -31,6 +41,10 @@ class Architecture:
                 raise ValueError("Policy dimensions must be positive integers")
         if type(self.train_goals) is not bool or type(self.train_execution) is not bool:
             raise ValueError("Training switches must be boolean")
+        if type(self.policy_schema) is not int or self.policy_schema not in (
+            LEGACY_SCHEMA, PIVOT_SCHEMA,
+        ):
+            raise ValueError("Unknown observation/action schema")
         if not set(self.train_types) <= set(KINDS) or len(set(self.train_types)) != len(
             self.train_types
         ):
@@ -44,10 +58,12 @@ class UnitModel(nn.Module):
         super().__init__()
         self.kind = kind
         self.capacity = spec.capacity
+        self.policy_schema = spec.policy_schema
+        inputs = width(spec.capacity, self.policy_schema)
         for name, enabled, inputs, outputs, hidden in (
-            ("goal", spec.train_goals, width(spec.capacity), 11 + spec.capacity, spec.goal_hidden),
-            ("execution", spec.train_execution, width(spec.capacity) + 3,
-             9 + spec.capacity, spec.execution_hidden),
+            ("goal", spec.train_goals, inputs, 11 + spec.capacity, spec.goal_hidden),
+            ("execution", spec.train_execution, inputs + 3,
+             execution_width(spec.capacity, self.policy_schema), spec.execution_hidden),
         ):
             train = enabled and kind in spec.train_types
             seed, shared_seed = rng.getrandbits(63), frozen.getrandbits(63)
@@ -61,6 +77,7 @@ class Roster(nn.Module):
     def __init__(self, spec: Architecture, seed: int, frozen_seed: int):
         super().__init__()
         rng, frozen = Random(seed), Random(frozen_seed)
+        self.policy_schema = spec.policy_schema
         self.types = nn.ModuleDict({kind: UnitModel(spec, kind, rng, frozen) for kind in KINDS})
 
     def fingerprint(self) -> str:
@@ -92,14 +109,15 @@ class Agent:
     def select_goal(self, inputs: UnitDecisionInput, rng: Generator) -> Goal:
         options = goal_options(inputs, self.model.capacity)
         obs = Observation(
-            encode(inputs, self.model.capacity), tuple(g is not None for g in options),
+            encode(inputs, self.model.capacity, self.model.policy_schema),
+            tuple(g is not None for g in options),
         )
         step = sample(self.model.goal, obs, rng)
         self.last["goal"] = step
         return options[step.action]
 
     def execute(self, decision: UnitDecisionInput, rng: Generator) -> Action:
-        obs, options = execution_input(decision, self.model.capacity)
+        obs, options = execution_input(decision, self.model.capacity, self.model.policy_schema)
         step = sample(self.model.execution, obs, rng)
         self.last["execution"] = step
         action = options[step.action]

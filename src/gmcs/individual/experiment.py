@@ -1,5 +1,6 @@
 """Load a decentralized experiment and plug its match callbacks into Stage 11."""
 
+import json
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from functools import partial
@@ -12,10 +13,12 @@ from gmcs.config import load_config, load_unit_setup
 from gmcs.erl.checkpoint import load_state
 from gmcs.erl.config import Settings
 from gmcs.erl.experiment import run_loop
-from gmcs.erl.opponents import fixed_pool
+from gmcs.erl.opponents import Stream, fixed_pool, held_out
+from gmcs.individual.encoding import LEGACY_SCHEMA, PIVOT_SCHEMA
 from gmcs.individual.matches import Scenario, references
 from gmcs.individual.policy import Architecture, Roster
-from gmcs.individual.training import advance, initial
+from gmcs.individual.training import advance, evaluate, initial
+from gmcs.provenance import archive_source, environment
 from gmcs.terrain import TerrainMap
 from gmcs.yaml_io import load_yaml
 
@@ -56,22 +59,30 @@ def load(path: Path) -> Experiment:
     data = load_yaml(path)
     if (
         not isinstance(data, dict) or type(data.get("version")) is not int
-        or data["version"] not in (1, 2)
+        or data["version"] not in (1, 2, 3)
     ):
-        raise ValueError("Expected individual experiment version 1 or 2")
+        raise ValueError("Expected individual experiment version 1, 2 or 3")
     version = data["version"]
     fields = {
         "version", "game_config", "unit_config", "max_steps", "goal_hidden",
         "train_goals", "train_execution", "train_types", "erl",
     }
-    if version == 2:
+    if version >= 2:
         fields.add("training_map")
+    if version == 3:
+        fields.update(("game_revision", "policy_schema", "opponent_schedule"))
     optional = {"opponent_schedule"} if version == 2 else set()
     if fields - set(data) or set(data) - fields - optional:
         raise ValueError(f"Expected individual experiment fields {sorted(fields)}")
     opponent_schedule = data.get("opponent_schedule")
-    if "opponent_schedule" in data and opponent_schedule != "rule_mix_v1":
+    if version == 2 and "opponent_schedule" in data and opponent_schedule != "rule_mix_v1":
         raise ValueError("Expected opponent_schedule: rule_mix_v1")
+    if version == 3 and (
+        type(data["game_revision"]) is not int or data["game_revision"] != 10
+        or type(data["policy_schema"]) is not int or data["policy_schema"] != PIVOT_SCHEMA
+        or opponent_schedule != "contact_mix_v1"
+    ):
+        raise ValueError("Version 3 requires game revision 10, policy schema 2 and contact_mix_v1")
     if type(data["max_steps"]) is not int or data["max_steps"] < 1:
         raise ValueError("max_steps must be a positive integer")
     if not isinstance(data["train_types"], list) or not all(
@@ -87,7 +98,7 @@ def load(path: Path) -> Experiment:
         raise ValueError("Use a version 2 game configuration")
     inputs = {"config.yaml": path, "game.yaml": game_path, "units.yaml": units_path}
     training_map = None
-    if version == 2:
+    if version >= 2:
         if not isinstance(data["training_map"], str) or not data["training_map"].strip():
             raise ValueError("training_map must be a non-empty YAML path")
         map_path = path.parent / data["training_map"]
@@ -102,14 +113,17 @@ def load(path: Path) -> Experiment:
         raise ValueError(f"Invalid ERL settings: {exc}") from exc
     if opponent_schedule is not None:
         if {"current_weight", "history_weight", "fixed_weight"} & data["erl"].keys():
-            raise ValueError("rule_mix_v1 does not accept explicit family weights")
+            raise ValueError(f"{opponent_schedule} does not accept explicit family weights")
         if settings.rollout_episodes != 4 or settings.fitness_episodes != 4:
-            raise ValueError("rule_mix_v1 requires four rollout and four fitness trials")
+            raise ValueError(f"{opponent_schedule} requires four rollout and four fitness trials")
         if settings.history_size <= 0:
-            raise ValueError("rule_mix_v1 requires history_size > 0")
+            raise ValueError(f"{opponent_schedule} requires history_size > 0")
+    if version == 3 and (settings.validation_episodes % 2 or settings.test_episodes % 2):
+        raise ValueError("Revision 10 validation and test require balanced reference pairs")
     architecture = Architecture(
         sum(composition.values()), data["goal_hidden"], settings.hidden,
         data["train_goals"], data["train_execution"], tuple(data["train_types"]),
+        data.get("policy_schema", LEGACY_SCHEMA),
     )
     if settings.gradient_candidates and not (
         (architecture.train_execution or architecture.train_goals)
@@ -118,25 +132,26 @@ def load(path: Path) -> Experiment:
         raise ValueError("PPO requires at least one enabled head on a deployed type")
     return Experiment(
         settings, architecture,
-        Scenario(game, specs, composition, data["max_steps"], training_map), inputs, version,
+        Scenario(game, specs, composition, data["max_steps"], training_map,
+                 data.get("game_revision", 9)), inputs, version,
         opponent_schedule,
     )
 
 
-def run(config: Path, output: Path, *, resume=False, until=None, device=None):
-    experiment = load(config)
-    settings = experiment.settings
-    if device is not None:
-        settings = replace(settings, device=device)
+def _metadata(experiment):
     spec = experiment.architecture
     root = Path(__file__).resolve().parents[1]
     digest = sha256()
     for path in sorted(root.rglob("*.py")):
         digest.update(path.relative_to(root).as_posix().encode())
         digest.update(path.read_bytes())
+    architecture = {**asdict(spec), "train_types": list(spec.train_types)}
+    if spec.policy_schema == LEGACY_SCHEMA:
+        del architecture["policy_schema"]
     metadata = {
-        "task": f"gmcs-individual-v{experiment.version}", "game_revision": 9,
-        "architecture": {**asdict(spec), "train_types": list(spec.train_types)},
+        "task": f"gmcs-individual-v{experiment.version}",
+        "game_revision": experiment.scenario.rules_revision,
+        "architecture": architecture,
         "max_steps": experiment.scenario.max_steps,
         "package_digest": digest.hexdigest(),
         "inputs_sha256": {
@@ -152,9 +167,57 @@ def run(config: Path, output: Path, *, resume=False, until=None, device=None):
         }
     if experiment.opponent_schedule is not None:
         metadata["opponent_schedule"] = experiment.opponent_schedule
+    if experiment.version == 3:
+        metadata["terrain_protocol"] = "fixed_all_splits"
+    return metadata
+
+
+def _settings(experiment, device, seed):
+    settings = experiment.settings
+    return replace(settings, device=settings.device if device is None else device,
+                   seed=settings.seed if seed is None else seed)
+
+
+def evaluate_only(config: Path, output: Path, *, device=None, seed=None):
+    """Play one untouched roster on the paired validation suite."""
+    experiment = load(config)
+    if experiment.version != 3:
+        raise ValueError("Inference verification requires a revision 10 experiment")
+    settings = _settings(experiment, device, seed)
+    if settings.device == "cuda" and not torch.cuda.is_available():
+        raise ValueError("CUDA unavailable. Use --device cpu")
+    metadata = _metadata(experiment)
+    fixed = fixed_pool(references(experiment.scenario.rules_revision))
+    trials = held_out(settings.seed, fixed, Stream.VALIDATION, settings.validation_episodes)
+    output.mkdir(parents=True, exist_ok=False)
+    for name, path in experiment.inputs.items():
+        (output / name).write_bytes(path.read_bytes())
+    candidate = initial(settings, experiment.architecture).population[0]
+    fingerprint = candidate.model.fingerprint()
+    metrics = evaluate(experiment.scenario, [candidate], "validation", trials,
+                       fixed, settings.workers)[candidate.version]
+    if candidate.model.fingerprint() != fingerprint:
+        raise RuntimeError("Inference changed policy parameters")
+    report = {
+        "protocol": {**metadata, "settings": asdict(settings), "split": "validation"},
+        "source": archive_source(output), "runtime": environment("torch"),
+        "policy": candidate.version, "fingerprint": fingerprint,
+        "trials": [asdict(trial) for trial in trials], "metrics": metrics,
+        "optimizer_steps": 0,
+    }
+    (output / "evaluation.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n",
+                                           encoding="utf-8")
+    return report
+
+
+def run(config: Path, output: Path, *, resume=False, until=None, device=None, seed=None):
+    experiment = load(config)
+    settings = _settings(experiment, device, seed)
+    spec = experiment.architecture
     state = run_loop(
-        output, settings, fixed_pool(references()), resume=resume, until=until,
-        metadata=metadata, inputs=experiment.inputs,
+        output, settings, fixed_pool(references(experiment.scenario.rules_revision)),
+        resume=resume, until=until,
+        metadata=_metadata(experiment), inputs=experiment.inputs,
         initial=partial(initial, settings, spec),
         restore_state=partial(load_state, factory=lambda: Roster(spec, 0, settings.seed)),
         step=partial(advance, settings, experiment.scenario,
@@ -167,7 +230,8 @@ def run(config: Path, output: Path, *, resume=False, until=None, device=None):
             path = output / f"{kind}-{name}.pt"
             temporary = path.with_suffix(".tmp")
             torch.save({
-                "format": 1, "version": champion.version, "kind": kind, "component": name,
+                "format": spec.policy_schema, "version": champion.version,
+                "kind": kind, "component": name,
                 "fingerprint": head.fingerprint(), "weights": head.state_dict(),
             }, temporary)
             temporary.replace(path)
@@ -177,13 +241,17 @@ def run(config: Path, output: Path, *, resume=False, until=None, device=None):
 def restore_head(path: Path, model, component: str) -> None:
     data = torch.load(path, map_location="cpu", weights_only=True)
     if (
-        data["format"] != 1 or data["kind"] != model.kind or data["component"] != component
+        type(data["format"]) is not int or data["format"] != model.policy_schema
+        or data["kind"] != model.kind or data["component"] != component
         or component not in ("goal", "execution")
     ):
         raise ValueError("Incompatible unit type or policy component")
     head = getattr(model, component)
     copy = deepcopy(head)
-    copy.load_state_dict(data["weights"])
+    try:
+        copy.load_state_dict(data["weights"])
+    except RuntimeError as error:
+        raise ValueError("Incompatible policy component dimensions") from error
     if data["fingerprint"] != copy.fingerprint():
         raise ValueError("Invalid component fingerprint")
     head.load_state_dict(copy.state_dict())

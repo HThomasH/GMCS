@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Protocol, TypeVar
 
+from gmcs.actions import Direction
 from gmcs.goals import Goal
 
 StateT = TypeVar("StateT", contravariant=True)
@@ -90,3 +91,4 @@ class UnitReport:
     goal: Goal | None = None
     parameters: tuple[tuple[str, bool | int | float | str], ...] = ()
     deployment: tuple[int, int] | None = None
+    incoming_fire_direction: Direction | None = None
