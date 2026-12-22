@@ -14,6 +14,7 @@ from gmcs.contact_policy import ContactPursuitPolicy
 from gmcs.erl.collection import SPLITS, Trial
 from gmcs.erl.population import Candidate
 from gmcs.erl.ppo import Trajectory
+from gmcs.game_rules import PIVOT_REVISIONS, validate_rules_revision
 from gmcs.individual.encoding import LEGACY_SCHEMA, PIVOT_SCHEMA
 from gmcs.individual.policy import Agent
 from gmcs.initialization import initialize_game
@@ -39,7 +40,7 @@ class RandomAttackPolicy:
 
 
 def references(rules_revision=9):
-    if rules_revision == 10:
+    if rules_revision in PIVOT_REVISIONS:
         return {
             "random_attack": lambda kind, uid: RandomAttackPolicy(),
             "pursuit": lambda kind, uid: ContactPursuitPolicy(),
@@ -61,10 +62,9 @@ class Scenario:
     rules_revision: int = 9
 
     def __post_init__(self):
-        if type(self.rules_revision) is not int or self.rules_revision not in (9, 10):
-            raise ValueError("Unknown game revision")
-        if self.rules_revision == 10 and self.training_map is None:
-            raise ValueError("Revision 10 requires a fixed map")
+        validate_rules_revision(self.rules_revision)
+        if self.rules_revision in PIVOT_REVISIONS and self.training_map is None:
+            raise ValueError("Revisions 10 and 11 require a fixed map")
 
     def terrain_for(self, seed: int, split: str):
         """Partition by realized cell layout, since different seeds can generate the same map."""
@@ -73,7 +73,9 @@ class Scenario:
             sha256(self.training_map.cells.tobytes()).hexdigest()
             if self.training_map is not None else None
         )
-        if self.training_map is not None and (split == "train" or self.rules_revision == 10):
+        if self.training_map is not None and (
+            split == "train" or self.rules_revision in PIVOT_REVISIONS
+        ):
             # Trial seeds still drive opponents and dynamics, but never generate this map.
             return self.training_map, None, fixed_digest
         for attempt in range(128):
@@ -116,6 +118,7 @@ class ContactMetrics:
         self.first_contact = None
         self.first_attack = None
         self.first_hit = None
+        self.first_legal_attack = None
 
     def record(self, reports, event):
         current = set()
@@ -151,8 +154,13 @@ class ContactMetrics:
         return {
             "first_contact_tick": self.first_contact, "first_attack_tick": self.first_attack,
             "first_hit_tick": self.first_hit, "contact_episodes": self.totals["episodes"],
+            "first_legal_attack_tick": self.first_legal_attack,
             "episodes_with_attack": self.totals["attacked"],
             "episodes_with_hit": self.totals["hit"],
+            "contact_attack_conversion": (self.totals["attacked"] / self.totals["episodes"]
+                                          if self.totals["episodes"] else None),
+            "contact_hit_conversion": (self.totals["hit"] / self.totals["episodes"]
+                                       if self.totals["episodes"] else None),
         }
 
 
@@ -162,7 +170,8 @@ def play(
 ) -> Match:
     if split not in SPLITS or (training and split != "train"):
         raise ValueError("Only training matches can produce experience")
-    schema = PIVOT_SCHEMA if scenario.rules_revision == 10 else LEGACY_SCHEMA
+    uses_pivots = scenario.rules_revision in PIVOT_REVISIONS
+    schema = PIVOT_SCHEMA if uses_pivots else LEGACY_SCHEMA
     if candidate.model.policy_schema != schema:
         raise ValueError("Policy schema is incompatible with the game revision")
     terrain, map_seed, layout = scenario.terrain_for(trial.seed, split)
@@ -179,7 +188,7 @@ def play(
     samples = defaultdict(list)
     fingerprints = {}
     counts = Counter()
-    metrics = ContactMetrics() if scenario.rules_revision == 10 else None
+    metrics = ContactMetrics() if uses_pivots else None
     rewards = []
     slots = Counter()
     for unit in state.units:
@@ -214,6 +223,8 @@ def play(
                 counts[actions[uid].kind.value] += 1
                 if metrics is not None:
                     reports[uid] = session.report_for_unit(uid)
+                    if metrics.first_legal_attack is None and session.action_mask(uid).targets:
+                        metrics.first_legal_attack = reports[uid].tick
         result = session.step(actions)
         successor = result.state
         if metrics is not None:

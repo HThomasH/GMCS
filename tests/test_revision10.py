@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 
 import pytest
@@ -5,6 +6,7 @@ import pytest
 from gmcs.actions import Action, Direction
 from gmcs.engine import GameEngine, PivotStatus
 from gmcs.game_state import GameState, TeamState
+from gmcs.replay import ReplayRecorder, parse_replay
 from gmcs.session import GameSession
 from gmcs.terrain import TerrainMap
 from gmcs.units import UnitSpec, UnitState, UnitType
@@ -27,8 +29,9 @@ def session(s, revision=10):
     return GameSession(s, seed=3, time_step=0.5, max_steps=8, rules_revision=revision)
 
 
-def test_pivot_consumes_action_and_allows_next_tick_retaliation():
-    game = session(state(unit(0, 0, (3, 3)), unit(1, 1, (3, 4), orientation=270)))
+@pytest.mark.parametrize("revision", (10, 11))
+def test_pivot_consumes_action_and_allows_next_tick_retaliation(revision):
+    game = session(state(unit(0, 0, (3, 3)), unit(1, 1, (3, 4), orientation=270)), revision)
     assert game.action_mask(0).pivots == (True,) * 8
     first = game.step({0: Action.pivot(Direction.E), 1: Action.attack(0)})
     assert first.event.outcomes[0] == PivotStatus.PIVOTED
@@ -121,3 +124,59 @@ def test_pivot_ignores_movement_cooldown_and_decays_it():
     assert game.action_mask(0).allows(Action.pivot(Direction.N))
     result = game.step({0: Action.pivot(Direction.N)})
     assert result.state.get_unit(0).movement_cooldown == 1.5
+
+
+def test_revision_11_rejects_all_drone_pivots_before_the_tick():
+    initial = state(
+        unit(0, 0, (3, 3), kind=UnitType.DRONE),
+        unit(1, 1, (3, 5), orientation=270),
+        unit(2, 0, (0, 3), kind=UnitType.SHIP),
+    )
+    game = session(initial, revision=11)
+    original_report = game.report_for_unit(0)
+    assert game.action_mask(0).pivots == (False,) * 8
+    assert game.action_mask(0).allows(Action.attack(1))
+
+    for direction in Direction:
+        action = Action.pivot(direction)
+        assert not game.action_mask(0).allows(action)
+        with pytest.raises(ValueError, match="Drone unit 0 cannot pivot"):
+            game.step({0: action, 1: Action.attack(0)})
+    assert game.tick == 0
+    assert not game.history
+    assert game.report_for_unit(0) == original_report
+
+    valid = {0: Action.move(Direction.E), 1: Action.attack(0), 2: Action.pivot(Direction.E)}
+    result = game.step(valid)
+    assert result.event == session(initial, revision=11).step(valid).event
+    drone = result.state.get_unit(0)
+    assert (drone.position, drone.orientation, drone.health) == ((3, 4), 90, 80)
+    assert game.report_for_unit(0).incoming_fire_direction == Direction.E
+    ship = result.state.get_unit(2)
+    assert (ship.position, ship.orientation) == ((0, 3), 90)
+    assert result.event.outcomes[2] == PivotStatus.PIVOTED
+
+
+def test_drone_pivot_replay_is_valid_only_under_historical_rules():
+    initial = state(unit(0, 0, (3, 3), kind=UnitType.DRONE), unit(1, 1, (3, 5)))
+    historical = session(initial, revision=10)
+    assert historical.action_mask(0).pivots == (True,) * 8
+    old = ReplayRecorder(initial, rules_revision=10)
+    old.capture(initial, tick=0)
+    pivoted = historical.step({0: Action.pivot(Direction.E)})
+    old.capture(pivoted.state, tick=1, pivoted_unit_ids=(0,))
+    recording = parse_replay(old.to_json())
+    assert recording["frames"][1]["pivoted"] == ["0"]
+    assert "rules_revision" not in recording
+
+    game = session(initial, revision=11)
+    new = ReplayRecorder(initial, rules_revision=11)
+    new.capture(initial, tick=0)
+    with pytest.raises(ValueError, match="pivot forbidden"):
+        new.capture(initial, tick=1, pivoted_unit_ids=(0,))
+    result = game.step({1: Action.pivot(Direction.W)})
+    new.capture(result.state, tick=1, pivoted_unit_ids=(1,))
+    assert parse_replay(new.to_json())["rules_revision"] == 11
+    recording["rules_revision"] = 11
+    with pytest.raises(ValueError, match="pivot forbidden"):
+        parse_replay(json.dumps(recording))

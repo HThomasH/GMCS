@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from math import isfinite
 
 from gmcs.actions import Direction
+from gmcs.game_rules import PIVOT_REVISIONS, allows_pivot, validate_rules_revision
 from gmcs.game_state import GameState
 from gmcs.goals import GoalKind
 from gmcs.observations import UnitReport
@@ -139,6 +140,11 @@ def parse_replay(recording: str) -> dict:
         raise ValueError("Replay recording must have an integer version")
     if data["version"] not in (1, 2):
         raise ValueError(f"Unsupported replay version {data['version']}")
+    version = data["version"]
+    revision = data.get("rules_revision", 10 if version == 2 else 9)
+    validate_rules_revision(revision)
+    if (version == 2) != (revision in PIVOT_REVISIONS):
+        raise ValueError("Replay format does not match the game rules revision")
     _record(data, "size terrain teams frames", "Replay recording")
     size, terrain, teams, frames = (data[key] for key in ("size", "terrain", "teams", "frames"))
     if type(size) is not int or size <= 0:
@@ -156,12 +162,20 @@ def parse_replay(recording: str) -> dict:
     if not isinstance(frames, list) or not frames:
         raise ValueError("Replay recording must contain at least one frame")
     observer_ids = None
+    ineligible_pivots = set()
     for tick, datum in enumerate(frames):
-        frame = _validate_frame(datum, tick, size, teams, data["version"])
+        frame = _validate_frame(datum, tick, size, teams, version)
         if observer_ids is None:
             observer_ids = frame["observers"].keys()
+            if revision == 11:
+                ineligible_pivots = {
+                    unit["id"] for unit in frame["units"]
+                    if not allows_pivot(UnitType(unit["type"]), revision)
+                }
         elif frame["observers"].keys() != observer_ids:
             raise ValueError("Replay requires the same observers in every frame")
+        if revision == 11 and ineligible_pivots.intersection(frame["pivoted"]):
+            raise ValueError("Replay contains a pivot forbidden by its game rules revision")
         if frame["outcome"] is not None and tick < len(frames) - 1:
             raise ValueError("Replay frames cannot continue after a terminal outcome")
     return data
@@ -173,9 +187,9 @@ class ReplayRecorder:
     def __init__(
         self, initial: GameState, *, observers: Iterable[int] = (), rules_revision: int = 9,
     ) -> None:
-        if type(rules_revision) is not int or rules_revision not in (9, 10):
-            raise ValueError("Replay requires rules revision 9 or 10")
-        self._version = 2 if rules_revision == 10 else 1
+        validate_rules_revision(rules_revision)
+        self._rules_revision = rules_revision
+        self._version = 2 if rules_revision in PIVOT_REVISIONS else 1
         self._terrain = initial.terrain
         self._scoring = EpisodeScoring.from_initial_state(initial)
         self._observers = frozenset(observers)
@@ -209,6 +223,9 @@ class ReplayRecorder:
             raise ValueError("Replay pivots must be unique known unit IDs")
         if self._version == 1 and pivots:
             raise ValueError("Replay version 1 cannot record pivots")
+        if any(not allows_pivot(state.get_unit(uid).unit_type, self._rules_revision)
+               for uid in pivots):
+            raise ValueError("Replay contains a pivot forbidden by its game rules revision")
         by_unit = {}
         for report in reports:
             unit_id = report.own_unit.unit_id
@@ -279,6 +296,7 @@ class ReplayRecorder:
             raise ValueError("Capture at least one frame before exporting a replay")
         return json.dumps({
             "version": self._version,
+            **({"rules_revision": self._rules_revision} if self._rules_revision == 11 else {}),
             "size": self._terrain.size,
             "terrain": self._terrain.cells.ravel().tolist(),
             "teams": [str(team_id) for team_id in self._scoring.team_ids],

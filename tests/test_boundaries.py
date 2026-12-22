@@ -47,6 +47,7 @@ def test_state_and_terrain_dependencies_point_inward() -> None:
         "initialization": {"gmcs.game_state", "gmcs.terrain", "gmcs.units"},
         "state_io": {"gmcs.game_state", "gmcs.terrain", "gmcs.units"},
         "timing": set(),
+        "game_rules": {"gmcs.units"},
         "movement": {
             "numpy", "gmcs.actions", "gmcs.game_state", "gmcs.terrain", "gmcs.timing",
             "gmcs.units",
@@ -63,7 +64,8 @@ def test_state_and_terrain_dependencies_point_inward() -> None:
             "gmcs.perception", "gmcs.scoring", "gmcs.units",
         },
         "engine": {
-            "numpy", "gmcs.actions", "gmcs.game_state", "gmcs.interactions", "gmcs.movement",
+            "numpy", "gmcs.actions", "gmcs.game_rules", "gmcs.game_state", "gmcs.interactions",
+            "gmcs.movement",
             "gmcs.outcomes", "gmcs.terrain", "gmcs.timing", "gmcs.units",
         },
         "actions": set(),
@@ -76,8 +78,8 @@ def test_state_and_terrain_dependencies_point_inward() -> None:
         },
         "communication": {"gmcs.goals", "gmcs.observations"},
         "action_masks": {
-            "gmcs.actions", "gmcs.game_state", "gmcs.interactions", "gmcs.movement",
-            "gmcs.observations", "gmcs.units",
+            "gmcs.actions", "gmcs.game_rules", "gmcs.game_state", "gmcs.interactions",
+            "gmcs.movement", "gmcs.observations", "gmcs.units",
         },
         "policies": {"gmcs.actions", "gmcs.communication", "gmcs.goals", "gmcs.observations",
                      "numpy.random"},
@@ -104,8 +106,8 @@ def test_state_and_terrain_dependencies_point_inward() -> None:
             "gmcs.reference_navigation", "gmcs.terrain", "gmcs.units",
         },
         "replay": {
-            "gmcs.actions", "gmcs.game_state", "gmcs.goals", "gmcs.observations", "gmcs.outcomes",
-            "gmcs.scoring", "gmcs.terrain", "gmcs.units",
+            "gmcs.actions", "gmcs.game_rules", "gmcs.game_state", "gmcs.goals",
+            "gmcs.observations", "gmcs.outcomes", "gmcs.scoring", "gmcs.terrain", "gmcs.units",
         },
         "visualization": {"gmcs.replay"},
         "runner": {

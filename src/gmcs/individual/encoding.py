@@ -89,12 +89,13 @@ def goal_options(inputs: UnitDecisionInput, capacity: int) -> tuple[Goal | None,
 
 def execution_input(
     inputs: UnitDecisionInput, capacity: int, schema: int = LEGACY_SCHEMA,
+    *, goal_free: bool = False,
 ) -> tuple[Observation, tuple[Action | None, ...]]:
     report, mask = inputs.report, inputs.mask
-    if report.goal is None:
+    if report.goal is None and not goal_free:
         raise ValueError("Execution requires a resolved goal")
     row, col = report.own_unit.position
-    destination = report.goal.destination
+    destination = None if goal_free else report.goal.destination
     y, x = destination or (row, col)
     goal = (float(destination is not None), (y - row) / report.terrain.size,
             (x - col) / report.terrain.size)

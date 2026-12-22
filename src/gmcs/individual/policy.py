@@ -34,8 +34,13 @@ class Architecture:
     train_execution: bool = True
     train_types: tuple[str, ...] = KINDS
     policy_schema: int = LEGACY_SCHEMA
+    execution_mode: str = "goal_conditioned"
 
     def __post_init__(self):
+        if self.execution_mode not in ("goal_conditioned", "goal_free"):
+            raise ValueError("Unknown execution mode")
+        if self.execution_mode == "goal_free" and self.train_goals:
+            raise ValueError("Goal-free execution requires a frozen, unused goal head")
         for size in (self.capacity, self.goal_hidden, self.execution_hidden):
             if type(size) is not int or size < 1:
                 raise ValueError("Policy dimensions must be positive integers")
@@ -59,6 +64,7 @@ class UnitModel(nn.Module):
         self.kind = kind
         self.capacity = spec.capacity
         self.policy_schema = spec.policy_schema
+        self.execution_mode = spec.execution_mode
         inputs = width(spec.capacity, self.policy_schema)
         for name, enabled, inputs, outputs, hidden in (
             ("goal", spec.train_goals, inputs, 11 + spec.capacity, spec.goal_hidden),
@@ -78,6 +84,7 @@ class Roster(nn.Module):
         super().__init__()
         rng, frozen = Random(seed), Random(frozen_seed)
         self.policy_schema = spec.policy_schema
+        self.execution_mode = spec.execution_mode
         self.types = nn.ModuleDict({kind: UnitModel(spec, kind, rng, frozen) for kind in KINDS})
 
     def fingerprint(self) -> str:
@@ -117,7 +124,10 @@ class Agent:
         return options[step.action]
 
     def execute(self, decision: UnitDecisionInput, rng: Generator) -> Action:
-        obs, options = execution_input(decision, self.model.capacity, self.model.policy_schema)
+        obs, options = execution_input(
+            decision, self.model.capacity, self.model.policy_schema,
+            goal_free=self.model.execution_mode == "goal_free",
+        )
         step = sample(self.model.execution, obs, rng)
         self.last["execution"] = step
         action = options[step.action]
@@ -130,5 +140,10 @@ class Agent:
         if own.unit_id != self.unit_id or own.unit_type != self.model.kind:
             raise ValueError("Agent is bound to another unit")
         self.last.clear()
-        decision = resolve_goal(inputs, self.select_goal, rng, autonomous=autonomous)
+        if self.model.execution_mode == "goal_free":
+            if not autonomous or inputs.report.goal is not None:
+                raise ValueError("Goal-free policies do not accept external goal conditioning")
+            decision = inputs
+        else:
+            decision = resolve_goal(inputs, self.select_goal, rng, autonomous=autonomous)
         return self.execute(decision, rng)

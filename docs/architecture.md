@@ -383,3 +383,32 @@ strategies remain independent of descriptive metrics.
 
 Record those decisions in the experiment protocol before reporting comparisons.
 The [gameplay specification](game_specification.md) tracks the separate game decisions.
+
+## Optional individual action imitation
+
+`individual.imitation` is an optional learning adapter above `individual.matches`,
+`individual.encoding`, `individual.experiment` and the existing ERL checkpoint
+and PPO layers. It obtains teacher observations through the same trusted match
+collector and session as network policies. It does not reach into state from a
+policy or alter engine transitions. `individual.experiment` owns restoration of
+the versioned warm checkpoint, so the experiment layer does not depend on the
+imitation command module. The two-tick integration tests cover this boundary.
+
+The version 4 goal-free profile uses raw action masks and neutral goal features
+for demonstrations, inference and fresh PPO experience. Its goal heads remain
+frozen and unused. Historical goal-conditioned profiles retain their existing
+interface. Demonstrations are action-supervision records, never PPO trajectories.
+See [the imitation protocol](individual_imitation.md) for seed partitions,
+checkpoint compatibility, paired evaluation and separate supervised/PPO budgets.
+
+The engine, mask projection and replay validation share unit-type pivot
+eligibility through `game_rules`, which depends only on the unit types.
+Revision 11 excludes drone pivots before transition resolution and masks
+their eight execution slots. Revision 11 uses the same replay display
+format as revision 10 and includes its game rules revision in new recordings.
+
+The version 4 revision 11 profile selects with `contact_mix_v2`, which
+keeps the existing mixed rollout schedule and uses a separate, fixed
+four-pair reference panel for fitness. Candidates and the retained champion
+play the same fixtures, and the champion keeps its place on a score tie.
+Independent validation and test remain outside promotion.

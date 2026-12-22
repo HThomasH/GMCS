@@ -14,6 +14,7 @@ from gmcs.erl.checkpoint import load_state
 from gmcs.erl.config import Settings
 from gmcs.erl.experiment import run_loop
 from gmcs.erl.opponents import Stream, fixed_pool, held_out
+from gmcs.game_rules import PIVOT_REVISIONS
 from gmcs.individual.encoding import LEGACY_SCHEMA, PIVOT_SCHEMA
 from gmcs.individual.matches import Scenario, references
 from gmcs.individual.policy import Architecture, Roster
@@ -21,6 +22,8 @@ from gmcs.individual.training import advance, evaluate, initial
 from gmcs.provenance import archive_source, environment
 from gmcs.terrain import TerrainMap
 from gmcs.yaml_io import load_yaml
+
+WARM_FORMAT = "gmcs-action-imitation-v1"
 
 
 @dataclass(frozen=True)
@@ -59,9 +62,9 @@ def load(path: Path) -> Experiment:
     data = load_yaml(path)
     if (
         not isinstance(data, dict) or type(data.get("version")) is not int
-        or data["version"] not in (1, 2, 3)
+        or data["version"] not in (1, 2, 3, 4)
     ):
-        raise ValueError("Expected individual experiment version 1, 2 or 3")
+        raise ValueError("Expected individual experiment version 1, 2, 3 or 4")
     version = data["version"]
     fields = {
         "version", "game_config", "unit_config", "max_steps", "goal_hidden",
@@ -69,20 +72,30 @@ def load(path: Path) -> Experiment:
     }
     if version >= 2:
         fields.add("training_map")
-    if version == 3:
+    if version >= 3:
         fields.update(("game_revision", "policy_schema", "opponent_schedule"))
+    if version == 4:
+        fields.add("execution_mode")
     optional = {"opponent_schedule"} if version == 2 else set()
     if fields - set(data) or set(data) - fields - optional:
         raise ValueError(f"Expected individual experiment fields {sorted(fields)}")
+    if version == 4 and (data["execution_mode"] != "goal_free" or data["train_goals"] is not False):
+        raise ValueError("Version 4 requires goal_free execution and train_goals: false")
     opponent_schedule = data.get("opponent_schedule")
     if version == 2 and "opponent_schedule" in data and opponent_schedule != "rule_mix_v1":
         raise ValueError("Expected opponent_schedule: rule_mix_v1")
-    if version == 3 and (
-        type(data["game_revision"]) is not int or data["game_revision"] != 10
+    if version >= 3 and (
+        type(data["game_revision"]) is not int
+        or data["game_revision"] not in ((10,) if version == 3 else PIVOT_REVISIONS)
         or type(data["policy_schema"]) is not int or data["policy_schema"] != PIVOT_SCHEMA
-        or opponent_schedule != "contact_mix_v1"
+        or opponent_schedule not in (
+            ("contact_mix_v1",) if version == 3 else ("contact_mix_v1", "contact_mix_v2")
+        )
     ):
-        raise ValueError("Version 3 requires game revision 10, policy schema 2 and contact_mix_v1")
+        raise ValueError(
+            "Version 3 requires game revision 10, policy schema 2 and contact_mix_v1. "
+            "Version 4 also accepts game revision 11 and contact_mix_v2."
+        )
     if type(data["max_steps"]) is not int or data["max_steps"] < 1:
         raise ValueError("max_steps must be a positive integer")
     if not isinstance(data["train_types"], list) or not all(
@@ -118,12 +131,13 @@ def load(path: Path) -> Experiment:
             raise ValueError(f"{opponent_schedule} requires four rollout and four fitness trials")
         if settings.history_size <= 0:
             raise ValueError(f"{opponent_schedule} requires history_size > 0")
-    if version == 3 and (settings.validation_episodes % 2 or settings.test_episodes % 2):
-        raise ValueError("Revision 10 validation and test require balanced reference pairs")
+    if version >= 3 and (settings.validation_episodes % 2 or settings.test_episodes % 2):
+        raise ValueError("Revisions 10 and 11 validation and test require balanced reference pairs")
     architecture = Architecture(
         sum(composition.values()), data["goal_hidden"], settings.hidden,
         data["train_goals"], data["train_execution"], tuple(data["train_types"]),
         data.get("policy_schema", LEGACY_SCHEMA),
+        data.get("execution_mode", "goal_conditioned"),
     )
     if settings.gradient_candidates and not (
         (architecture.train_execution or architecture.train_goals)
@@ -146,6 +160,8 @@ def _metadata(experiment):
         digest.update(path.relative_to(root).as_posix().encode())
         digest.update(path.read_bytes())
     architecture = {**asdict(spec), "train_types": list(spec.train_types)}
+    if spec.execution_mode == "goal_conditioned":
+        del architecture["execution_mode"]
     if spec.policy_schema == LEGACY_SCHEMA:
         del architecture["policy_schema"]
     metadata = {
@@ -167,7 +183,7 @@ def _metadata(experiment):
         }
     if experiment.opponent_schedule is not None:
         metadata["opponent_schedule"] = experiment.opponent_schedule
-    if experiment.version == 3:
+    if experiment.version >= 3:
         metadata["terrain_protocol"] = "fixed_all_splits"
     return metadata
 
@@ -181,8 +197,8 @@ def _settings(experiment, device, seed):
 def evaluate_only(config: Path, output: Path, *, device=None, seed=None):
     """Play one untouched roster on the paired validation suite."""
     experiment = load(config)
-    if experiment.version != 3:
-        raise ValueError("Inference verification requires a revision 10 experiment")
+    if experiment.version < 3:
+        raise ValueError("Inference verification requires a revision 10 or 11 experiment")
     settings = _settings(experiment, device, seed)
     if settings.device == "cuda" and not torch.cuda.is_available():
         raise ValueError("CUDA unavailable. Use --device cpu")
@@ -210,15 +226,23 @@ def evaluate_only(config: Path, output: Path, *, device=None, seed=None):
     return report
 
 
-def run(config: Path, output: Path, *, resume=False, until=None, device=None, seed=None):
+def run(config: Path, output: Path, *, resume=False, until=None, device=None, seed=None,
+        warm_start: Path | None = None):
     experiment = load(config)
     settings = _settings(experiment, device, seed)
     spec = experiment.architecture
+    metadata = _metadata(experiment)
+    inputs = dict(experiment.inputs)
+    initializer = partial(initial, settings, spec)
+    if warm_start is not None:
+        metadata["warm_start_sha256"] = sha256(warm_start.read_bytes()).hexdigest()
+        inputs["post-imitation.pt"] = warm_start
+        initializer = partial(warm_population, experiment, settings, warm_start)
     state = run_loop(
         output, settings, fixed_pool(references(experiment.scenario.rules_revision)),
         resume=resume, until=until,
-        metadata=_metadata(experiment), inputs=experiment.inputs,
-        initial=partial(initial, settings, spec),
+        metadata=metadata, inputs=inputs,
+        initial=initializer,
         restore_state=partial(load_state, factory=lambda: Roster(spec, 0, settings.seed)),
         step=partial(advance, settings, experiment.scenario,
                      opponent_schedule=experiment.opponent_schedule),
@@ -232,9 +256,28 @@ def run(config: Path, output: Path, *, resume=False, until=None, device=None, se
             torch.save({
                 "format": spec.policy_schema, "version": champion.version,
                 "kind": kind, "component": name,
+                **({"execution_mode": spec.execution_mode}
+                   if spec.execution_mode != "goal_conditioned" else {}),
                 "fingerprint": head.fingerprint(), "weights": head.state_dict(),
             }, temporary)
             temporary.replace(path)
+    return state
+
+
+def warm_population(experiment, settings, path):
+    """Restore an action-only warm start before the first PPO generation."""
+    if experiment.version != 4 or experiment.architecture.execution_mode != "goal_free":
+        raise ValueError("Warm starts require a version 4 goal-free profile")
+    protocol = torch.load(path, map_location="cpu", weights_only=True)["protocol"]
+    if (protocol.get("format") != WARM_FORMAT
+            or protocol.get("experiment") != _metadata(experiment)
+            or protocol.get("settings") != asdict(settings)
+            or protocol.get("ppo_optimizer_steps") != 0):
+        raise ValueError("Incompatible post-imitation checkpoint")
+    state = load_state(path, protocol, settings,
+                       lambda: Roster(experiment.architecture, 0, settings.seed))
+    if state.generation != 0 or state.history:
+        raise ValueError("Expected a separate pre-PPO imitation checkpoint")
     return state
 
 
@@ -244,6 +287,7 @@ def restore_head(path: Path, model, component: str) -> None:
         type(data["format"]) is not int or data["format"] != model.policy_schema
         or data["kind"] != model.kind or data["component"] != component
         or component not in ("goal", "execution")
+        or data.get("execution_mode", "goal_conditioned") != model.execution_mode
     ):
         raise ValueError("Incompatible unit type or policy component")
     head = getattr(model, component)

@@ -6,6 +6,12 @@ paired trial plans, builds the terrain and runs headless game episodes. Each rep
 assigns the same scenario seed to every selected architecture and a separate
 policy seed to each one.
 
+## Resume from GitHub
+
+Start with [the cloud handoff](CLOUD_HANDOFF.md) for the current experiment
+status, instructions for a new ChatGPT project and links to the archived
+checkpoints, demonstrations and replays.
+
 ## Install and run
 
 Use Python 3.11 or newer. In a terminal, clone the repository and create an

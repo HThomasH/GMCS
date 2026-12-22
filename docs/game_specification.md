@@ -1,6 +1,6 @@
 # Gameplay specification
 
-**Status — revision 9 by default, with opt-in revision 10.** This document owns the semantics of the original
+**Status — revision 9 by default, with opt-in revisions 10 and 11.** This document owns the semantics of the original
 fictional grid game used in GMCS experiments. A gameplay decision becomes
 authoritative here before a rule, generator or policy relies on it.
 
@@ -459,6 +459,33 @@ over ships. Use the same point budget on both sides of each comparison,
 swap sides and record the deployment, policy and seed. Report the resulting
 surviving value and match outcome. These are hypotheses about controlled
 scenarios, so outcomes remain determined by the simulation rules above.
+
+## Revision 11
+
+Revision 11 inherits revision 10 and restricts `PIVOT` to active tanks and
+ships. A drone has no legal pivot direction, including its current heading.
+The engine rejects a submitted drone pivot before resolving any action in
+that batch. The tick, unit states, observation reports and random stream
+stay at their pre-submission values. The controller may resubmit a valid
+batch for the same tick.
+
+Drone headings still follow successful movement, and the drone keeps its
+360-degree field of view, attack eligibility and incoming fire indication.
+The action schema keeps all eight pivot slots so the same interface can
+serve all types. A revision 11 drone's mask sets all of those slots to false.
+Revision 10 continues to allow drone pivots for historical experiments.
+
+For example, a north-facing drone at row 3, column 3 cannot select
+`PIVOT(E)`. If a batch contains that action along with a tank's valid
+attack, the engine rejects the batch and both units stay at tick zero. If
+the drone then submits a legal `MOVE(E)`, it ends tick one at row 3,
+column 4, facing east. In a separate valid batch a tank or ship can still
+use `PIVOT(E)` to face east without leaving its cell.
+
+The revision 11 Les Trois Passes profile uses the revision 10 catalog,
+composition, map and time limit. Its replay metadata records revision 11
+and uses the existing display format. Results from revision 10 and 11
+must record the rules separately because their drone action sets differ.
 
 ## Decisions awaiting specification
 

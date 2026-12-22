@@ -21,6 +21,7 @@ class Stream(IntEnum):
     FITNESS = 4
     VALIDATION = 5
     TEST = 6
+    DEMONSTRATION = 7
 
 
 def derive(root: int, stream: Stream, generation: int = 0, index: int = 0) -> int:

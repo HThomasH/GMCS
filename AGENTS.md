@@ -5,11 +5,13 @@ Write source code, examples and documentation in English.
 
 ## Collaboration and continuity
 
-- Delegate all project implementation work to Sol agents. The principal agent
-  owns design, orchestration, verification and review of their changes.
+- Work directly by default. Delegate only when the user explicitly requests it.
+  When authorized, respect the user's model constraints and preference for Sol
+  for project implementation. The principal agent verifies and reviews their work.
 - On resuming work, read `continuity.md` before proceeding. Keep it current as
   decisions, results, blockers and next steps change. Clearly distinguish
   user-approved decisions from proposals awaiting validation.
+- For a fresh cloud session, read `CLOUD_HANDOFF.md` alongside `continuity.md`.
 
 ## Changing behavior
 

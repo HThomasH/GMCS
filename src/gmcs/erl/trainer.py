@@ -63,7 +63,7 @@ def advance(
 
 
 def generation_step(
-    settings, fixed, state, *, learn, score, bind, schedule_fn=schedule,
+    settings, fixed, state, *, learn, score, bind, schedule_fn=schedule, fixed_fitness=False,
 ) -> tuple[State, dict]:
     """Share selection and budgets across single-action and multi-agent collectors."""
 
@@ -86,7 +86,10 @@ def generation_step(
         settings, pool, Stream.ROLLOUT, generation,
         settings.rollout_episodes if settings.gradient_candidates else 0,
     )
-    fixtures = schedule_fn(settings, pool, Stream.FITNESS, generation, settings.fitness_episodes)
+    fitness_generation = 0 if fixed_fitness else generation
+    fixtures = schedule_fn(
+        settings, pool, Stream.FITNESS, fitness_generation, settings.fitness_episodes,
+    )
     plans = {"rollout": rollout, "fitness": fixtures}
     # Prefer new offspring. Only explicit budgets larger than the offspring pool touch elites.
     rng = Random(derive(settings.seed, Stream.ALLOCATION, generation))
@@ -103,6 +106,10 @@ def generation_step(
 
     fitness = score(candidates, "train", fixtures, pool, settings.workers)
     ranked = rank(candidates, {key: value["mean"] for key, value in fitness.items()})
+    incumbent = state.population[0]
+    if fixed_fitness and state.generation and incumbent.version in fitness:
+        if fitness[incumbent.version]["mean"] == fitness[ranked[0].version]["mean"]:
+            ranked = (incumbent, *(item for item in ranked if item.version != incumbent.version))
     champion = ranked[0]
     history = tuple(item for item in state.history if item.version != champion.version)
     history = (champion, *history)[:settings.history_size]
@@ -111,9 +118,10 @@ def generation_step(
         "champion": champion.version,
         "seeds": {
             "initial": derive(settings.seed, Stream.INITIAL),
+            "fitness": derive(settings.seed, Stream.FITNESS, fitness_generation),
             **{
                 stream.name.lower(): derive(settings.seed, stream, generation)
-                for stream in (Stream.BREED, Stream.ALLOCATION, Stream.ROLLOUT, Stream.FITNESS)
+                for stream in (Stream.BREED, Stream.ALLOCATION, Stream.ROLLOUT)
             },
         },
         "opponent_versions": sorted(pool),

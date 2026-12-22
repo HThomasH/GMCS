@@ -12,6 +12,7 @@ from numpy.random import PCG64, Generator
 from gmcs.actions import Action as Action
 from gmcs.actions import ActionKind, is_unit_id
 from gmcs.actions import Direction as Direction
+from gmcs.game_rules import PIVOT_REVISIONS, allows_pivot, validate_rules_revision
 from gmcs.game_state import GameState, TeamState
 from gmcs.interactions import InteractionStatus, resolve_interactions
 from gmcs.movement import MoveStatus, plan_move, resolve_movement
@@ -137,8 +138,7 @@ class GameEngine:
             raise ValueError("seed must be an unsigned 64-bit integer")
         if type(max_steps) is not int or max_steps <= 0:
             raise ValueError("max_steps must be a positive integer")
-        if type(rules_revision) is not int or rules_revision not in (9, 10):
-            raise ValueError("rules_revision must be 9 or 10")
+        validate_rules_revision(rules_revision)
         self._rules_revision = rules_revision
         self._time_step = validate_time_step(time_step)
         try:
@@ -201,10 +201,14 @@ class GameEngine:
         if self._outcome is not None:
             raise RuntimeError("The episode has ended. Reset it before stepping again.")
         normalized = _normalize_actions(self._state, actions)
-        if self._rules_revision == 9 and any(
-            action.kind is ActionKind.PIVOT for action in normalized.values()
-        ):
-            raise ValueError("PIVOT requires rules revision 10")
+        pivoting = tuple(
+            uid for uid, action in normalized.items() if action.kind is ActionKind.PIVOT
+        )
+        if pivoting and self._rules_revision not in PIVOT_REVISIONS:
+            raise ValueError("PIVOT requires rules revision 10 or 11")
+        for unit_id in pivoting:
+            if not allows_pivot(self._state.get_unit(unit_id).unit_type, self._rules_revision):
+                raise ValueError(f"Drone unit {unit_id} cannot pivot in rules revision 11")
         movement = {
             unit_id: action.direction for unit_id, action in normalized.items()
             if action.kind is ActionKind.MOVE and action.direction is not None
@@ -217,14 +221,14 @@ class GameEngine:
         rng_state = self._rng.bit_generator.state
         try:
             moved = resolve_movement(self._state, movement, self._rng, time_step=self._time_step)
-            for unit_id, action in normalized.items():
-                if action.kind is ActionKind.PIVOT and unit_id in active_before:
-                    moved.state.get_unit(unit_id).orientation = plan_move(
-                        moved.state.get_unit(unit_id).position, action.direction
-                    ).heading
+            for unit_id in pivoting:
+                if unit_id in active_before:
+                    unit = moved.state.get_unit(unit_id)
+                    direction = normalized[unit_id].direction
+                    unit.orientation = plan_move(unit.position, direction).heading
             resolved = resolve_interactions(
                 moved.state, attacks, time_step=self._time_step,
-                include_incoming_directions=self._rules_revision == 10,
+                include_incoming_directions=self._rules_revision in PIVOT_REVISIONS,
             )
         except Exception:
             self._rng.bit_generator.state = rng_state
@@ -240,7 +244,7 @@ class GameEngine:
         outcome = determine_outcome(resolved.state, at_limit=tick == self._max_steps)
         pivots = {unit_id: (PivotStatus.PIVOTED if unit_id in active_before
                             else PivotStatus.INACTIVE)
-                  for unit_id, action in normalized.items() if action.kind is ActionKind.PIVOT}
+                  for unit_id in pivoting}
         all_outcomes = {**outcomes, **moved.outcomes, **resolved.outcomes, **pivots}
         after = replace(self._checkpoint, units=_unit_snapshots(resolved.state))
         event = TickEvent(
@@ -250,8 +254,7 @@ class GameEngine:
             outcomes=MappingProxyType(dict(sorted(all_outcomes.items()))),
             destroyed_unit_ids=tuple(sorted(active_before - _active_units(resolved.state))),
             outcome=outcome,
-            incoming_fire_directions=(resolved.incoming_fire_directions
-                                      if self._rules_revision == 10 else MappingProxyType({})),
+            incoming_fire_directions=resolved.incoming_fire_directions,
             before=self._checkpoint,
             after=after,
             episode=self._episode,

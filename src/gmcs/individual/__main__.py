@@ -15,11 +15,14 @@ def main():
     parser.add_argument("--until", type=int)
     parser.add_argument("--device", choices=("cpu", "cuda"))
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--warm-start", type=Path)
     parser.add_argument("--evaluate-only", action="store_true",
                         help="Play validation using an untouched initial roster")
     args = parser.parse_args()
     try:
         if args.evaluate_only:
+            if args.warm_start:
+                parser.error("--evaluate-only does not accept --warm-start")
             if args.resume or args.until is not None:
                 parser.error("--evaluate-only cannot be combined with --resume or --until")
             report = evaluate_only(args.config, args.output, device=args.device, seed=args.seed)
@@ -28,7 +31,7 @@ def main():
             print(args.output / "evaluation.json")
             return
         state = run(args.config, args.output, resume=args.resume, until=args.until,
-                    device=args.device, seed=args.seed)
+                    device=args.device, seed=args.seed, warm_start=args.warm_start)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     path = args.output / f"generation-{state.generation}.json"

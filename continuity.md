@@ -449,3 +449,180 @@ initial roster. Synthetic PPO tests cover both heads for each unit type,
 reproducible resume and schema compatibility. Revision 9 and its 120-tick
 configuration remain available through their original entry points and
 archived runs. The new pilot is ready to start. Training remains paused.
+
+## Revision 10 pilot launch
+
+The user authorized the pilot on 13 December 2026. Three runs are under
+`runs/erl-rev10-pilot/seed-{42,43,44}/` using the version 3 inputs from
+`configs/individual_rev10.yaml`. Each runs on CPU with one PyTorch worker
+thread and one interoperation thread. It uses three generations and
+160 games per seed, 480 games overall, with 172,800 simulation ticks as
+an upper bound. The three initial checkpoints and input hashes were checked.
+All 108 distinct trial seeds were verified across the four schedules and
+three roots. Trials use both seats on the same approved fixed map.
+
+The runs start from fresh weights. Resume a stopped seed only with its
+original output folder, seed, device, thread settings and source. Report
+generation-one to generation-three validation change by seed, final test
+results by opponent and the pivot, attack and reward diagnostics. The
+pilot is complete. An interruption occurred after generation two. All three
+runs resumed from the verified generation-two checkpoints using the original
+inputs, seed and thread settings.
+
+The campaign completed 480 games, 171,504 ticks and 108 optimizer steps.
+Validation mean fell from -0.152778 in generation one to -0.202257 in
+generation three. Seed deltas were -0.028646, -0.127604 and +0.007813.
+The 48-game final test mean was -0.185330 with one win, one draw and 46
+losses. The champions lost all 24 test matches against pursuit. They
+averaged -0.249132 against pursuit and -0.121528 against random movement
+with attack priority. Generation-three validation contained 58.40 percent
+pivot proposals, compared with 58.67 percent in generation one. Only
+201 of 25,864 PPO rollout ticks changed the score. The pilot provides no
+evidence of consistent improvement.
+
+`runs/erl-rev10-pilot/summary.json` contains the verified contact and
+score aggregates. All 12 generation checkpoints and all 18 final exported
+heads were reloaded or matched to their fingerprints. No further campaign
+was started.
+
+## Revision 10 pilot behavior audit
+
+The best fixed-validation champion was seed 42, generation 2, `ppo-2-1`
+(mean −0.096354). Its first pursuit fixture was reproduced in both seats
+using archived trial seed 12060120700833472423. The two standalone HTML
+replays, traces and diagnostics are in
+`runs/erl-rev10-pilot/behavior-audit`. The two terminal scores
+(−0.166667 and −0.020833) and contact metrics matched the archive.
+
+In the pair, 2,821 of 4,838 decisions were pivots. The model assigned
+58.6 percent average probability to pivoting, close to the 58.3 percent
+from equally weighting all legal outputs on those observations.
+It fired twice on 27 decisions with a legal shot. Validation declined
+mainly against pursuit while its pivot rate stayed near 58 percent. Two
+of the three seeds replaced an older champion with a mutation that scored
+better on the selection panel but worse on the unchanged validation suite.
+See [the behavior audit](docs/rev10_pilot_behavior.md).
+
+An inference-only sensitivity check used the same champion and eight
+validation games with a cue-directed execution pivot mask. Mean score
+improved from −0.096354 to −0.044271, attacks increased from 16 to 40 and
+pivots decreased from 11,636 to 11. Four games improved, three tied and
+one declined. This is exploratory validation on one chosen checkpoint.
+It did not change production code or run an optimizer.
+
+The audit proposed a policy-only, cue-directed pivot mask and a stable
+common fitness panel for candidate promotion. The separately approved
+imitation preparation uses authorized pursuit
+actions, the existing team reward and fresh PPO experience. Its paired
+comparison includes the teacher, imitation alone, imitation followed by
+ERL/PPO, and ERL/PPO from random initialization. The replay audit used
+inference only. Real training remains paused.
+
+## Revision 10 imitation preparation
+
+The approved preparation is implemented as an opt-in version 4 profile
+in `configs/individual_rev10_imitation.yaml`. The two learned ERL arms
+use the same goal-free execution regime, existing reward and budgets.
+They keep per-instance observations and use type-shared weights. The
+goal head stays unused and frozen in this profile. Record the teacher's
+legal action against the actual execution mask, with no synthetic
+destination label. A dedicated training seed stream, versioned dataset
+manifest and separate post-imitation checkpoint isolate this phase from
+on-policy collection. The old goal-conditioned settings remain
+available. Use the archived source for strict historical checkpoint replay
+or resumption.
+
+The comparison command evaluates the rule teacher, a predeclared warm
+member, and matched ERL champions with and without imitation. Both
+fixed opponents and both seats share evaluation fixtures. The predeclared
+warm member versus a selected ERL champion is descriptive, while the
+two matched ERL arms isolate the effect of imitation under the new
+profile. The [imitation protocol and commands](docs/individual_imitation.md)
+document the budgets and phase boundaries. Tiny fixture and synthetic
+PPO tests check legal labels, seed separation, checkpoint compatibility,
+resumption and inference-only comparison. No full demonstration
+collection or real training has started. The optional pivot restriction
+tested in the separate audit is absent from this profile.
+
+Verification passed 474 tests and seven subtests, Ruff, both distribution
+builds and the headless example. Regenerating the two audit replays from
+the archived pilot package reproduced both HTML file hashes exactly.
+
+## Revision 11 drone pivot rule and pilot selection
+
+The user approved removing drone pivots from the game. Revision 11 preserves
+the revision 10 map, catalog, durations, damage, scoring and observation
+rules. The game session masks all eight drone pivot directions and the
+engine rejects direct drone pivot submissions before the tick begins.
+Drone headings still follow movement. Tanks and ships retain their pivot
+actions. The replay schema is unchanged, and new revision 11 recordings
+carry the rules revision. Revision 10 keeps its historical pivot behavior.
+
+Use `configs/individual_rev11_imitation.yaml` for the next pilot. It selects
+`contact_mix_v2` with the same four paired fitness fixtures per generation
+and an equal allocation to the two references. Challengers and incumbent
+share the panel, and a tie retains the incumbent under the default elitism
+settings. Rollouts retain current/historical opponents alongside the fixed
+references. Fitness, demonstrations, validation and test remain separated.
+
+The policy-only cue restriction was also checked on the generation-two
+champions for seeds 43 and 44 under archived revision 10. Across 24 paired
+matches in total, the mean improved from −0.180 to −0.089, with 15 improved,
+five tied and four worse. This comparison combines the drone and cue
+restrictions, so it leaves the incremental benefit for tanks and ships
+under revision 11 open. The next pilot has only the drone restriction.
+Real training remains paused.
+
+Verification passed 478 tests and seven subtests, Ruff, both distribution
+builds and the headless example. The revision 11 profile completed all
+eight validation games in inference mode with zero optimizer steps. The
+current replay parser also loaded the historical 361-frame recording
+containing 180 drone pivots.
+
+## Revision 11 imitation-only gate
+
+The user approved evaluating imitation before deciding whether to invest
+in evolution. Roots 42, 43 and 44 each used six paired teacher
+demonstrations on Les Trois Passes, three passes of action imitation and
+a predeclared warm roster at slot zero. They played eight games per root
+against the teacher on a separate validation namespace. In total this
+used 36 demonstration games (82,384 labels and 12,960 ticks), 3,912
+supervised optimizer steps across twelve rosters and 24 held-out games
+(8,640 ticks). No evolution generations, PPO updates or final-test games
+ran.
+
+The student scored −0.059 overall with six wins, two draws and sixteen
+losses. It reached first contact at median tick 39 versus the teacher's
+40, attacked on the first legal tick in 17/24 games, and took 213 of
+446 legal shots versus the teacher's 519/519. Its resolved moves closed
+distance to a visible out-of-range enemy on 432/955 occasions versus
+725/735 for the teacher. There were 248 student pivots, none with a cue.
+The demonstration archive contained 520 legal-shot labels and 22 tank
+pivot labels. Both replays of the predeclared first pair are in
+`runs/individual-rev11-imitation-audit/seed-42`; the student drew in
+seat zero and won +0.0625 in seat one. The
+[audit and budget proposal](docs/rev11_imitation_audit.md) document the
+validation evidence, exact checkpoints and commands. An independent
+repeat of that pair reproduced both HTML files byte-for-byte.
+
+A targeted supervised comparison for legal-shot and pursuit situations
+is proposed before a large evolution investment. After that gate, the
+preferred first large branch is evolution-only with a fixed selection
+panel and independent held-out schedules. The proposal is thirty
+generation reports for each of three independent roots, about 3,672
+games and 13.8 hours of equivalent serial simulation based on the
+revision 10 timings. The shorter twenty-generation option is 2,472
+games and 9.3 serial hours. Budget changes require an explicit,
+fingerprint-preserving transfer of the warm population under the
+current checkpoint validation. Full evolution and PPO remain pending
+approval. The sealed final test remains untouched.
+
+## Cloud handoff
+
+Start a new ChatGPT or Codex session with
+[the cloud handoff](CLOUD_HANDOFF.md). It identifies the current experiment,
+the approved rules, prior decisions and the artifacts needed to continue.
+The [GitHub handoff release](https://github.com/HThomasH/GMCS/releases/tag/cloud-handoff-v1)
+preserves revision 11 demonstrations, warm checkpoints and replays,
+alongside the previous research results. Use the archived source and
+configuration snapshots for strict checkpoint recovery.
