@@ -12,7 +12,8 @@ available data, model weights and replay archives.
 
 Connect the repository `HThomasH/GMCS` if the new project has a GitHub
 connection. Otherwise, give it the public repository URL or upload the
-source ZIP from the release. Paste this into the project instructions.
+[source ZIP of the main branch](https://github.com/HThomasH/GMCS/archive/refs/heads/main.zip).
+Paste this into the project instructions.
 
 > This project continues GMCS from https://github.com/HThomasH/GMCS.
 > Start by reading CLOUD_HANDOFF.md, AGENTS.md and continuity.md.
