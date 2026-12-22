@@ -18,6 +18,7 @@ COMPONENTS = (
 )
 
 IMPORT_COMPONENT = """
+import copy  # CPython 3.11 probes for Jython support before the guard is installed.
 import importlib
 import sys
 
