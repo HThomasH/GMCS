@@ -622,7 +622,7 @@ approval. The sealed final test remains untouched.
 Start a new ChatGPT or Codex session with
 [the cloud handoff](CLOUD_HANDOFF.md). It identifies the current experiment,
 the approved rules, prior decisions and the artifacts needed to continue.
-The [GitHub handoff release](https://github.com/HThomasH/GMCS/releases/tag/cloud-handoff-v1)
-preserves revision 11 demonstrations, warm checkpoints and replays,
-alongside the previous research results. Use the archived source and
-configuration snapshots for strict checkpoint recovery.
+The handoff archives contain revision 11 demonstrations, warm checkpoints
+and replays, alongside the previous research results. The guide also
+provides a reproduction path from the source checkout. Use the archived
+source and configuration snapshots for strict checkpoint recovery.

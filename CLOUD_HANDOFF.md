@@ -4,9 +4,9 @@ GMCS is a research simulator for comparing decentralized, centralized and
 hierarchical decision-making in a fictional grid-based strategy game.
 This guide is the entry point when continuing from a new computer or a new
 ChatGPT project. The [GitHub repository](https://github.com/HThomasH/GMCS)
-contains the source, tests, configuration and decision history. The
-[cloud handoff release](https://github.com/HThomasH/GMCS/releases/tag/cloud-handoff-v1)
-preserves the data, model weights and replays used in the reports.
+contains the source, tests, configuration and decision history. See the
+[GitHub releases page](https://github.com/HThomasH/GMCS/releases) for
+available data, model weights and replay archives.
 
 ## Set up the new ChatGPT project
 
@@ -79,9 +79,9 @@ how your interpreter is installed.
 
 ## Get the data and replays
 
-Download assets from the [cloud handoff release](https://github.com/HThomasH/GMCS/releases/tag/cloud-handoff-v1).
-Extract either ZIP at the root of the cloned repository. This restores the
-original `runs/` paths quoted in the reports.
+When the handoff archives are available, extract each ZIP at the root of
+the cloned repository. This restores the original `runs/` paths quoted
+in the reports.
 
 | Asset | Contents |
 | --- | --- |
@@ -92,6 +92,15 @@ original `runs/` paths quoted in the reports.
 Open `runs/individual-rev11-imitation-audit/seed-42/pair-1-student-side-1.html`
 in a browser to see the student win. The seat-zero replay is a draw.
 The files contain the full match and require no server.
+
+You can regenerate the current seed-42 comparison directly from the
+repository with these commands. This repeats the completed supervised
+audit and its validation games.
+
+```sh
+python scripts/rev11_imitation_prepare.py 42 --output runs/cloud-reproduction
+python scripts/rev11_imitation_evaluate.py 42 --output runs/cloud-reproduction
+```
 
 Restore the exact source and configuration bytes before reusing a
 historical checkpoint or dataset. A checkout can differ from the
