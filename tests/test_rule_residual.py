@@ -1,5 +1,6 @@
 """Rule-initialized policies start at the scripted behavior and can learn away from it."""
 
+import sys
 from dataclasses import replace
 from math import exp
 from pathlib import Path
@@ -12,6 +13,8 @@ torch = pytest.importorskip("torch")
 
 from gmcs.actions import Action  # noqa: E402
 from gmcs.contact_policy import ContactPursuitPolicy  # noqa: E402
+from gmcs.erl.collection import Trial  # noqa: E402
+from gmcs.erl.opponents import Stream, derive  # noqa: E402
 from gmcs.erl.ppo import Trajectory, update  # noqa: E402
 from gmcs.individual.encoding import execution_input  # noqa: E402
 from gmcs.individual.experiment import load, restore_head, run  # noqa: E402
@@ -19,7 +22,13 @@ from gmcs.individual.policy import Architecture, Roster, rule_prior  # noqa: E40
 from gmcs.policies import UnitDecisionInput  # noqa: E402
 from gmcs.session import GameSession  # noqa: E402
 
-CONFIG = Path(__file__).resolve().parents[1] / "configs" / "individual_rev11_residual.yaml"
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = ROOT / "configs" / "individual_rev11_residual.yaml"
+sys.path.insert(0, str(ROOT / "scripts"))
+try:
+    import evaluate_rule_residual as evaluation  # noqa: E402
+finally:
+    sys.path.pop(0)
 
 
 def write_config(tmp_path, **changes):
@@ -152,3 +161,26 @@ def test_invalid_residual_profiles_are_rejected(tmp_path, change):
 def test_exploration_requires_the_residual_mode():
     with pytest.raises(ValueError, match="rule_exploration"):
         Architecture(8, 4, 4, False, execution_mode="goal_free", rule_exploration=0.1)
+
+
+def test_champion_evaluation_uses_new_paired_fixtures(tmp_path):
+    torch.set_num_threads(1)
+    path = tmp_path / "run"
+    config = write_config(tmp_path)
+    run(config, path, seed=43)
+    report = evaluation.evaluate(config, path, tmp_path / "result.json", pursuit=2, random_attack=1)
+    assert report["seed"] == 43 and len(report["untrained"]["scores"]) == 6
+    assert report["champion_minus_untrained"]["fixed/pursuit"]["fixtures"] == 2
+    seeds = {trial["seed"] for trial in report["trials"]}
+    assert len(seeds) == 3
+    assert not seeds & {derive(43, stream, g, i) for stream in Stream
+                        for g in (0, 2) for i in range(20)}
+    with pytest.raises(FileExistsError):
+        evaluation.evaluate(config, path, tmp_path / "result.json")
+
+
+def test_paired_difference_averages_seats_before_uncertainty():
+    trials = (Trial(1, "fixed/pursuit"), Trial(2, "fixed/pursuit"))
+    result = evaluation.paired_difference([0.2, 0.0, 0.4, 0.2], [0.0, 0.0, 0.0, 0.0], trials)
+    row = result["fixed/pursuit"]
+    assert row["mean"] == pytest.approx(0.2) and row["standard_error"] == pytest.approx(0.1)
