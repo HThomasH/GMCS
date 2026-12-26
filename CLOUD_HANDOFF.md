@@ -135,5 +135,6 @@ reference for the original artifact.
 - [Architecture and information boundaries](docs/architecture.md)
 - [Revision 11 imitation audit and proposed budget](docs/rev11_imitation_audit.md)
 - [Imitation configuration and commands](docs/individual_imitation.md)
+- [Rule-initialized learning and pilot protocol](docs/individual_rule_residual.md)
 - [Revision 10 behavior audit](docs/rev10_pilot_behavior.md)
 - [Repository working instructions](AGENTS.md)

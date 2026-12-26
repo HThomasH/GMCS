@@ -558,4 +558,6 @@ reset if you need to resume.
 | [tests](tests/) | Configuration, component boundaries and headless smoke tests |
 | [Architecture](docs/architecture.md) | Dependency directions, design trade-offs and experimental controls |
 | [Gameplay specification](docs/game_specification.md) | Authoritative home for approved mechanics and open game questions |
+| [System audit](docs/system_audit.md) | Review of the implementation and its known limits |
+| [Engine benchmark](docs/engine_benchmark.md) | Headless engine throughput and how to measure it |
 | [Contributor guidelines](AGENTS.md) | Permanent development and research practices |

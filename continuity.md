@@ -2,15 +2,15 @@
 
 Last updated: 26 December 2026. Read this file when resuming work and update it
 as decisions, results, blockers and next steps change. Documentation and code
-are in English. Project-local instructions exclude ECC workflows. Sol agents
-implement changes. The principal agent designs, orchestrates, verifies and reviews.
+are in English. Follow [AGENTS.md](AGENTS.md) for collaboration rules.
 
 ## Implemented and authoritative
 
 - The headless CPU simulator implements terrain, deployment, movement, combat,
   perception and sighting memory, communication, scoring, episodes, replay and
-  policy interfaces. Rules are revision 9 in
-  [the game specification](docs/game_specification.md).
+  policy interfaces. [The game specification](docs/game_specification.md)
+  defines revision 9, the default, and opt-in revisions 10 and 11. Current
+  research uses revision 11.
 - State, observations, policies, rewards, learning and rendering have separate
   owners: see [architecture](docs/architecture.md). Each policy receives its
   authorized detached report. The host alone owns authoritative state.
