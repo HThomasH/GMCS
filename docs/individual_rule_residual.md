@@ -138,6 +138,25 @@ at +0.073 in selection that scored -0.016 in validation. A PPO update is also
 kept only when it beats that champion, so most updates were discarded: none was
 retained after generation five. These causes have not been tested separately.
 
+## Accumulated PPO pilot protocol
+
+The user approved a second pilot on 26 December 2026. It asks what happens when
+every PPO update is kept. The following was fixed before launch.
+
+- [`configs/individual_rev11_residual_ppo.yaml`](../configs/individual_rev11_residual_ppo.yaml)
+  trains one roster with evolution disabled, for 30 generations and roots 42, 43
+  and 44. Each update starts from the previous one and nothing is selected or
+  discarded. Every other learning value matches the first pilot.
+- Budget: 24 games per generation and a 16-game final test per root, 2,208 games
+  in total. The eight fitness games per generation are recorded but choose nothing.
+- The policy under study is the generation-thirty roster, whatever its validation
+  scores. An earlier checkpoint cannot replace it.
+- The untrained and final rosters play fixture set 2, which no earlier experiment
+  used: 48 seeds against `pursuit` and 8 against `random_attack`, in both seats.
+- The primary outcome and criterion are those of the first pilot. Being better
+  than the rule itself is a separate question, answered by the final roster's
+  mean score against `pursuit`.
+
 ## Interpreting a campaign
 
 Report the score against `pursuit` separately from `random_attack`, and compare

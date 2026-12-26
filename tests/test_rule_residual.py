@@ -1,5 +1,6 @@
 """Rule-initialized policies start at the scripted behavior and can learn away from it."""
 
+import json
 import sys
 from dataclasses import replace
 from math import exp
@@ -184,3 +185,25 @@ def test_paired_difference_averages_seats_before_uncertainty():
     result = evaluation.paired_difference([0.2, 0.0, 0.4, 0.2], [0.0, 0.0, 0.0, 0.0], trials)
     row = result["fixed/pursuit"]
     assert row["mean"] == pytest.approx(0.2) and row["standard_error"] == pytest.approx(0.1)
+
+
+def test_fixture_sets_do_not_share_seeds():
+    first, second = (evaluation.fixtures(42, 48, 8, number) for number in (1, 2))
+    assert len({trial.seed for trial in (*first, *second)}) == 112
+    with pytest.raises(ValueError, match="numbered"):
+        evaluation.fixtures(42, 1, 1, 0)
+
+
+def test_single_learner_profile_accumulates_every_ppo_update(tmp_path):
+    """Without evolution or competitors, each update starts from the previous one."""
+    torch.set_num_threads(1)
+    profile = load(ROOT / "configs" / "individual_rev11_residual_ppo.yaml").settings
+    assert (profile.evolution, profile.population_size, profile.gradient_candidates) == (
+        False, 1, 1)
+    erl = yaml.safe_load(write_config(tmp_path).read_text())["erl"]
+    config = write_config(tmp_path, erl={**erl, "evolution": False, "population_size": 1})
+    run(config, tmp_path / "run")
+    reports = [json.loads((tmp_path / "run" / f"generation-{g}.json").read_text())
+               for g in (1, 2)]
+    assert [r["champion"] for r in reports] == ["ppo-1-0", "ppo-2-0"]
+    assert [r["updates"][0]["source"] for r in reports] == ["init-0", "ppo-1-0"]

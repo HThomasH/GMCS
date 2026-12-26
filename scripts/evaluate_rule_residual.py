@@ -23,14 +23,13 @@ from gmcs.individual.policy import Roster
 from gmcs.individual.training import summarize
 from gmcs.provenance import environment
 
-# This profile has no demonstrations. Generation index one also avoids the
-# seeds that imitation experiments use in the same stream.
-STREAM_INDEX = 1
 
-
-def fixtures(seed, pursuit, random_attack):
+def fixtures(seed, pursuit, random_attack, fixture_set=1):
+    """Derive one numbered set. Set zero belongs to imitation demonstrations."""
+    if type(fixture_set) is not int or fixture_set < 1:
+        raise ValueError("Fixture sets are numbered from one")
     names = ("fixed/pursuit",) * pursuit + ("fixed/random_attack",) * random_attack
-    return tuple(Trial(derive(seed, Stream.DEMONSTRATION, STREAM_INDEX, i + 1), name)
+    return tuple(Trial(derive(seed, Stream.DEMONSTRATION, fixture_set, i + 1), name)
                  for i, name in enumerate(names))
 
 
@@ -49,7 +48,7 @@ def paired_difference(trained, untrained, trials):
     return result
 
 
-def evaluate(config, run, output, *, pursuit=24, random_attack=8):
+def evaluate(config, run, output, *, pursuit=24, random_attack=8, fixture_set=1):
     if output.exists():
         raise FileExistsError(output)
     protocol = json.loads((run / "manifest.json").read_text(encoding="utf-8"))["protocol"]
@@ -71,7 +70,7 @@ def evaluate(config, run, output, *, pursuit=24, random_attack=8):
 
     untrained, first_hash = restore(0)
     champion, last_hash = restore(settings.generations)
-    trials = fixtures(settings.seed, pursuit, random_attack)
+    trials = fixtures(settings.seed, pursuit, random_attack, fixture_set)
     pool = fixed_pool(references(experiment.scenario.rules_revision))
 
     def score(candidate):
@@ -90,7 +89,8 @@ def evaluate(config, run, output, *, pursuit=24, random_attack=8):
     trained = score(champion) if changed else {**baseline, "version": champion.version}
     report = {
         "version": 1, "seed": settings.seed, "generations": settings.generations,
-        "champion_changed": changed, "trials": [asdict(trial) for trial in trials],
+        "champion_changed": changed, "fixture_set": fixture_set,
+        "trials": [asdict(trial) for trial in trials],
         "untrained": baseline, "champion": trained,
         "champion_minus_untrained": paired_difference(
             trained["scores"], baseline["scores"], trials),
@@ -108,9 +108,15 @@ def main():
     parser.add_argument("config", type=Path, help="Configuration used for the run")
     parser.add_argument("run", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--pursuit", type=int, default=24, help="Paired pursuit fixtures")
+    parser.add_argument("--random-attack", type=int, default=8,
+                        help="Paired random attack fixtures")
+    parser.add_argument("--fixture-set", type=int, default=1,
+                        help="Use a new number for each new experiment")
     args = parser.parse_args()
     torch.set_num_threads(1)
-    report = evaluate(args.config, args.run, args.output)
+    report = evaluate(args.config, args.run, args.output, pursuit=args.pursuit,
+                      random_attack=args.random_attack, fixture_set=args.fixture_set)
     print(json.dumps({key: report[key] for key in (
         "seed", "champion_changed", "champion_minus_untrained")}, indent=2))
 
