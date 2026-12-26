@@ -86,6 +86,27 @@ PPO candidate scored -0.026 on the eight selection games against -0.008 for the
 untrained roster, so selection kept the untrained roster. The three untrained
 members scored identically, as expected from their equal starting behavior.
 
+## Approved pilot protocol
+
+On 26 December 2026 the user approved a pilot of three roots (42, 43 and 44)
+with ten generations each, using
+[`configs/individual_rev11_residual_pilot.yaml`](../configs/individual_rev11_residual_pilot.yaml).
+The following was fixed before launch.
+
+- Budget: 48 games per generation and a 16-game final test per root, 1,488
+  games in total. The user approved the exploration rate, PPO epochs and pursuit
+  starting behavior for this pilot only.
+- The policy under study is each root's generation-ten champion, chosen by the
+  training fitness panel. Its reference is the same root's untrained `init-0`
+  roster, taken from `generation-0.pt`.
+- Afterwards, both policies play the same new fixtures in both seats: 24 seeds
+  against `pursuit` and 8 against `random_attack`. These seeds are separate from
+  every training, validation and test stream.
+- Primary outcome: champion minus untrained mean score against `pursuit`, per
+  root. Call it exploratory progress only if the average difference is positive
+  and at least two of three roots improve. A champion that is still an untrained
+  roster counts as a zero difference. Report every root.
+
 ## Interpreting a campaign
 
 Report the score against `pursuit` separately from `random_attack`, and compare

@@ -630,9 +630,11 @@ learned correction, initially zero, to the action probabilities of
 games at each of four exploration rates. See
 [the profile, checks and limits](docs/individual_rule_residual.md).
 
-Awaiting user validation: the 5 percent exploration rate, 20 PPO epochs, the
+Awaiting user validation beyond the pilot: the 5 percent exploration rate, 20 PPO epochs, the
 number of generations and roots, and pursuit rather than the tactical policy as
-the starting behavior. No training campaign has started.
+the starting behavior. The user then approved a pilot with these values on three
+roots (42, 43, 44) and ten generations each. Its fixed protocol is in the
+profile document. Longer campaigns still need approval.
 
 ## Cloud handoff
 
