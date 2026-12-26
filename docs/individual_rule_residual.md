@@ -81,6 +81,11 @@ probability (total variation distance).
 The imitation profile's two epochs barely move the policy, so this profile uses
 20. This measures how far the behavior moves, not whether it improves.
 
+One complete generation with root 7 took 260 seconds of CPU for 48 games. The
+PPO candidate scored -0.026 on the eight selection games against -0.008 for the
+untrained roster, so selection kept the untrained roster. The three untrained
+members scored identically, as expected from their equal starting behavior.
+
 ## Interpreting a campaign
 
 Report the score against `pursuit` separately from `random_attack`, and compare
