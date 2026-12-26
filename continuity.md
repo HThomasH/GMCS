@@ -636,6 +636,13 @@ the starting behavior. The user then approved a pilot with these values on three
 roots (42, 43, 44) and ten generations each. Its fixed protocol is in the
 profile document. Longer campaigns still need approval.
 
+The pilot is complete. Champions gained +0.015 on average over their untrained
+rosters against `pursuit` (standard error 0.008, three of three roots positive),
+which meets the exploratory criterion. They are level with the rule (+0.002) and
+never override its clear choices. Proposed next, awaiting approval: let PPO
+updates accumulate instead of discarding each one that loses a noisy eight-game
+selection, then compare under the same evaluation.
+
 ## Cloud handoff
 
 Start a new ChatGPT or Codex session with

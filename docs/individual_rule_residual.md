@@ -4,7 +4,8 @@ On 26 December 2026 the user asked for learned units that start with the
 behavior of the rule-based units, then change it through training, and
 that compete against the rule-based units. This profile implements that
 request. The training budget, exploration rate and optimizer values below are
-proposals. No training campaign has run.
+proposals. The [pilot](#pilot-results) meets its exploratory criterion with a
+small, uncertain gain over the untrained policy and no advantage over the rule.
 
 ## Starting behavior
 
@@ -106,6 +107,36 @@ The following was fixed before launch.
   root. Call it exploratory progress only if the average difference is positive
   and at least two of three roots improve. A champion that is still an untrained
   roster counts as a zero difference. Report every root.
+
+## Pilot results
+
+All three roots completed ten generations on 26 December 2026, about 50 minutes
+each in parallel. Scores below come from the predetermined evaluation: 48 games
+per policy and root against `pursuit`, and 16 against `random_attack`.
+
+| Root | Champion | Untrained vs pursuit | Champion vs pursuit | Difference (SE) | Difference vs random attack (SE) |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 42 | `gen-10-1` | -0.009 | -0.002 | +0.006 (0.014) | -0.026 (0.011) |
+| 43 | `ppo-5-2` | -0.015 | +0.004 | +0.018 (0.014) | +0.025 (0.021) |
+| 44 | `ppo-3-2` | -0.016 | +0.004 | +0.020 (0.015) | -0.036 (0.026) |
+
+The average difference against `pursuit` is +0.015 and all three roots are
+positive, so the exploratory criterion is met. The evidence is weak. The
+standard error over the 72 fixtures is 0.008, and the average difference against
+`random_attack` is -0.013. Against `pursuit`, champions won 60, drew 29 and lost
+55 of 144 games with a mean of +0.002. They are level with the rule, not better.
+Untrained rosters won 45, drew 34 and lost 65.
+
+Behavior changed little. On three development games per champion, average action
+probabilities moved by 4 to 11 percent (total variation). No choice that the rule
+made with over 90 percent probability was overridden, out of 8,041. The changes
+are mostly in directions chosen while roaming.
+
+Two properties of the protocol plausibly limit learning. Selection uses eight
+fixed games, whose noise is larger than the gains sought: root 43 kept a champion
+at +0.073 in selection that scored -0.016 in validation. A PPO update is also
+kept only when it beats that champion, so most updates were discarded: none was
+retained after generation five. These causes have not been tested separately.
 
 ## Interpreting a campaign
 
