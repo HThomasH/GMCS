@@ -642,7 +642,12 @@ which meets the exploratory criterion. They are level with the rule (+0.002) and
 never override its clear choices. The user then approved a
 second pilot in which PPO updates accumulate instead of being discarded when they
 lose a noisy eight-game selection: three roots, thirty generations, protocol in
-the profile document.
+the profile document. It is complete. Two final rosters stayed level with the
+rule. Root 43 beats it: +0.030 (SE 0.006) over 192 confirmation games chosen
+after the result was noticed, 99 wins, 33 draws and 60 losses. Proposed next,
+awaiting approval: reduce update noise with four times more rollout games per
+update, which needs a new opponent schedule, and test whether success becomes
+consistent across roots.
 
 ## Cloud handoff
 

@@ -4,8 +4,9 @@ On 26 December 2026 the user asked for learned units that start with the
 behavior of the rule-based units, then change it through training, and
 that compete against the rule-based units. This profile implements that
 request. The training budget, exploration rate and optimizer values below are
-proposals. The [pilot](#pilot-results) meets its exploratory criterion with a
-small, uncertain gain over the untrained policy and no advantage over the rule.
+proposals. Two pilots followed. In the
+[accumulated PPO pilot](#accumulated-ppo-pilot-results), one root of three produced
+a policy that beats the rule on confirmation games. The other two did not.
 
 ## Starting behavior
 
@@ -182,6 +183,14 @@ to 12, 13 and 15 percent, mostly in place of idling. Drones became less likely t
 take a legal shot, from 0.95 to between 0.40 and 0.65. Those shared changes
 appear in improving and non-improving roots alike, so they do not explain the
 root 43 gain.
+
+Root 43 was singled out after seeing these results, so its final roster was
+checked again on fixture sets 3 to 6: 192 new games against `pursuit`. It scored
++0.030 (SE 0.006) with 99 wins, 33 draws and 60 losses, positive in all four
+sets. The untrained roster scored -0.010 (SE 0.005) on the same fixtures, a
+paired difference of +0.040 (SE 0.008). This particular learned policy beats the
+rule it started from. The training method does so on one root of three, so it is
+not yet reliable.
 
 ## Interpreting a campaign
 
