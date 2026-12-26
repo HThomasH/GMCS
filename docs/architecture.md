@@ -46,7 +46,7 @@ on the left imports the one on the right. The package initializer has no imports
 | `rewards` | `Reward(previous, action, successor) -> signal` is the strategy contract. `ScoreDeltaReward` computes the default per-team signal. | → game_state, scoring |
 | `training` | Defines masked observations, two-player episodes and task factories. | Standard library |
 | `erl` | Optional integrated evolutionary reinforcement learning runner. | → training, policies, yaml_io, provenance, NumPy, PyTorch, standard library |
-| `individual.encoding`, `individual.policy` | Encode a detached observation and sample a goal and a legal action. | → actions, goals, observations, policies, training, erl.model, erl.ppo, NumPy, PyTorch |
+| `individual.encoding`, `individual.policy` | Encode a detached observation and sample a goal and a legal action. | → actions, contact_policy, goals, observations, policies, training, erl.model, erl.ppo, NumPy, PyTorch |
 | `individual.matches` | Trusted host for side-paired game sessions, reference opponents, terrain protocols, contact metrics and trajectory collection. | → individual.encoding, individual.policy, actions, config, contact_policy, initialization, interactions, session, terrain, terrain_generation, units, reference_policies, rewards, scoring, erl |
 | `individual.opponents` | Build quota-controlled paired pilot opponent schedules. | → erl.collection, erl.opponents, NumPy |
 | `individual.training`, `individual.experiment` | Batch fresh experience by type and component, configure the shared generation loop, export weights. | → individual.matches, individual.opponents, individual.policy, erl, config, terrain, yaml_io, PyTorch |
@@ -412,3 +412,12 @@ keeps the existing mixed rollout schedule and uses a separate, fixed
 four-pair reference panel for fitness. Candidates and the retained champion
 play the same fixtures, and the champion keeps its place on a score tie.
 Independent validation and test remain outside promotion.
+
+## Optional rule-initialized policies
+
+In the version 5 `rule_residual` profile, `individual.policy` depends on
+`contact_policy`. The scripted rule receives the same detached decision input as
+the network and supplies prior action probabilities. The network learns a
+correction to them. The prior is stored with each observation, so PPO replays the
+same distribution without calling the rule or seeing game state. The rule never
+depends on learning code. See [the profile](individual_rule_residual.md).

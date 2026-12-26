@@ -1,0 +1,90 @@
+# Learning from the rule-based behavior
+
+On 26 December 2026 the user asked for learned units that start with the
+behavior of the rule-based units, then change it through training, and
+that compete against the rule-based units. This profile implements that
+request. The training budget, exploration rate and optimizer values below are
+proposals. No training campaign has run.
+
+## Starting behavior
+
+`ContactPursuitPolicy` is both the starting behavior and the `pursuit`
+opponent, so an even score is the natural baseline. The network does not
+imitate the rule. At each decision the rule computes its own choice from the
+same authorized unit report and mask, and the network adds a correction:
+
+```text
+prior(action)  = exploration / legal_actions
+               + (1 - exploration) / rule_choices   if the rule allows the action
+policy(action) = softmax(log(prior) + network_correction)
+```
+
+The rule can have several equally likely choices, such as every legal
+direction while roaming. The correction and the value estimate are exactly
+zero before training, so every initial roster plays the rule plus the
+exploration rate. Illegal actions stay masked.
+
+Worked example: a tank has three legal actions and the rule wants its one legal
+shot. With `rule_exploration: 0.05` the shot starts at 0.95 + 0.05 / 3 = 0.967
+and each alternative at 0.05 / 3 = 0.017. A correction of about
+ln(0.967 / 0.017) = 4.1 in favor of an alternative makes it as likely as the
+shot. Training can therefore override any legal rule choice.
+
+Exploration must be above zero, since PPO only learns from actions it tries.
+It applies in every match, including fitness, validation and test.
+
+## Training
+
+Both existing mechanisms change the correction. PPO applies gradient descent to
+fresh matches, and evolution mutates network weights. The goal head stays frozen
+and unused. Rules, team score reward, observations, `contact_mix_v2` opponents
+and seed streams are those of the
+[revision 11 imitation profile](individual_imitation.md). There are no
+demonstrations and no warm-start checkpoint.
+
+[`configs/individual_rev11_residual.yaml`](../configs/individual_rev11_residual.yaml)
+is experiment version 5. It adds `execution_mode: rule_residual` and
+`rule_exploration`, a number strictly between zero and one. Exported heads carry
+both values, and loading a head under another regime or rate fails. A head is
+only meaningful together with the rule that supplies its prior.
+
+```sh
+python -m gmcs.individual configs/individual_rev11_residual.yaml --evaluate-only --output runs/residual-start
+python -m gmcs.individual configs/individual_rev11_residual.yaml --until 1 --output runs/residual-check
+```
+
+## Checks before any campaign
+
+These are development checks with ad hoc seeds, not learning evidence.
+Refactoring the rule to expose its choices preserved every action in two
+complete pursuit self-play games compared with the previous source.
+
+The untrained policy played 24 games per rate against `pursuit`, 12 seeds in
+both seats. All rates are compatible with an even score.
+
+| Exploration | Mean score | Standard error | Wins / draws / losses |
+| ---: | ---: | ---: | ---: |
+| 1e-9 | +0.007 | 0.013 | 9 / 8 / 7 |
+| 0.02 | +0.014 | 0.014 | 12 / 5 / 7 |
+| 0.05 | -0.010 | 0.016 | 9 / 3 / 12 |
+| 0.10 | +0.002 | 0.015 | 9 / 6 / 9 |
+
+One PPO update on six games against `pursuit` gave these mean changes in action
+probability (total variation distance).
+
+| Learning rate | Epochs | Tank | Ship | Drone |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.003 | 2 | 0.009 | 0.019 | 0.027 |
+| 0.003 | 20 | 0.028 | 0.049 | 0.068 |
+| 0.01 | 20 | 0.070 | 0.051 | 0.082 |
+
+The imitation profile's two epochs barely move the policy, so this profile uses
+20. This measures how far the behavior moves, not whether it improves.
+
+## Interpreting a campaign
+
+Report the score against `pursuit` separately from `random_attack`, and compare
+each trained champion with its untrained roster on the same fixtures. A standard
+error near 0.015 for 24 games means that small gains need many more games.
+Treat the root seed as the replicate and keep the final test sealed until the
+protocol is fixed.

@@ -1,6 +1,6 @@
 # GMCS continuity
 
-Last updated: 12 December 2026. Read this file when resuming work and update it
+Last updated: 26 December 2026. Read this file when resuming work and update it
 as decisions, results, blockers and next steps change. Documentation and code
 are in English. Project-local instructions exclude ECC workflows. Sol agents
 implement changes. The principal agent designs, orchestrates, verifies and reviews.
@@ -616,6 +616,23 @@ games and 9.3 serial hours. Budget changes require an explicit,
 fingerprint-preserving transfer of the warm population under the
 current checkpoint validation. Full evolution and PPO remain pending
 approval. The sealed final test remains untouched.
+
+## Rule-initialized learning
+
+On 26 December 2026 the user asked for learned units that start with the
+rule-based behavior, are then free to change it through training (gradient
+descent or another method), and compete against the rule-based units. This
+replaces the targeted supervised comparison as the next direction.
+
+The opt-in version 5 profile `configs/individual_rev11_residual.yaml` adds a
+learned correction, initially zero, to the action probabilities of
+`ContactPursuitPolicy`. The untrained policy scored level with `pursuit` in 24
+games at each of four exploration rates. See
+[the profile, checks and limits](docs/individual_rule_residual.md).
+
+Awaiting user validation: the 5 percent exploration rate, 20 PPO epochs, the
+number of generations and roots, and pursuit rather than the tactical policy as
+the starting behavior. No training campaign has started.
 
 ## Cloud handoff
 

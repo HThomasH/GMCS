@@ -80,3 +80,16 @@ def test_no_reachable_firing_cell_holds():
     cells[27 * 32 + 30] = Terrain.LAND
     inputs = decision(kind="tank", cells=cells)
     assert choose(inputs) == Action.idle()
+
+
+def test_options_list_the_equally_likely_choices_without_randomness():
+    roaming = decision(enemies=())
+    options = ContactPursuitPolicy().options(roaming)
+    assert options == tuple(map(Action.move, Direction))
+    assert {choose(roaming, seed) for seed in range(100)} == set(options)
+    rng = default_rng(42)
+    before = rng.bit_generator.state
+    single = decision((24, 18), "tank", ((24, 15),))
+    assert ContactPursuitPolicy().decide(single, rng, autonomous=True) == Action.idle()
+    assert ContactPursuitPolicy().options(single) == (Action.idle(),)
+    assert rng.bit_generator.state == before

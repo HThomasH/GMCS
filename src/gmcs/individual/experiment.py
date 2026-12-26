@@ -62,9 +62,9 @@ def load(path: Path) -> Experiment:
     data = load_yaml(path)
     if (
         not isinstance(data, dict) or type(data.get("version")) is not int
-        or data["version"] not in (1, 2, 3, 4)
+        or data["version"] not in (1, 2, 3, 4, 5)
     ):
-        raise ValueError("Expected individual experiment version 1, 2, 3 or 4")
+        raise ValueError("Expected individual experiment version 1, 2, 3, 4 or 5")
     version = data["version"]
     fields = {
         "version", "game_config", "unit_config", "max_steps", "goal_hidden",
@@ -74,13 +74,19 @@ def load(path: Path) -> Experiment:
         fields.add("training_map")
     if version >= 3:
         fields.update(("game_revision", "policy_schema", "opponent_schedule"))
-    if version == 4:
+    if version >= 4:
         fields.add("execution_mode")
+    if version == 5:
+        fields.add("rule_exploration")
     optional = {"opponent_schedule"} if version == 2 else set()
     if fields - set(data) or set(data) - fields - optional:
         raise ValueError(f"Expected individual experiment fields {sorted(fields)}")
     if version == 4 and (data["execution_mode"] != "goal_free" or data["train_goals"] is not False):
         raise ValueError("Version 4 requires goal_free execution and train_goals: false")
+    if version == 5 and (
+        data["execution_mode"] != "rule_residual" or data["train_goals"] is not False
+    ):
+        raise ValueError("Version 5 requires rule_residual execution and train_goals: false")
     opponent_schedule = data.get("opponent_schedule")
     if version == 2 and "opponent_schedule" in data and opponent_schedule != "rule_mix_v1":
         raise ValueError("Expected opponent_schedule: rule_mix_v1")
@@ -94,7 +100,7 @@ def load(path: Path) -> Experiment:
     ):
         raise ValueError(
             "Version 3 requires game revision 10, policy schema 2 and contact_mix_v1. "
-            "Version 4 also accepts game revision 11 and contact_mix_v2."
+            "Versions 4 and 5 also accept game revision 11 and contact_mix_v2."
         )
     if type(data["max_steps"]) is not int or data["max_steps"] < 1:
         raise ValueError("max_steps must be a positive integer")
@@ -137,7 +143,7 @@ def load(path: Path) -> Experiment:
         sum(composition.values()), data["goal_hidden"], settings.hidden,
         data["train_goals"], data["train_execution"], tuple(data["train_types"]),
         data.get("policy_schema", LEGACY_SCHEMA),
-        data.get("execution_mode", "goal_conditioned"),
+        data.get("execution_mode", "goal_conditioned"), data.get("rule_exploration", 0.0),
     )
     if settings.gradient_candidates and not (
         (architecture.train_execution or architecture.train_goals)
@@ -162,6 +168,8 @@ def _metadata(experiment):
     architecture = {**asdict(spec), "train_types": list(spec.train_types)}
     if spec.execution_mode == "goal_conditioned":
         del architecture["execution_mode"]
+    if spec.execution_mode != "rule_residual":
+        del architecture["rule_exploration"]
     if spec.policy_schema == LEGACY_SCHEMA:
         del architecture["policy_schema"]
     metadata = {
@@ -258,6 +266,8 @@ def run(config: Path, output: Path, *, resume=False, until=None, device=None, se
                 "kind": kind, "component": name,
                 **({"execution_mode": spec.execution_mode}
                    if spec.execution_mode != "goal_conditioned" else {}),
+                **({"rule_exploration": spec.rule_exploration}
+                   if spec.execution_mode == "rule_residual" else {}),
                 "fingerprint": head.fingerprint(), "weights": head.state_dict(),
             }, temporary)
             temporary.replace(path)
@@ -288,6 +298,7 @@ def restore_head(path: Path, model, component: str) -> None:
         or data["kind"] != model.kind or data["component"] != component
         or component not in ("goal", "execution")
         or data.get("execution_mode", "goal_conditioned") != model.execution_mode
+        or data.get("rule_exploration", 0.0) != model.rule_exploration
     ):
         raise ValueError("Incompatible unit type or policy component")
     head = getattr(model, component)

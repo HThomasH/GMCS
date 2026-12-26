@@ -167,8 +167,8 @@ def test_learning_dependencies_are_optional_and_acyclic():
 def test_individual_policies_cannot_import_match_or_session_internals():
     package = SOURCE_DIR / "gmcs" / "individual"
     allowed = {
-        "gmcs.actions", "gmcs.goals", "gmcs.observations", "gmcs.policies", "gmcs.training",
-        "gmcs.erl.model", "gmcs.erl.ppo", "gmcs.individual.encoding",
+        "gmcs.actions", "gmcs.contact_policy", "gmcs.goals", "gmcs.observations", "gmcs.policies",
+        "gmcs.training",        "gmcs.erl.model", "gmcs.erl.ppo", "gmcs.individual.encoding",
     }
     for module in ("encoding", "policy"):
         for node in ast.walk(ast.parse((package / f"{module}.py").read_text(encoding="utf-8"))):

@@ -46,7 +46,12 @@ while observing a target outside range. The teacher took all its legal
 shots and had a 99% closing rate. See [the audit](docs/rev11_imitation_audit.md)
 for counts, limitations and the full proposal.
 
-The proposed next experiment is a short supervised comparison with more
+On 26 December 2026 the user chose a different next direction: learned units
+that start from the rule-based behavior and train away from it. See
+[the rule-initialized profile](docs/individual_rule_residual.md). Its training
+campaign awaits approval. The earlier proposal below is kept for reference.
+
+The earlier proposed experiment was a short supervised comparison with more
 legal-shot and visible-out-of-range examples per minibatch. If that
 produces a credible starting policy, the proposed first large run is
 evolution-only from imitation with three roots and 30 reported

@@ -87,16 +87,22 @@ class ContactPursuitPolicy:
     respond_to_cue: bool = True
 
     def decide(self, inputs: UnitDecisionInput, rng: Generator, *, autonomous: bool) -> Action:
+        options = self.options(inputs)
+        # NumPy consumes no randomness when there is a single option.
+        return options[int(rng.integers(len(options)))]
+
+    def options(self, inputs: UnitDecisionInput) -> tuple[Action, ...]:
+        """Return the equally likely legal actions, without drawing randomness."""
         report, mask = inputs.report, inputs.mask
         if mask.targets:
-            return Action.attack(mask.targets[int(rng.integers(len(mask.targets)))])
+            return tuple(map(Action.attack, mask.targets))
         direction = report.incoming_fire_direction if self.respond_to_cue else None
         if direction is not None and report.own_unit.unit_type != UnitType.DRONE:
             angle = abs((_HEADINGS[direction] - report.own_unit.orientation + 180) % 360 - 180)
             if angle > report.own_spec.field_of_view / 2:
                 pivot = Action.pivot(direction)
                 if mask.allows(pivot):
-                    return pivot
+                    return (pivot,)
         enemies = tuple(
             item.contact for item in report.contacts
             if item.current and item.contact.team_id != report.own_unit.team_id
@@ -104,9 +110,7 @@ class ContactPursuitPolicy:
         if enemies:
             if any(dist(report.own_unit.position, enemy.position)
                    <= report.own_spec.interaction_range for enemy in enemies):
-                return Action.idle()
+                return (Action.idle(),)
             direction = _pursuit_move(inputs, enemies)
-            return Action.move(direction) if direction is not None else Action.idle()
-        if mask.directions:
-            return Action.move(mask.directions[int(rng.integers(len(mask.directions)))])
-        return Action.idle()
+            return (Action.move(direction) if direction is not None else Action.idle(),)
+        return tuple(map(Action.move, mask.directions)) or (Action.idle(),)
