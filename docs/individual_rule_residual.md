@@ -157,6 +157,32 @@ every PPO update is kept. The following was fixed before launch.
   than the rule itself is a separate question, answered by the final roster's
   mean score against `pursuit`.
 
+## Accumulated PPO pilot results
+
+All three roots completed 30 generations on 26 December 2026, about 74 minutes
+each in parallel. Each policy played 96 games per root against `pursuit` and 16
+against `random_attack` on fixture set 2.
+
+| Root | Untrained vs pursuit | Final vs pursuit (SE) | Difference (SE) | Final wins / draws / losses | Difference vs random attack (SE) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 42 | -0.011 | -0.010 (0.007) | +0.001 (0.009) | 37 / 13 / 46 | -0.023 (0.022) |
+| 43 | -0.004 | +0.021 (0.006) | +0.025 (0.009) | 50 / 18 / 28 | -0.010 (0.024) |
+| 44 | -0.013 | -0.017 (0.007) | -0.004 (0.011) | 32 / 15 / 49 | +0.001 (0.020) |
+
+The average difference is +0.008 with a standard error of 0.006 over 144
+fixtures, and two of three roots are positive. The exploratory criterion is met
+in the narrowest sense, since root 42 is indistinguishable from zero. The three
+final rosters average -0.002 against the rule, with 119 wins, 46 draws and 123
+losses. Accumulating updates did not produce a consistent improvement.
+
+Keeping every update did move the behavior. On three development games per
+policy, average action probabilities changed by 24 to 39 percent, and 261 of
+8,027 clear rule choices were overridden. Pivots rose from 3 percent of actions
+to 12, 13 and 15 percent, mostly in place of idling. Drones became less likely to
+take a legal shot, from 0.95 to between 0.40 and 0.65. Those shared changes
+appear in improving and non-improving roots alike, so they do not explain the
+root 43 gain.
+
 ## Interpreting a campaign
 
 Report the score against `pursuit` separately from `random_attack`, and compare
