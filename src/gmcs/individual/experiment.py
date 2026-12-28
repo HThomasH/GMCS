@@ -95,12 +95,14 @@ def load(path: Path) -> Experiment:
         or data["game_revision"] not in ((10,) if version == 3 else PIVOT_REVISIONS)
         or type(data["policy_schema"]) is not int or data["policy_schema"] != PIVOT_SCHEMA
         or opponent_schedule not in (
-            ("contact_mix_v1",) if version == 3 else ("contact_mix_v1", "contact_mix_v2")
+            {3: ("contact_mix_v1",), 4: ("contact_mix_v1", "contact_mix_v2"),
+             5: ("contact_mix_v1", "contact_mix_v2", "contact_mix_v3")}[version]
         )
     ):
         raise ValueError(
             "Version 3 requires game revision 10, policy schema 2 and contact_mix_v1. "
-            "Versions 4 and 5 also accept game revision 11 and contact_mix_v2."
+            "Versions 4 and 5 also accept game revision 11 and contact_mix_v2. "
+            "Version 5 also accepts contact_mix_v3."
         )
     if type(data["max_steps"]) is not int or data["max_steps"] < 1:
         raise ValueError("max_steps must be a positive integer")
@@ -133,7 +135,11 @@ def load(path: Path) -> Experiment:
     if opponent_schedule is not None:
         if {"current_weight", "history_weight", "fixed_weight"} & data["erl"].keys():
             raise ValueError(f"{opponent_schedule} does not accept explicit family weights")
-        if settings.rollout_episodes != 4 or settings.fitness_episodes != 4:
+        if opponent_schedule == "contact_mix_v3":
+            if settings.rollout_episodes % 4 or settings.fitness_episodes != 4:
+                raise ValueError("contact_mix_v3 requires rollout trials in multiples of four "
+                                 "and four fitness trials")
+        elif settings.rollout_episodes != 4 or settings.fitness_episodes != 4:
             raise ValueError(f"{opponent_schedule} requires four rollout and four fitness trials")
         if settings.history_size <= 0:
             raise ValueError(f"{opponent_schedule} requires history_size > 0")

@@ -13,7 +13,12 @@ from gmcs.erl.population import Candidate
 from gmcs.erl.ppo import update
 from gmcs.erl.trainer import generation_step
 from gmcs.individual.matches import collect
-from gmcs.individual.opponents import contact_mix_v1, contact_mix_v2, rule_mix_v1
+from gmcs.individual.opponents import (
+    contact_mix_v1,
+    contact_mix_v2,
+    contact_mix_v3,
+    rule_mix_v1,
+)
 from gmcs.individual.policy import Roster
 
 
@@ -88,10 +93,11 @@ def advance(settings, scenario, fixed, state, *, opponent_schedule=None):
     scheduler = {
         None: schedule, "rule_mix_v1": rule_mix_v1,
         "contact_mix_v1": contact_mix_v1, "contact_mix_v2": contact_mix_v2,
+        "contact_mix_v3": contact_mix_v3,
     }
     return generation_step(
         settings, fixed, state, learn=partial(learn, settings, scenario),
         score=partial(evaluate, scenario), bind=lambda roster: roster.agent,
         schedule_fn=scheduler[opponent_schedule],
-        fixed_fitness=opponent_schedule == "contact_mix_v2",
+        fixed_fitness=opponent_schedule in ("contact_mix_v2", "contact_mix_v3"),
     )

@@ -1,6 +1,6 @@
 # GMCS continuity
 
-Last updated: 26 December 2026. Read this file when resuming work and update it
+Last updated: 28 December 2026. Read this file when resuming work and update it
 as decisions, results, blockers and next steps change. Documentation and code
 are in English. Follow [AGENTS.md](AGENTS.md) for collaboration rules.
 
@@ -644,10 +644,10 @@ second pilot in which PPO updates accumulate instead of being discarded when the
 lose a noisy eight-game selection: three roots, thirty generations, protocol in
 the profile document. It is complete. Two final rosters stayed level with the
 rule. Root 43 beats it: +0.030 (SE 0.006) over 192 confirmation games chosen
-after the result was noticed, 99 wins, 33 draws and 60 losses. Proposed next,
-awaiting approval: reduce update noise with four times more rollout games per
-update, which needs a new opponent schedule, and test whether success becomes
-consistent across roots.
+after the result was noticed, 99 wins, 33 draws and 60 losses. On 28
+December 2026 the user approved a third pilot with four times more rollout games
+per update (`contact_mix_v3`), to test whether success becomes consistent across
+roots. Its fixed protocol is in the profile document.
 
 ## Cloud handoff
 

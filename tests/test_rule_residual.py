@@ -15,11 +15,14 @@ torch = pytest.importorskip("torch")
 from gmcs.actions import Action  # noqa: E402
 from gmcs.contact_policy import ContactPursuitPolicy  # noqa: E402
 from gmcs.erl.collection import Trial  # noqa: E402
-from gmcs.erl.opponents import Stream, derive  # noqa: E402
+from gmcs.erl.opponents import Stream, derive, fixed_pool, training_pool  # noqa: E402
 from gmcs.erl.ppo import Trajectory, update  # noqa: E402
 from gmcs.individual.encoding import execution_input  # noqa: E402
 from gmcs.individual.experiment import load, restore_head, run  # noqa: E402
+from gmcs.individual.matches import references  # noqa: E402
+from gmcs.individual.opponents import contact_mix_v2, contact_mix_v3  # noqa: E402
 from gmcs.individual.policy import Architecture, Roster, rule_prior  # noqa: E402
+from gmcs.individual.training import initial  # noqa: E402
 from gmcs.policies import UnitDecisionInput  # noqa: E402
 from gmcs.session import GameSession  # noqa: E402
 
@@ -207,3 +210,43 @@ def test_single_learner_profile_accumulates_every_ppo_update(tmp_path):
                for g in (1, 2)]
     assert [r["champion"] for r in reports] == ["ppo-1-0", "ppo-2-0"]
     assert [r["updates"][0]["source"] for r in reports] == ["init-0", "ppo-1-0"]
+
+
+def test_larger_rollouts_extend_the_same_balanced_mix():
+    e = load(ROOT / "configs" / "individual_rev11_residual_ppo16.yaml")
+    assert e.settings.rollout_episodes == 16
+    state = initial(e.settings, e.architecture)
+    pool = training_pool(fixed_pool(references(11)), state.population, (),
+                         bind=lambda roster: roster.agent)
+    large = contact_mix_v3(e.settings, pool, Stream.ROLLOUT, 3, 16)
+    assert large[:4] == contact_mix_v2(e.settings, pool, Stream.ROLLOUT, 3, 4)
+    assert len({trial.seed for trial in large}) == 16
+    names = [trial.opponent for trial in large]
+    assert names.count("fixed/pursuit") == names.count("fixed/random_attack") == 4
+    assert names.count("current/init-0") == 8
+    assert (contact_mix_v3(e.settings, pool, Stream.FITNESS, 0, 4)
+            == contact_mix_v2(e.settings, pool, Stream.FITNESS, 0, 4))
+    with pytest.raises(ValueError, match="four trials"):
+        contact_mix_v3(e.settings, pool, Stream.ROLLOUT, 3, 6)
+
+
+@pytest.mark.parametrize("schedule, rollouts", (
+    ("contact_mix_v2", 16), ("contact_mix_v3", 6),
+))
+def test_rollout_budget_must_match_the_schedule(tmp_path, schedule, rollouts):
+    erl = yaml.safe_load(write_config(tmp_path).read_text())["erl"]
+    config = write_config(tmp_path, opponent_schedule=schedule,
+                          erl={**erl, "rollout_episodes": rollouts})
+    with pytest.raises(ValueError, match="four"):
+        load(config)
+
+
+def test_larger_rollouts_train_end_to_end(tmp_path):
+    torch.set_num_threads(1)
+    erl = yaml.safe_load(write_config(tmp_path).read_text())["erl"]
+    config = write_config(tmp_path, opponent_schedule="contact_mix_v3", erl={
+        **erl, "rollout_episodes": 8, "evolution": False, "population_size": 1})
+    run(config, tmp_path / "run")
+    report = json.loads((tmp_path / "run" / "generation-2.json").read_text())
+    assert report["updates"][0]["episodes"] == 16
+    assert report["updates"][0]["source"] == "ppo-1-0"

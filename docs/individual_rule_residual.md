@@ -192,6 +192,27 @@ paired difference of +0.040 (SE 0.008). This particular learned policy beats the
 rule it started from. The training method does so on one root of three, so it is
 not yet reliable.
 
+## Larger-batch PPO pilot protocol
+
+The user approved a third pilot on 28 December 2026. It asks whether four times
+more games per update make learning consistent across roots. The following was
+fixed before launch.
+
+- [`configs/individual_rev11_residual_ppo16.yaml`](../configs/individual_rev11_residual_ppo16.yaml)
+  matches the accumulated PPO profile except for 16 paired rollout trials per
+  update, or 32 games instead of 8. The `contact_mix_v3` schedule repeats the
+  existing mix of `random_attack`, `pursuit`, current and historical opponents
+  four times. Its first block has the same trial seeds as the second pilot.
+- Budget: roots 42, 43 and 44, 30 generations, 48 games per generation and a
+  16-game final test per root, 4,368 games in total. The number of updates and
+  optimizer steps is unchanged, so this pilot uses more simulation.
+- The policy under study is again the generation-thirty roster. Untrained and
+  final rosters play the unused fixture set 7: 48 seeds against `pursuit` and 8
+  against `random_attack`, in both seats.
+- The exploratory criterion is unchanged. Call the method consistent only if all
+  three final rosters score above the rule, each by more than two standard
+  errors. Report every root.
+
 ## Interpreting a campaign
 
 Report the score against `pursuit` separately from `random_attack`, and compare

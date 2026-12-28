@@ -30,21 +30,32 @@ def contact_mix_v2(settings, pool, stream, generation, count):
     return held_out(settings.seed, fixed, stream, count)
 
 
-def _paired_mix(settings, pool, stream, generation, count, fixed):
+def contact_mix_v3(settings, pool, stream, generation, count):
+    """Repeat the contact mix in blocks of four rollouts. Fitness matches version 2."""
+    if stream is not Stream.ROLLOUT:
+        return contact_mix_v2(settings, pool, stream, generation, count)
+    return _paired_mix(
+        settings, pool, stream, generation, count, _CONTACT_REFERENCES, blocks=count // 4,
+    )
+
+
+def _paired_mix(settings, pool, stream, generation, count, fixed, blocks=1):
     if stream not in (Stream.ROLLOUT, Stream.FITNESS):
         raise ValueError("Paired opponent mixes only schedule rollout and fitness")
     if count == 0:
         return ()
-    if count != 4:
-        raise ValueError("The paired opponent mix requires exactly four trials")
+    if count != 4 * blocks:
+        raise ValueError("The paired opponent mix requires exactly four trials per block")
     current = sorted(name for name in pool if name.startswith("current/"))
     history = sorted(name for name in pool if name.startswith("history/"))
     if any(name not in pool for name in fixed) or not current:
         raise ValueError("The paired opponent mix requires its references and a current population")
     rng = np.random.Generator(np.random.PCG64(derive(settings.seed, stream, generation)))
-    names = [*fixed,
-             current[int(rng.integers(len(current)))],
-             (history or current)[int(rng.integers(len(history or current)))]]
+    names = []
+    for _ in range(blocks):
+        names.extend((*fixed,
+                      current[int(rng.integers(len(current)))],
+                      (history or current)[int(rng.integers(len(history or current)))]))
     return tuple(
         Trial(derive(settings.seed, stream, generation, i + 1), name)
         for i, name in enumerate(names)

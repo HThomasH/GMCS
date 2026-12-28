@@ -411,7 +411,9 @@ The version 4 revision 11 profile selects with `contact_mix_v2`, which
 keeps the existing mixed rollout schedule and uses a separate, fixed
 four-pair reference panel for fitness. Candidates and the retained champion
 play the same fixtures, and the champion keeps its place on a score tie.
-Independent validation and test remain outside promotion.
+Independent validation and test remain outside promotion. `contact_mix_v3`,
+available to version 5 profiles, repeats that rollout mix in blocks of four and
+keeps the same fitness panel.
 
 ## Optional rule-initialized policies
 
