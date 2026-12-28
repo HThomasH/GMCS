@@ -192,6 +192,17 @@ paired difference of +0.040 (SE 0.008). This particular learned policy beats the
 rule it started from. The training method does so on one root of three, so it is
 not yet reliable.
 
+A later breakdown by seat shows that the gain comes entirely from the southern
+start, seat 0. It pools the 288 games of fixture sets 2 to 6 and was not planned.
+
+| Root 43 roster | Seat 0 vs pursuit (SE) | Seat 1 vs pursuit (SE) |
+| --- | ---: | ---: |
+| Untrained | -0.012 (0.006) | -0.004 (0.005) |
+| Final | +0.065 (0.008), 108 / 7 / 29 | -0.011 (0.005), 41 / 44 / 59 |
+
+The policy therefore learned something specific to one side of this fixed map,
+not a general advantage. Report both seats for every later experiment.
+
 ## Larger-batch PPO pilot protocol
 
 The user approved a third pilot on 28 December 2026. It asks whether four times

@@ -644,7 +644,9 @@ second pilot in which PPO updates accumulate instead of being discarded when the
 lose a noisy eight-game selection: three roots, thirty generations, protocol in
 the profile document. It is complete. Two final rosters stayed level with the
 rule. Root 43 beats it: +0.030 (SE 0.006) over 192 confirmation games chosen
-after the result was noticed, 99 wins, 33 draws and 60 losses. On 28
+after the result was noticed, 99 wins, 33 draws and 60 losses. Its gain comes
+entirely from the southern start (seat 0: +0.065, seat 1: -0.011 over 288 games),
+so report both seats from now on. On 28
 December 2026 the user approved a third pilot with four times more rollout games
 per update (`contact_mix_v3`), to test whether success becomes consistent across
 roots. Its fixed protocol is in the profile document.
