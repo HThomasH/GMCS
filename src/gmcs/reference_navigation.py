@@ -1,6 +1,7 @@
 """Terrain-aware routing for the reference policies, using authorized unit reports."""
 
 from collections.abc import Iterator, Set
+from functools import lru_cache
 from heapq import heappop, heappush
 from math import atan2, inf, isclose
 
@@ -59,15 +60,22 @@ def staging_goal(report: UnitReport, reserved: Set[Cell] = frozenset()) -> Goal:
     return Goal.goto(best[1], best[0]) if best is not None else Goal.hold()
 
 
+@lru_cache(maxsize=16384)
+def _open_moves(terrain: TerrainView, allowed: Terrain | None, cell: Cell) -> tuple[MovePlan, ...]:
+    """List moves the static terrain permits. Unit occupancy is checked by the caller."""
+    plans = (plan_move(cell, direction) for direction in _DIRECTIONS)
+    return tuple(
+        plan for plan in plans
+        if _passable(terrain, allowed, plan.destination)
+        and all(_passable(terrain, allowed, flank) for flank in plan.flanks)
+    )
+
+
 def _neighbors(
     terrain: TerrainView, allowed: Terrain | None, cell: Cell, occupied: Set[Cell],
 ) -> Iterator[MovePlan]:
-    for direction in _DIRECTIONS:
-        plan = plan_move(cell, direction)
-        if (
-            plan.destination not in occupied and _passable(terrain, allowed, plan.destination)
-            and all(_passable(terrain, allowed, flank) for flank in plan.flanks)
-        ):
+    for plan in _open_moves(terrain, allowed, cell):
+        if plan.destination not in occupied:
             yield plan
 
 

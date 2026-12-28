@@ -660,3 +660,17 @@ The handoff archives contain revision 11 demonstrations, warm checkpoints
 and replays, alongside the previous research results. The guide also
 provides a reproduction path from the source checkout. Use the archived
 source and configuration snapshots for strict checkpoint recovery.
+
+## Trained tactical doctrine (current direction)
+
+On 28 December 2026 the user asked for a trained AI that starts as the tactical
+policy and becomes clearly smarter than it. This replaces contact pursuit as base
+and opponent. The third rule-residual pilot was stopped after two generations.
+
+- A neural correction of tactical actions gave no measurable learning signal and was
+  removed before use. Coordinated tactical changes had large effects. Evidence,
+  design and the fixed protocol are in [docs/doctrine_training.md](docs/doctrine_training.md).
+- The pilot uses roots 42 to 45, 12 generations each, in `runs/doctrine/`. Evaluation
+  uses fixture set 1. Do not edit `src/gmcs` during a run: its digest guards resumption.
+- The user will then watch a game to judge whether the behavior matches the goal.
+- The replay viewer has a speed selector from 0.25x to 4x.

@@ -1,0 +1,18 @@
+version: 1
+game_config: fixed_game.yaml
+unit_config: units_rev10.yaml
+training_map: les_trois_passes.yaml
+game_revision: 11
+max_steps: 360
+evolution:
+  generations: 12
+  population_size: 16
+  elite_count: 4
+  # Both seats of every fixture are played, so each roster plays eight games.
+  tactical_fixtures: 3
+  history_fixtures: 1
+  history_size: 4
+  # Fractions of each doctrine value's allowed range.
+  initial_std: 0.25
+  minimum_std: 0.05
+  step: 0.7

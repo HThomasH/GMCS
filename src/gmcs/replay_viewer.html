@@ -44,6 +44,11 @@
     <button id="play" type="button">Play</button>
     <button id="next" type="button" aria-label="Next tick">›</button>
     <input id="seek" type="range" min="0" value="0" aria-label="Replay tick">
+    <label>Speed <select id="speed">
+      <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+      <option value="1" selected>1×</option><option value="2">2×</option>
+      <option value="4">4×</option>
+    </select></label>
     <label>View <select id="observer"><option value="">Full state</option></select></label>
     <label><input id="vision" type="checkbox" checked disabled> Shade unseen cells</label>
   </div>
@@ -247,6 +252,15 @@
         element("play").textContent = "Play";
       }
 
+      // One tick lasts 350 ms at 1×. A change of speed applies during playback.
+      function startTimer() {
+        clearInterval(timer);
+        timer = setInterval(() => {
+          step(1);
+          if (seek.value === seek.max) stopPlayback();
+        }, 350 / Number(element("speed").value));
+      }
+
       function step(delta) {
         seek.value = Math.max(0, Math.min(Number(seek.max), Number(seek.value) + delta));
         render();
@@ -264,11 +278,9 @@
           render();
         }
         element("play").textContent = "Pause";
-        timer = setInterval(() => {
-          step(1);
-          if (seek.value === seek.max) stopPlayback();
-        }, 350);
+        startTimer();
       };
+      element("speed").onchange = () => { if (timer !== null) startTimer(); };
       seek.oninput = () => { stopPlayback(); render(); };
       observer.onchange = render;
       vision.onchange = render;
