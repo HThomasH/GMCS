@@ -42,7 +42,6 @@ on the left imports the one on the right. The package initializer has no imports
 | `policies` | Defines goal, movement, target, action and team controller contracts. Composes unit decisions. | → actions, communication, goals, observations |
 | `reference_policies` | Supplies random legal, stationary, and deterministic rule-based bundles plus a destination and ship patrol controller for baselines. | → actions, communication, goals, policies, reference_navigation, units |
 | `tactical_policy` | Keeps private exploration, engagement and search goals for a scripted unit. | → actions, contact_policy, goals, movement, observations, perception, policies, reference_navigation, terrain, units, NumPy |
-| `doctrine_training` | Evolves the values of `tactical_policy.Doctrine` on paired headless games and writes JSON generations. | → config, contact_policy, initialization, provenance, scoring, session, tactical_policy, terrain, units, yaml_io, NumPy |
 | `reference_navigation` | Chooses staging and patrol cells and plans routes from public terrain and confirmed contacts. | → actions, goals, movement geometry, observations, policies, terrain, units |
 | `rewards` | `Reward(previous, action, successor) -> signal` is the strategy contract. `ScoreDeltaReward` computes the default per-team signal. | → game_state, scoring |
 | `training` | Defines masked observations, two-player episodes and task factories. | Standard library |

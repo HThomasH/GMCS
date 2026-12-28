@@ -661,16 +661,18 @@ and replays, alongside the previous research results. The guide also
 provides a reproduction path from the source checkout. Use the archived
 source and configuration snapshots for strict checkpoint recovery.
 
-## Trained tactical doctrine (current direction)
+## Reinforcement learning on the tactical policy (current direction)
 
-On 28 December 2026 the user asked for a trained AI that starts as the tactical
-policy and becomes clearly smarter than it. This replaces contact pursuit as base
-and opponent. The third rule-residual pilot was stopped after two generations.
+On 28 December 2026 the user asked for an AI that starts as the tactical policy and
+becomes clearly smarter than it through reinforcement learning. The tactical policy
+replaces contact pursuit as base and opponent. The third rule-residual pilot was
+stopped after two generations.
 
-- A neural correction of tactical actions gave no measurable learning signal and was
-  removed before use. Coordinated tactical changes had large effects. Evidence,
-  design and the fixed protocol are in [docs/doctrine_training.md](docs/doctrine_training.md).
-- The pilot uses roots 42 to 45, 12 generations each, in `runs/doctrine/`. Evaluation
-  uses fixture set 1. Do not edit `src/gmcs` during a run: its digest guards resumption.
-- The user will then watch a game to judge whether the behavior matches the goal.
+- **User decision:** keep the original `TacticalPolicy` unchanged as the simple,
+  understandable base. Learn on top of it with PPO. Do not hand-tune its rules or
+  replace reinforcement learning with a search over its parameters.
+- An evolutionary search over tactical parameters was started without asking, then
+  stopped and removed at the user's request. It is in commit 1b6f881.
+- A PPO correction of every single tactical action showed no measurable learning signal
+  in 48 games per exploration rate, so it was never trained.
 - The replay viewer has a speed selector from 0.25x to 4x.

@@ -206,7 +206,7 @@ not a general advantage. Report both seats for every later experiment.
 ## Larger-batch PPO pilot protocol
 
 **Stopped after two of 30 generations, with no result.** The user chose to restart from
-the stronger tactical policy: see [trained tactical doctrine](doctrine_training.md).
+the stronger tactical policy.
 The protocol below is kept as a record.
 
 The user approved a third pilot on 28 December 2026. It asks whether four times

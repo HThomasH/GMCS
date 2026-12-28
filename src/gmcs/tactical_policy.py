@@ -1,7 +1,7 @@
 """Autonomous reference policy with private exploration and contact goals."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, field, replace
 from math import atan2, degrees, dist, isclose
 
 from numpy.random import Generator
@@ -41,52 +41,11 @@ def _can_fire(terrain, kind, origin, heading, spec, target):
     )
 
 
-@dataclass(frozen=True, slots=True)
-class Doctrine:
-    """Tactical choices that training may change. The defaults are the scripted policy.
-
-    Regrouping and pace apply only while a unit explores, with no enemy, recent
-    sighting or incoming fire to react to.
-    """
-
-    # Probability of waiting when fewer than group_size allies are visible nearby.
-    regroup: float = 0.0
-    group_size: float = 1.0
-    group_radius: float = 3.0
-    # Probability of waiting at any time, which slows a unit type down.
-    pace: float = 0.0
-    # Regrouping and pace stop applying at this tick.
-    patience: float = 200.0
-    # Weight of keeping away from allies when choosing a waypoint. Negative attracts.
-    spacing: float = 1.0
-    # Weight of progress toward the opposing region when choosing a waypoint.
-    advance: float = 1.0
-    # Multiply the estimated enemy fire when deciding whether to retreat.
-    caution: float = 1.0
-    # Probability of holding a safe position instead of chasing a visible enemy.
-    restraint: float = 0.0
-
-    def __post_init__(self) -> None:
-        for item in fields(self):
-            low, high = DOCTRINE_BOUNDS[item.name]
-            value = getattr(self, item.name)
-            if not isinstance(value, (int, float)) or not low <= value <= high:
-                raise ValueError(f"{item.name} must be in [{low}, {high}]")
-
-
-DOCTRINE_BOUNDS = {
-    "regroup": (0.0, 0.95), "group_size": (1.0, 4.0), "group_radius": (1.5, 6.0),
-    "pace": (0.0, 0.95), "patience": (0.0, 360.0), "spacing": (-3.0, 3.0),
-    "advance": (0.0, 3.0), "caution": (0.0, 3.0), "restraint": (0.0, 1.0),
-}
-
-
 @dataclass
 class TacticalPolicy:
     """Create one instance per unit and episode. The catalog contains public static stats."""
 
     specs: Mapping[UnitType, UnitSpec]
-    doctrine: Doctrine = Doctrine()
     _seen: dict[Cell, int] = field(default_factory=dict, init=False)
     _target: int | None = field(default=None, init=False)
     _intent: str = field(default="explore", init=False)
@@ -163,8 +122,7 @@ class TacticalPolicy:
             if search_cell is not None:
                 return (-dist(cell, search_cell), freshness, -reachable[cell], rng.random())
             progress = (dist(origin, center) - dist(cell, center)) / radius if center_unseen else 0
-            value = freshness + self.doctrine.advance * progress - self.doctrine.spacing * crowded
-            return (value, -reachable[cell], rng.random())
+            return (freshness + progress - crowded, -reachable[cell], rng.random())
 
         return max(sorted(candidates), key=rank)
 
@@ -219,26 +177,7 @@ class TacticalPolicy:
                     return pivot
         if self._intent == "cue" and self._search_until >= report.tick:
             return self._navigate(inputs, "cue", self._search_cell, rng)
-        if self._waits(report, rng):
-            return Action.idle()
         return self._navigate(inputs, "explore", None, rng)
-
-    def _waits(self, report, rng):
-        doctrine = self.doctrine
-        if report.tick >= doctrine.patience:
-            return False
-        # Draw only when needed so that the default doctrine keeps its random stream.
-        if doctrine.pace > 0 and rng.random() < doctrine.pace:
-            return True
-        if doctrine.regroup <= 0:
-            return False
-        own = report.own_unit
-        nearby = sum(
-            memory.current and memory.contact.team_id == own.team_id
-            and dist(memory.contact.position, own.position) <= doctrine.group_radius
-            for memory in report.contacts
-        )
-        return nearby < round(doctrine.group_size) and rng.random() < doctrine.regroup
 
     def decide(self, inputs: UnitDecisionInput, rng: Generator, *, autonomous: bool) -> Action:
         report = inputs.report
@@ -276,7 +215,7 @@ class TacticalPolicy:
             if self._intent != "engage":
                 self._intent, self._waypoint, self._blocked = "engage", None, 0
             danger = self._exposure(report, own.position, enemies)
-            lethal = danger > 0 and danger * self.doctrine.caution >= own.health
+            lethal = danger >= own.health
             if lethal:
                 direction = self._relocate(inputs, enemies, danger, lethal=True)
                 if direction is not None:
@@ -301,10 +240,6 @@ class TacticalPolicy:
                 direction = (
                     self._relocate(inputs, enemies, danger, lethal=False) if danger else None
                 )
-            elif not danger and self.doctrine.restraint > 0 and (
-                rng.random() < self.doctrine.restraint
-            ):
-                direction = None
             else:
                 def rank(cell):
                     return self._exposure(report, cell, enemies), -dist(cell, target.position)
