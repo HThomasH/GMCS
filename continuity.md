@@ -675,7 +675,8 @@ stopped after two generations.
   stopped and removed at the user's request. It is in commit 1b6f881.
 - A PPO correction of every single tactical action showed no measurable learning signal
   in 48 games per exploration rate, so it was never trained.
-- The replay viewer has a speed selector from 0.25x to 4x.
+- The replay viewer has a speed selector from 0.25x to 4x. At the user's request it also
+  shows fields of view: per team, per clicked unit, and combined for one team.
 - PPO now learns when to use six short maneuvers around the unchanged tactical policy
   (profile version 6). This has a measurable signal. Design and the fixed pilot protocol
   are in [docs/individual_tactical_ppo.md](docs/individual_tactical_ppo.md). Roots 42 to 45

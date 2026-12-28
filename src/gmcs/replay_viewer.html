@@ -19,6 +19,10 @@
     aside { padding: .85rem; background: #1b2835; border-radius: .35rem; align-self: start; }
     #units { margin: 0; padding: 0; list-style: none; max-height: 28rem; overflow: auto; }
     #units li { padding: .35rem 0; border-top: 1px solid #354450; }
+    #units.selectable li, canvas.selectable {
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    #units li.selected { margin: 0 -.4rem; padding: .35rem .4rem; background: #35506b; }
     .legend { color: #c9d6e4; margin-top: .75rem; font-size: .9rem; }
     .swatch { display: inline-block; width: .75em; height: .75em; margin-right: .25em; }
     [hidden] { display: none !important; }
@@ -50,6 +54,7 @@
       <option value="4">4×</option>
     </select></label>
     <label>View <select id="observer"><option value="">Full state</option></select></label>
+    <label><input id="fields" type="checkbox" checked disabled> Fields of view</label>
     <label><input id="vision" type="checkbox" checked disabled> Shade unseen cells</label>
   </div>
   <div id="layout" class="layout" hidden>
@@ -71,6 +76,7 @@
       const seek = element("seek");
       const observer = element("observer");
       const vision = element("vision");
+      const fields = element("fields");
       const board = element("board");
       const ctx = board.getContext("2d");
       const size = replay.size;
@@ -78,13 +84,24 @@
       const cell = width / size;
       const terrainColors = ["#bec6a7", "#43819b", "#6f717b"];
       const teamColors = new Map(replay.teams.map((id, i) => [id, ["#183ca5", "#a42c31"][i]]));
+      // Lighter than the units, so that a field stays readable on water.
+      const fieldColors = new Map(
+        replay.teams.map((id, i) => [id, [[64, 120, 255], [255, 56, 56]][i]]));
       const glyphs = {tank: "T", ship: "S", drone: "D"};
       let timer = null;
+      let selected = null;
 
       seek.max = replay.frames.length - 1;
       const observers = Object.keys(replay.frames[0].observers);
+      if (observers.length) {
+        for (const id of replay.teams) observer.add(new Option(`Team ${id} combined view`, `team-${id}`));
+      }
       for (const id of observers) observer.add(new Option(`Unit ${id} observation`, id));
-      observer.disabled = observers.length === 0;
+      observer.disabled = fields.disabled = observers.length === 0;
+      if (observers.length) {
+        board.classList.add("selectable");
+        element("units").classList.add("selectable");
+      }
 
       function legendItem(label, color) {
         const item = document.createElement("span");
@@ -102,18 +119,95 @@
         ...["Land", "Water", "Mountain"].map((label, i) => legendItem(label, terrainColors[i])),
         ...replay.teams.map(id => legendItem(`Team ${id}`, teamColors.get(id))),
         legendItem("T Tank · S Ship · D Drone"),
+        ...(observers.length ? [legendItem("Click a unit to see its field of view")] : []),
       );
 
       const center = ([row, column]) => [(column + .5) * cell, (row + .5) * cell];
 
-      function drawTerrain(vision) {
+      const decode = mask => Uint8Array.from(atob(mask), char => char.charCodeAt(0));
+
+      // A team never shares its view during a game. This union only helps the spectator.
+      function combinedField(frame, units) {
+        const field = new Uint8Array(size * size);
+        for (const unit of units) {
+          const layer = frame.observers[unit.id];
+          if (layer) decode(layer.vision).forEach((seen, i) => { field[i] |= seen; });
+        }
+        return field;
+      }
+
+      // Hatching keeps the terrain readable. The two teams lean in opposite directions.
+      function drawField(field, team) {
+        const color = fieldColors.get(team).join(", ");
+        const lean = team === replay.teams[0] ? 1 : -1;
+        const inside = (row, column) => row >= 0 && column >= 0 && row < size && column < size
+          && field[row * size + column];
+        const area = new Path2D();
+        const outline = new Path2D();
+        for (let row = 0; row < size; ++row) {
+          for (let column = 0; column < size; ++column) {
+            if (!inside(row, column)) continue;
+            const [left, top] = [column * cell, row * cell];
+            const [right, bottom] = [left + cell, top + cell];
+            area.rect(left, top, cell, cell);
+            for (const [r, c, x1, y1, x2, y2] of [
+              [row - 1, column, left, top, right, top],
+              [row + 1, column, left, bottom, right, bottom],
+              [row, column - 1, left, top, left, bottom],
+              [row, column + 1, right, top, right, bottom],
+            ]) {
+              if (inside(r, c)) continue;
+              outline.moveTo(x1, y1);
+              outline.lineTo(x2, y2);
+            }
+          }
+        }
+        ctx.save();
+        ctx.clip(area);
+        ctx.fillStyle = `rgba(${color}, .16)`;
+        ctx.fillRect(0, 0, width, width);
+        ctx.strokeStyle = `rgba(${color}, .5)`;
+        ctx.lineWidth = Math.max(1, cell * .06);
+        ctx.beginPath();
+        for (let x = -width; x < 2 * width; x += cell / 2) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x + lean * width, width);
+        }
+        ctx.stroke();
+        // The clip hides the outer half of the outline, so touching fields stay distinct.
+        ctx.strokeStyle = `rgb(${color})`;
+        ctx.lineWidth = Math.max(4, cell * .22);
+        ctx.lineCap = "square";
+        ctx.stroke(outline);
+        ctx.restore();
+      }
+
+      function drawSighting(unit, target) {
+        const [x, y] = center(unit.cell);
+        const [tx, ty] = center(target.cell);
+        ctx.save();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = Math.max(2, cell * .08);
+        ctx.setLineDash([cell * .25, cell * .15]);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(tx, ty, cell * .46, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawTerrain(vision, shade) {
         for (let i = 0; i < replay.terrain.length; ++i) {
           const x = (i % size) * cell;
           const y = Math.floor(i / size) * cell;
           ctx.fillStyle = terrainColors[replay.terrain[i]];
           ctx.fillRect(x, y, cell + .5, cell + .5);
-          if (vision && vision.charCodeAt(i) === 0) {
-            ctx.fillStyle = "rgba(12, 21, 33, .63)";
+          if (vision && vision[i] === 0) {
+            ctx.fillStyle = `rgba(12, 21, 33, ${shade})`;
             ctx.fillRect(x, y, cell + .5, cell + .5);
           }
         }
@@ -208,15 +302,47 @@
 
       function render() {
         const frame = replay.frames[Number(seek.value)];
-        const layer = observer.value ? frame.observers[observer.value] : null;
-        const visible = new Set(layer ? [observer.value, ...layer.current] : []);
-        const units = frame.units.filter(unit => !layer || visible.has(unit.id));
+        const layer = frame.observers[observer.value];
+        const team = replay.teams.find(id => observer.value === `team-${id}`);
+        const members = id => frame.units.filter(unit => unit.team === id);
+        const current = id => frame.observers[id]?.current ?? [];
+        const visible = new Set(
+          layer ? [observer.value, ...layer.current]
+            : team !== undefined ? members(team).flatMap(unit => [unit.id, ...current(unit.id)])
+              : frame.units.map(unit => unit.id));
+        const units = frame.units.filter(unit => visible.has(unit.id));
+        // A chosen unit shows only its own field. It keeps every other unit in the full state.
+        const focus = units.find(unit => unit.id === (layer ? observer.value : selected)
+                                         && frame.observers[unit.id]);
+        const enemies = unit => frame.units.filter(
+          other => other.team !== unit.team && current(unit.id).includes(other.id));
         const goalFor = id => (!layer || observer.value === id) ? frame.goals[id] : undefined;
-        vision.disabled = !layer;
-        drawTerrain(layer && vision.checked && atob(layer.vision));
+        const limited = layer || team !== undefined;
+        vision.disabled = !limited;
+
+        const field = layer ? decode(layer.vision)
+          : focus ? decode(frame.observers[focus.id].vision)
+            : team !== undefined ? combinedField(frame, members(team)) : null;
+        drawTerrain(limited ? vision.checked && field : field, limited ? .63 : .4);
+        if (observers.length && fields.checked) {
+          if (field) {
+            if (focus || team !== undefined) drawField(field, focus?.team ?? team);
+          } else {
+            replay.teams.forEach(id => drawField(combinedField(frame, members(id)), id));
+          }
+        }
         if (layer) layer.memory.forEach(drawMemory);
         units.forEach(unit => drawGoal(unit, goalFor(unit.id)));
+        if (focus) enemies(focus).forEach(target => drawSighting(focus, target));
         units.forEach(unit => drawUnit(unit, goalFor(unit.id)));
+        if (focus) {
+          const [x, y] = center(focus.cell);
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = Math.max(3, cell * .13);
+          ctx.beginPath();
+          ctx.arc(x, y, cell * .46, 0, Math.PI * 2);
+          ctx.stroke();
+        }
 
         const scores = replay.teams.map(id => `Team ${id} ${frame.scores[id].toFixed(3)}`);
         const outcome = frame.outcome;
@@ -230,7 +356,14 @@
           if (frame.pivoted?.includes(unit.id) && (!layer || observer.value === unit.id)) {
             description += " · pivoted";
           }
-          return row(description);
+          if (frame.observers[unit.id] && (!layer || observer.value === unit.id)) {
+            const seen = enemies(unit).map(other => `#${other.id}`);
+            description += ` · ${seen.length ? `sees ${seen.join(", ")}` : "sees no enemy"}`;
+          }
+          const item = row(description);
+          item.classList.toggle("selected", unit === focus);
+          if (observers.length) item.onclick = () => select(unit.id);
+          return item;
         });
         if (layer) {
           if (layer.incoming_fire_direction) {
@@ -245,6 +378,24 @@
         element("next").disabled = seek.value === seek.max;
         element("play").disabled = replay.frames.length === 1;
       }
+
+      // Choosing the same unit again, or an empty cell, clears the choice.
+      function select(id) {
+        selected = id === selected ? null : id;
+        render();
+      }
+
+      board.onclick = event => {
+        if (!observers.length) return;
+        const scale = width / board.clientWidth;
+        const x = event.offsetX * scale;
+        const y = event.offsetY * scale;
+        const near = replay.frames[Number(seek.value)].units
+          .map(unit => [Math.hypot(center(unit.cell)[0] - x, center(unit.cell)[1] - y), unit.id])
+          .sort((a, b) => a[0] - b[0])[0];
+        if (near && near[0] <= cell * .9) select(near[1]);
+        else if (selected !== null) select(selected);
+      };
 
       function stopPlayback() {
         clearInterval(timer);
@@ -282,7 +433,8 @@
       };
       element("speed").onchange = () => { if (timer !== null) startTimer(); };
       seek.oninput = () => { stopPlayback(); render(); };
-      observer.onchange = render;
+      observer.onchange = () => { selected = null; render(); };
+      fields.onchange = render;
       vision.onchange = render;
       render();
       element("controls").hidden = false;

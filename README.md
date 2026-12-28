@@ -490,9 +490,13 @@ Open `runs/baseline-replay.html` in a browser to play or seek through the
 recorded ticks. The template in `src/gmcs/replay_viewer.html` opens with links
 to the generated example and these instructions. The full view shows terrain,
 team colors, unit types, health
-and assigned goals. Select a recorded observer to see its current contacts and
-last sightings, with optional shading for unseen cells. The status bar shows
-the episode's global score and outcome in both views. The HTML works offline
+and assigned goals. When the recording has observers, it also hatches the field of
+view of each team in its color. Click a unit, on the map or in the list, to see only
+its field of view and the enemies it sees. The View menu can also show the game as one
+recorded observer sees it, with its last sightings, or as a team's observers see it
+together. This combined view is only for the spectator. Units never receive it.
+Pass every unit ID in `observers` to see complete fields of view. The status bar shows
+the episode's global score and outcome in every view. The HTML works offline
 and can also be downloaded from Colab. You can recreate it from the JSON without
 running the episode again.
 
