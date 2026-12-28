@@ -50,6 +50,8 @@ It includes a paired inference command for checking the complete setup.
 
 The [rule-initialized profile](docs/individual_rule_residual.md) starts learned
 units at the scripted pursuit behavior and trains corrections to it.
+The current [tactical PPO profile](docs/individual_tactical_ppo.md) starts from the
+stronger tactical policy and learns when to use short maneuvers.
 
 See the [reward and loss audit](docs/reward_loss_audit.md) for the current
 objective, analytical checks and measured CPU/CUDA costs.

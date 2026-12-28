@@ -8,7 +8,7 @@ from random import Random
 from numpy.random import Generator
 from torch import Tensor, nn
 
-from gmcs.actions import Action
+from gmcs.actions import Action, ActionKind
 from gmcs.contact_policy import ContactPursuitPolicy
 from gmcs.erl.model import ActorCritic
 from gmcs.erl.ppo import Step
@@ -23,7 +23,9 @@ from gmcs.individual.encoding import (
     goal_options,
     width,
 )
+from gmcs.individual.maneuvers import MANEUVERS, available, maneuver_action, sees_enemy
 from gmcs.policies import UnitDecisionInput, resolve_goal
+from gmcs.tactical_policy import TacticalPolicy
 from gmcs.training import Observation
 
 
@@ -37,19 +39,27 @@ class Architecture:
     train_types: tuple[str, ...] = KINDS
     policy_schema: int = LEGACY_SCHEMA
     execution_mode: str = "goal_conditioned"
-    # Probability spread over every legal action by the rule_residual prior.
+    # Probability the initial policy spreads over every legal choice around its rule.
     rule_exploration: float = 0.0
+    # Longest time a tactical_maneuvers choice lasts.
+    maneuver_ticks: int = 0
 
     def __post_init__(self):
-        if self.execution_mode not in ("goal_conditioned", "goal_free", "rule_residual"):
+        if self.execution_mode not in (
+            "goal_conditioned", "goal_free", "rule_residual", "tactical_maneuvers",
+        ):
             raise ValueError("Unknown execution mode")
         if self.execution_mode != "goal_conditioned" and self.train_goals:
             raise ValueError("Goal-free execution requires a frozen, unused goal head")
         if type(self.rule_exploration) not in (int, float) or (
-            not 0 < self.rule_exploration < 1 if self.execution_mode == "rule_residual"
+            not 0 < self.rule_exploration < 1 if self.starts_from_rule
             else self.rule_exploration != 0
         ):
-            raise ValueError("rule_exploration must be in (0, 1) and requires rule_residual")
+            raise ValueError("rule_exploration must be in (0, 1) and requires a rule-based mode")
+        if type(self.maneuver_ticks) is not int or (
+            (self.maneuver_ticks > 0) != (self.execution_mode == "tactical_maneuvers")
+        ):
+            raise ValueError("maneuver_ticks must be positive and requires tactical_maneuvers")
         for size in (self.capacity, self.goal_hidden, self.execution_hidden):
             if type(size) is not int or size < 1:
                 raise ValueError("Policy dimensions must be positive integers")
@@ -63,6 +73,10 @@ class Architecture:
             self.train_types
         ):
             raise ValueError("Expected distinct unit types")
+
+    @property
+    def starts_from_rule(self) -> bool:
+        return self.execution_mode in ("rule_residual", "tactical_maneuvers")
 
 
 class ResidualActorCritic(ActorCritic):
@@ -103,6 +117,13 @@ def rule_prior(
     )
 
 
+def follow_prior(mask: tuple[bool, ...], exploration: float) -> tuple[float, ...]:
+    """Log probabilities that follow the tactical policy except for uniform exploration."""
+    uniform = exploration / sum(mask)
+    return tuple(log(uniform + (1 - exploration) * (i == 0)) if allowed else 0.0
+                 for i, allowed in enumerate(mask))
+
+
 class UnitModel(nn.Module):
     """One type's independent heads. No reports or per-unit state live here."""
 
@@ -113,17 +134,19 @@ class UnitModel(nn.Module):
         self.policy_schema = spec.policy_schema
         self.execution_mode = spec.execution_mode
         self.rule_exploration = spec.rule_exploration
+        self.maneuver_ticks = spec.maneuver_ticks
         inputs = width(spec.capacity, self.policy_schema)
         for name, enabled, inputs, outputs, hidden in (
             ("goal", spec.train_goals, inputs, 11 + spec.capacity, spec.goal_hidden),
             ("execution", spec.train_execution, inputs + 3,
-             execution_width(spec.capacity, self.policy_schema), spec.execution_hidden),
+             len(MANEUVERS) if spec.execution_mode == "tactical_maneuvers"
+             else execution_width(spec.capacity, self.policy_schema), spec.execution_hidden),
         ):
             train = enabled and kind in spec.train_types
             seed, shared_seed = rng.getrandbits(63), frozen.getrandbits(63)
             head_type = (
                 ResidualActorCritic
-                if name == "execution" and spec.execution_mode == "rule_residual"
+                if name == "execution" and spec.starts_from_rule
                 else ActorCritic
             )
             head = head_type(inputs, outputs, hidden, seed if train else shared_seed)
@@ -133,8 +156,11 @@ class UnitModel(nn.Module):
 class Roster(nn.Module):
     """ERL selects a set of type models together. Each unit receives only its own model."""
 
-    def __init__(self, spec: Architecture, seed: int, frozen_seed: int):
+    def __init__(self, spec: Architecture, seed: int, frozen_seed: int, catalog=None):
         super().__init__()
+        if spec.execution_mode == "tactical_maneuvers" and catalog is None:
+            raise ValueError("The tactical policy requires the public unit catalog")
+        self.catalog = None if catalog is None else dict(catalog)
         rng, frozen = Random(seed), Random(frozen_seed)
         self.policy_schema = spec.policy_schema
         self.execution_mode = spec.execution_mode
@@ -148,7 +174,7 @@ class Roster(nn.Module):
         return digest.hexdigest()
 
     def agent(self, kind: str, unit_id: int) -> "Agent":
-        return Agent(self.types[kind], unit_id)
+        return Agent(self.types[kind], unit_id, self.catalog)
 
 
 def sample(model: ActorCritic, obs: Observation, rng: Generator) -> Step:
@@ -159,12 +185,21 @@ def sample(model: ActorCritic, obs: Observation, rng: Generator) -> Step:
 
 
 class Agent:
-    """One unit for one episode. Sighting memory belongs to its session projector."""
+    """One unit for one episode. Sighting memory belongs to its session projector.
 
-    def __init__(self, model: UnitModel, unit_id: int):
+    With tactical maneuvers it also owns its private tactical policy.
+    """
+
+    def __init__(self, model: UnitModel, unit_id: int, catalog=None):
         self.model = model
         self.unit_id = unit_id
+        # Choices sampled this tick. A maneuver in progress adds none.
         self.last: dict[str, Step] = {}
+        if model.execution_mode == "tactical_maneuvers":
+            self.rule = TacticalPolicy(catalog)
+            self.maneuver = 0
+            self.maneuver_end = -1
+            self.saw_enemy = False
 
     def select_goal(self, inputs: UnitDecisionInput, rng: Generator) -> Goal:
         options = goal_options(inputs, self.model.capacity)
@@ -175,6 +210,33 @@ class Agent:
         step = sample(self.model.goal, obs, rng)
         self.last["goal"] = step
         return options[step.action]
+
+    def maneuver_step(self, inputs: UnitDecisionInput, rng: Generator) -> Action:
+        """Choose a maneuver when the last one ends, then carry out one tick of it."""
+        report, legal, enemy = inputs.report, available(inputs), sees_enemy(inputs)
+        if (report.tick >= self.maneuver_end or enemy != self.saw_enemy
+                or not legal[self.maneuver]):
+            prior = follow_prior(legal, self.model.rule_exploration)
+            features = encode(inputs, self.model.capacity, self.model.policy_schema)
+            # The three goal inputs of the shared execution width stay empty.
+            step = sample(self.model.execution,
+                          Observation((*features, 0.0, 0.0, 0.0, *prior), legal), rng)
+            self.last["execution"] = step
+            self.maneuver = step.action
+            self.maneuver_end = report.tick + self.model.maneuver_ticks
+            self.saw_enemy = enemy
+        # The rule always runs, which keeps its map memory current and its shots available.
+        action = self.rule.decide(inputs, rng, autonomous=True)
+        if self.maneuver and action.kind is not ActionKind.ATTACK:
+            action = maneuver_action(MANEUVERS[self.maneuver], inputs)
+            # Its blocked-move detection must follow the submitted action.
+            self.rule._attempted_move = (
+                (report.own_unit.position, report.tick)
+                if action.kind is ActionKind.MOVE else None
+            )
+        if not inputs.mask.allows(action):
+            raise ValueError("Execution violated the effective action mask")
+        return action
 
     def execute(self, decision: UnitDecisionInput, rng: Generator) -> Action:
         obs, options = execution_input(
@@ -202,4 +264,6 @@ class Agent:
             decision = inputs
         else:
             decision = resolve_goal(inputs, self.select_goal, rng, autonomous=autonomous)
+        if self.model.execution_mode == "tactical_maneuvers":
+            return self.maneuver_step(decision, rng)
         return self.execute(decision, rng)

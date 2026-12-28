@@ -23,6 +23,7 @@ from gmcs.reference_policies import random_legal_policies, rule_based_policies, 
 from gmcs.rewards import ScoreDeltaReward
 from gmcs.scoring import EpisodeScoring
 from gmcs.session import GameSession
+from gmcs.tactical_policy import TacticalPolicy
 from gmcs.terrain import TerrainMap
 from gmcs.terrain_generation import generate_map
 from gmcs.units import Lifecycle, UnitSpec, UnitType
@@ -49,6 +50,14 @@ def references(rules_revision=9):
         "random": lambda kind, uid: random_legal_policies(),
         "rule": lambda kind, uid: rule_based_policies(),
         "stationary": lambda kind, uid: stationary_policies(),
+    }
+
+
+def tactical_references(specs):
+    """The scripted opponents of tactical profiles. Each unit keeps private memory."""
+    return {
+        "pursuit": lambda kind, uid: ContactPursuitPolicy(),
+        "tactical": lambda kind, uid: TacticalPolicy(specs),
     }
 
 
@@ -186,6 +195,7 @@ def play(
     agents: dict[int, Agent] = {}
     policies, streams = {}, {}
     samples = defaultdict(list)
+    lived = Counter()
     fingerprints = {}
     counts = Counter()
     metrics = ContactMetrics() if uses_pivots else None
@@ -234,6 +244,12 @@ def play(
         if training:
             for uid, agent in agents.items():
                 if uid in actions:
+                    lived[uid] += 1
+                    for key in samples:
+                        # A choice still in progress collects the rewards of each tick.
+                        if key[2] == uid and key[1] not in agent.last:
+                            last = samples[key][-1]
+                            samples[key][-1] = replace(last, reward=last.reward + delta)
                     for name, step in agent.last.items():
                         kind = agent.model.kind
                         if (kind, name) in fingerprints:
@@ -247,7 +263,7 @@ def play(
     for (kind, name, uid), steps in samples.items():
         trajectories[kind, name, uid] = Trajectory(
             f"{candidate.version}/{kind}/{name}", fingerprints[kind, name], split,
-            tuple(steps), tuple(rewards[len(steps):]),
+            tuple(steps), tuple(rewards[lived[uid]:]),
         )
     return Match(
         trial.opponent, side, map_seed, layout, score, tuple(rewards), dict(counts), trajectories,

@@ -172,7 +172,8 @@ def test_champion_evaluation_uses_new_paired_fixtures(tmp_path):
     path = tmp_path / "run"
     config = write_config(tmp_path)
     run(config, path, seed=43)
-    report = evaluation.evaluate(config, path, tmp_path / "result.json", pursuit=2, random_attack=1)
+    report = evaluation.evaluate(config, path, tmp_path / "result.json",
+                                 counts={"pursuit": 2, "random_attack": 1})
     assert report["seed"] == 43 and len(report["untrained"]["scores"]) == 6
     assert report["champion_minus_untrained"]["fixed/pursuit"]["fixtures"] == 2
     seeds = {trial["seed"] for trial in report["trials"]}
@@ -180,7 +181,7 @@ def test_champion_evaluation_uses_new_paired_fixtures(tmp_path):
     assert not seeds & {derive(43, stream, g, i) for stream in Stream
                         for g in (0, 2) for i in range(20)}
     with pytest.raises(FileExistsError):
-        evaluation.evaluate(config, path, tmp_path / "result.json")
+        evaluation.evaluate(config, path, tmp_path / "result.json", counts={"pursuit": 1})
 
 
 def test_paired_difference_averages_seats_before_uncertainty():
@@ -191,10 +192,11 @@ def test_paired_difference_averages_seats_before_uncertainty():
 
 
 def test_fixture_sets_do_not_share_seeds():
-    first, second = (evaluation.fixtures(42, 48, 8, number) for number in (1, 2))
+    counts = {"pursuit": 48, "random_attack": 8}
+    first, second = (evaluation.fixtures(42, counts, number) for number in (1, 2))
     assert len({trial.seed for trial in (*first, *second)}) == 112
     with pytest.raises(ValueError, match="numbered"):
-        evaluation.fixtures(42, 1, 1, 0)
+        evaluation.fixtures(42, {"pursuit": 1}, 0)
 
 
 def test_single_learner_profile_accumulates_every_ppo_update(tmp_path):

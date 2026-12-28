@@ -18,15 +18,16 @@ from gmcs.individual.opponents import (
     contact_mix_v2,
     contact_mix_v3,
     rule_mix_v1,
+    tactical_mix_v1,
 )
 from gmcs.individual.policy import Roster
 
 
-def initial(settings, architecture):
+def initial(settings, architecture, catalog=None):
     rng = Random(derive(settings.seed, Stream.INITIAL))
     return State(0, tuple(
         Candidate(f"init-{i}", Roster(
-            architecture, rng.getrandbits(63), settings.seed,
+            architecture, rng.getrandbits(63), settings.seed, catalog,
         ).to(settings.device))
         for i in range(settings.population_size)
     ))
@@ -93,11 +94,13 @@ def advance(settings, scenario, fixed, state, *, opponent_schedule=None):
     scheduler = {
         None: schedule, "rule_mix_v1": rule_mix_v1,
         "contact_mix_v1": contact_mix_v1, "contact_mix_v2": contact_mix_v2,
-        "contact_mix_v3": contact_mix_v3,
+        "contact_mix_v3": contact_mix_v3, "tactical_mix_v1": tactical_mix_v1,
     }
     return generation_step(
         settings, fixed, state, learn=partial(learn, settings, scenario),
         score=partial(evaluate, scenario), bind=lambda roster: roster.agent,
         schedule_fn=scheduler[opponent_schedule],
-        fixed_fitness=opponent_schedule in ("contact_mix_v2", "contact_mix_v3"),
+        fixed_fitness=opponent_schedule in (
+            "contact_mix_v2", "contact_mix_v3", "tactical_mix_v1",
+        ),
     )

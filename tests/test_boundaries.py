@@ -168,9 +168,10 @@ def test_individual_policies_cannot_import_match_or_session_internals():
     package = SOURCE_DIR / "gmcs" / "individual"
     allowed = {
         "gmcs.actions", "gmcs.contact_policy", "gmcs.goals", "gmcs.observations", "gmcs.policies",
-        "gmcs.training",        "gmcs.erl.model", "gmcs.erl.ppo", "gmcs.individual.encoding",
+        "gmcs.movement", "gmcs.reference_navigation", "gmcs.tactical_policy", "gmcs.training",
+        "gmcs.erl.model", "gmcs.erl.ppo", "gmcs.individual.encoding", "gmcs.individual.maneuvers",
     }
-    for module in ("encoding", "policy"):
+    for module in ("encoding", "maneuvers", "policy"):
         for node in ast.walk(ast.parse((package / f"{module}.py").read_text(encoding="utf-8"))):
             if isinstance(node, ast.ImportFrom):
                 assert node.level == 0

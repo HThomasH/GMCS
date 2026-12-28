@@ -48,8 +48,9 @@ for counts, limitations and the full proposal.
 
 On 26 December 2026 the user chose a different next direction: learned units
 that start from the rule-based behavior and train away from it. See
-[the rule-initialized profile](docs/individual_rule_residual.md). Its training
-campaign awaits approval. The earlier proposal below is kept for reference.
+[the rule-initialized profile](docs/individual_rule_residual.md). On 28
+December the base became the stronger tactical policy, trained with PPO. See
+[the tactical PPO profile](docs/individual_tactical_ppo.md). The earlier proposal below is kept for reference.
 
 The earlier proposed experiment was a short supervised comparison with more
 legal-shot and visible-out-of-range examples per minibatch. If that

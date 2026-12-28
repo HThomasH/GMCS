@@ -39,6 +39,17 @@ def contact_mix_v3(settings, pool, stream, generation, count):
     )
 
 
+def tactical_mix_v1(settings, pool, stream, generation, count):
+    """Blocks of two tactical, one current and one history rollout. Fitness is tactical."""
+    name = "fixed/tactical"
+    if stream is Stream.ROLLOUT:
+        return _paired_mix(settings, pool, stream, generation, count, (name,) * 2,
+                           blocks=count // 4)
+    if stream is not Stream.FITNESS or name not in pool:
+        raise ValueError("The tactical mix requires its reference opponent")
+    return held_out(settings.seed, {name: pool[name]}, stream, count)
+
+
 def _paired_mix(settings, pool, stream, generation, count, fixed, blocks=1):
     if stream not in (Stream.ROLLOUT, Stream.FITNESS):
         raise ValueError("Paired opponent mixes only schedule rollout and fitness")

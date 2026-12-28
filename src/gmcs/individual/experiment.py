@@ -16,7 +16,7 @@ from gmcs.erl.experiment import run_loop
 from gmcs.erl.opponents import Stream, fixed_pool, held_out
 from gmcs.game_rules import PIVOT_REVISIONS
 from gmcs.individual.encoding import LEGACY_SCHEMA, PIVOT_SCHEMA
-from gmcs.individual.matches import Scenario, references
+from gmcs.individual.matches import Scenario, references, tactical_references
 from gmcs.individual.policy import Architecture, Roster
 from gmcs.individual.training import advance, evaluate, initial
 from gmcs.provenance import archive_source, environment
@@ -62,9 +62,9 @@ def load(path: Path) -> Experiment:
     data = load_yaml(path)
     if (
         not isinstance(data, dict) or type(data.get("version")) is not int
-        or data["version"] not in (1, 2, 3, 4, 5)
+        or data["version"] not in (1, 2, 3, 4, 5, 6)
     ):
-        raise ValueError("Expected individual experiment version 1, 2, 3, 4 or 5")
+        raise ValueError("Expected individual experiment version 1, 2, 3, 4, 5 or 6")
     version = data["version"]
     fields = {
         "version", "game_config", "unit_config", "max_steps", "goal_hidden",
@@ -76,17 +76,20 @@ def load(path: Path) -> Experiment:
         fields.update(("game_revision", "policy_schema", "opponent_schedule"))
     if version >= 4:
         fields.add("execution_mode")
-    if version == 5:
+    if version >= 5:
         fields.add("rule_exploration")
+    if version == 6:
+        fields.add("maneuver_ticks")
     optional = {"opponent_schedule"} if version == 2 else set()
     if fields - set(data) or set(data) - fields - optional:
         raise ValueError(f"Expected individual experiment fields {sorted(fields)}")
     if version == 4 and (data["execution_mode"] != "goal_free" or data["train_goals"] is not False):
         raise ValueError("Version 4 requires goal_free execution and train_goals: false")
-    if version == 5 and (
-        data["execution_mode"] != "rule_residual" or data["train_goals"] is not False
-    ):
-        raise ValueError("Version 5 requires rule_residual execution and train_goals: false")
+    if version >= 5:
+        mode = {5: "rule_residual", 6: "tactical_maneuvers"}[version]
+        if data["execution_mode"] != mode or data["train_goals"] is not False:
+            raise ValueError(
+                f"Version {version} requires {mode} execution and train_goals: false")
     opponent_schedule = data.get("opponent_schedule")
     if version == 2 and "opponent_schedule" in data and opponent_schedule != "rule_mix_v1":
         raise ValueError("Expected opponent_schedule: rule_mix_v1")
@@ -96,13 +99,14 @@ def load(path: Path) -> Experiment:
         or type(data["policy_schema"]) is not int or data["policy_schema"] != PIVOT_SCHEMA
         or opponent_schedule not in (
             {3: ("contact_mix_v1",), 4: ("contact_mix_v1", "contact_mix_v2"),
-             5: ("contact_mix_v1", "contact_mix_v2", "contact_mix_v3")}[version]
+             5: ("contact_mix_v1", "contact_mix_v2", "contact_mix_v3"),
+             6: ("tactical_mix_v1",)}[version]
         )
     ):
         raise ValueError(
             "Version 3 requires game revision 10, policy schema 2 and contact_mix_v1. "
-            "Versions 4 and 5 also accept game revision 11 and contact_mix_v2. "
-            "Version 5 also accepts contact_mix_v3."
+            "Later versions also accept game revision 11 and contact_mix_v2. "
+            "Version 5 also accepts contact_mix_v3. Version 6 requires tactical_mix_v1."
         )
     if type(data["max_steps"]) is not int or data["max_steps"] < 1:
         raise ValueError("max_steps must be a positive integer")
@@ -139,6 +143,9 @@ def load(path: Path) -> Experiment:
             if settings.rollout_episodes % 4 or settings.fitness_episodes != 4:
                 raise ValueError("contact_mix_v3 requires rollout trials in multiples of four "
                                  "and four fitness trials")
+        elif opponent_schedule == "tactical_mix_v1":
+            if settings.rollout_episodes % 4:
+                raise ValueError("tactical_mix_v1 requires rollout trials in multiples of four")
         elif settings.rollout_episodes != 4 or settings.fitness_episodes != 4:
             raise ValueError(f"{opponent_schedule} requires four rollout and four fitness trials")
         if settings.history_size <= 0:
@@ -150,6 +157,7 @@ def load(path: Path) -> Experiment:
         data["train_goals"], data["train_execution"], tuple(data["train_types"]),
         data.get("policy_schema", LEGACY_SCHEMA),
         data.get("execution_mode", "goal_conditioned"), data.get("rule_exploration", 0.0),
+        data.get("maneuver_ticks", 0),
     )
     if settings.gradient_candidates and not (
         (architecture.train_execution or architecture.train_goals)
@@ -174,8 +182,10 @@ def _metadata(experiment):
     architecture = {**asdict(spec), "train_types": list(spec.train_types)}
     if spec.execution_mode == "goal_conditioned":
         del architecture["execution_mode"]
-    if spec.execution_mode != "rule_residual":
+    if not spec.starts_from_rule:
         del architecture["rule_exploration"]
+    if spec.execution_mode != "tactical_maneuvers":
+        del architecture["maneuver_ticks"]
     if spec.policy_schema == LEGACY_SCHEMA:
         del architecture["policy_schema"]
     metadata = {
@@ -208,6 +218,19 @@ def _settings(experiment, device, seed):
                    seed=settings.seed if seed is None else seed)
 
 
+def opponents(experiment):
+    """Return the fixed scripted opponents named by the experiment's schedules."""
+    scenario = experiment.scenario
+    return fixed_pool(tactical_references(scenario.specs)
+                      if experiment.architecture.execution_mode == "tactical_maneuvers"
+                      else references(scenario.rules_revision))
+
+
+def empty_roster(experiment, seed):
+    """Build a roster with the right shapes before loading checkpoint weights."""
+    return Roster(experiment.architecture, 0, seed, experiment.scenario.specs)
+
+
 def evaluate_only(config: Path, output: Path, *, device=None, seed=None):
     """Play one untouched roster on the paired validation suite."""
     experiment = load(config)
@@ -217,12 +240,14 @@ def evaluate_only(config: Path, output: Path, *, device=None, seed=None):
     if settings.device == "cuda" and not torch.cuda.is_available():
         raise ValueError("CUDA unavailable. Use --device cpu")
     metadata = _metadata(experiment)
-    fixed = fixed_pool(references(experiment.scenario.rules_revision))
+    fixed = opponents(experiment)
     trials = held_out(settings.seed, fixed, Stream.VALIDATION, settings.validation_episodes)
     output.mkdir(parents=True, exist_ok=False)
     for name, path in experiment.inputs.items():
         (output / name).write_bytes(path.read_bytes())
-    candidate = initial(settings, experiment.architecture).population[0]
+    candidate = initial(
+        settings, experiment.architecture, experiment.scenario.specs,
+    ).population[0]
     fingerprint = candidate.model.fingerprint()
     metrics = evaluate(experiment.scenario, [candidate], "validation", trials,
                        fixed, settings.workers)[candidate.version]
@@ -247,17 +272,17 @@ def run(config: Path, output: Path, *, resume=False, until=None, device=None, se
     spec = experiment.architecture
     metadata = _metadata(experiment)
     inputs = dict(experiment.inputs)
-    initializer = partial(initial, settings, spec)
+    initializer = partial(initial, settings, spec, experiment.scenario.specs)
     if warm_start is not None:
         metadata["warm_start_sha256"] = sha256(warm_start.read_bytes()).hexdigest()
         inputs["post-imitation.pt"] = warm_start
         initializer = partial(warm_population, experiment, settings, warm_start)
     state = run_loop(
-        output, settings, fixed_pool(references(experiment.scenario.rules_revision)),
+        output, settings, opponents(experiment),
         resume=resume, until=until,
         metadata=metadata, inputs=inputs,
         initial=initializer,
-        restore_state=partial(load_state, factory=lambda: Roster(spec, 0, settings.seed)),
+        restore_state=partial(load_state, factory=partial(empty_roster, experiment, settings.seed)),
         step=partial(advance, settings, experiment.scenario,
                      opponent_schedule=experiment.opponent_schedule),
     )
@@ -272,8 +297,8 @@ def run(config: Path, output: Path, *, resume=False, until=None, device=None, se
                 "kind": kind, "component": name,
                 **({"execution_mode": spec.execution_mode}
                    if spec.execution_mode != "goal_conditioned" else {}),
-                **({"rule_exploration": spec.rule_exploration}
-                   if spec.execution_mode == "rule_residual" else {}),
+                **({"rule_exploration": spec.rule_exploration} if spec.starts_from_rule else {}),
+                **({"maneuver_ticks": spec.maneuver_ticks} if spec.maneuver_ticks else {}),
                 "fingerprint": head.fingerprint(), "weights": head.state_dict(),
             }, temporary)
             temporary.replace(path)
@@ -305,6 +330,7 @@ def restore_head(path: Path, model, component: str) -> None:
         or component not in ("goal", "execution")
         or data.get("execution_mode", "goal_conditioned") != model.execution_mode
         or data.get("rule_exploration", 0.0) != model.rule_exploration
+        or data.get("maneuver_ticks", 0) != model.maneuver_ticks
     ):
         raise ValueError("Incompatible unit type or policy component")
     head = getattr(model, component)
