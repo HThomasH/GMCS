@@ -112,3 +112,24 @@ In 40 games per root, the final networks still leave the tactical policy in abou
 26% of choices depending on the unit, close to the untrained rate, but at less harmful moments. The clearest
 change in root 43 concerns ships. With an enemy in view they retreat in 14% of choices
 instead of 2%. With none in view they advance in 17% instead of 5%.
+
+## Longer training protocol
+
+On 28 December 2026 the user approved the same training for about ten hours in total. The
+following was fixed before launch.
+[`configs/individual_rev11_tactical_ppo_long.yaml`](../configs/individual_rev11_tactical_ppo_long.yaml)
+only changes the number of generations, from 24 to 160. Roots 42 to 45 start again from
+the untrained network. The final networks play the unused fixture set 13: 96 seeds against
+the tactical policy and 16 against pursuit, each from both seats.
+
+```bash
+python -m gmcs.individual configs/individual_rev11_tactical_ppo_long.yaml --seed 42 --output runs/tactical-ppo-long/seed-42
+python scripts/evaluate_rule_residual.py configs/individual_rev11_tactical_ppo_long.yaml runs/tactical-ppo-long/seed-42 --fixtures tactical=96 pursuit=16 --fixture-set 13 --checkpoints 24 80 --output runs/tactical-ppo-long/evaluation/seed-42.json
+```
+
+- **Success** keeps the pilot's definition for a root and for the method.
+- **Confirmation:** if one to three roots succeed, the best one must meet the same
+  criterion again on sets 14 to 17, with 48 seeds each against the tactical policy.
+- **Plateau test:** generation 160 is compared with generation 24 on the same seeds. Training
+  still helps after the pilot's length if the mean difference over the four roots exceeds
+  two standard errors. Otherwise, more updates of this method are not worth pursuing.

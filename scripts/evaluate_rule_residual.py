@@ -63,7 +63,7 @@ def by_seat(scores, trials):
     }
 
 
-def evaluate(config, run, output, *, counts, fixture_set=1):
+def evaluate(config, run, output, *, counts, fixture_set=1, checkpoints=()):
     if output.exists():
         raise FileExistsError(output)
     protocol = json.loads((run / "manifest.json").read_text(encoding="utf-8"))["protocol"]
@@ -90,6 +90,9 @@ def evaluate(config, run, output, *, counts, fixture_set=1):
     if unknown := {trial.opponent for trial in trials} - pool.keys():
         raise ValueError(f"Unknown opponents: {sorted(unknown)}")
 
+    if any(not 0 < generation < settings.generations for generation in checkpoints):
+        raise ValueError("Checkpoints must lie strictly between the first and last generation")
+
     def score(candidate):
         before = candidate.model.fingerprint()
         with torch.no_grad():
@@ -105,6 +108,10 @@ def evaluate(config, run, output, *, counts, fixture_set=1):
     # Every init-* roster has the same zero correction, hence the same games.
     changed = not champion.version.startswith("init-")
     trained = score(champion) if changed else {**baseline, "version": champion.version}
+    middle = {}
+    for generation in checkpoints:
+        candidate, digest = restore(generation)
+        middle[str(generation)] = {**score(candidate), "checkpoint_sha256": digest}
     report = {
         "version": 1, "seed": settings.seed, "generations": settings.generations,
         "champion_changed": changed, "fixture_set": fixture_set,
@@ -112,6 +119,11 @@ def evaluate(config, run, output, *, counts, fixture_set=1):
         "untrained": baseline, "champion": trained,
         "champion_minus_untrained": paired_difference(
             trained["scores"], baseline["scores"], trials),
+        "checkpoints": middle,
+        "champion_minus_checkpoints": {
+            generation: paired_difference(trained["scores"], result["scores"], trials)
+            for generation, result in middle.items()
+        },
         "checkpoints_sha256": {"untrained": first_hash, "champion": last_hash},
         "script_sha256": sha256(Path(__file__).read_bytes()).hexdigest(),
         "environment": environment("torch"),
@@ -130,11 +142,13 @@ def main():
                         help="Paired fixtures per opponent, such as tactical=48 pursuit=8")
     parser.add_argument("--fixture-set", type=int, default=1,
                         help="Use a new number for each new experiment")
+    parser.add_argument("--checkpoints", nargs="*", type=int, default=[], metavar="GENERATION",
+                        help="Also score these earlier generations on the same fixtures")
     args = parser.parse_args()
     counts = {name: int(count) for name, count in (item.split("=") for item in args.fixtures)}
     torch.set_num_threads(1)
     report = evaluate(args.config, args.run, args.output, counts=counts,
-                      fixture_set=args.fixture_set)
+                      fixture_set=args.fixture_set, checkpoints=args.checkpoints)
     print(json.dumps({key: report[key] for key in (
         "seed", "champion_changed", "champion_minus_untrained")}, indent=2))
 

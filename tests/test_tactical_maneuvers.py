@@ -158,7 +158,12 @@ def test_generations_resume_identically(tmp_path):
     assert [p.model.fingerprint() for p in resumed.population] == [
         p.model.fingerprint() for p in full.population]
     report = evaluation.evaluate(config, tmp_path / "a", tmp_path / "result.json",
-                                 counts={"tactical": 2, "pursuit": 1})
+                                 counts={"tactical": 2, "pursuit": 1}, checkpoints=(1,))
+    assert report["checkpoints"]["1"]["version"] == "ppo-1-0"
+    assert set(report["champion_minus_checkpoints"]["1"]) == {"fixed/tactical", "fixed/pursuit"}
+    with pytest.raises(ValueError, match="Checkpoints"):
+        evaluation.evaluate(config, tmp_path / "a", tmp_path / "other.json",
+                            counts={"tactical": 1}, checkpoints=(2,))
     assert report["champion"]["version"] == "ppo-2-0"
     assert set(report["champion"]["by_seat"]) == {"fixed/tactical", "fixed/pursuit"}
     protocol = json.loads((tmp_path / "a" / "manifest.json").read_text())["protocol"]
@@ -172,6 +177,14 @@ def test_generations_resume_identically(tmp_path):
 def test_invalid_profiles_are_rejected(tmp_path, change):
     with pytest.raises(ValueError):
         load(write_config(tmp_path, **change))
+
+
+def test_long_profile_only_changes_the_number_of_generations():
+    short, long = load(CONFIG), load(CONFIG.with_stem(f"{CONFIG.stem}_long"))
+    assert long.settings.generations == 160
+    assert replace(long.settings, generations=24) == short.settings
+    assert long.architecture == short.architecture and (
+        long.opponent_schedule == short.opponent_schedule)
 
 
 def test_roster_requires_the_public_catalog(experiment):

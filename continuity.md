@@ -684,5 +684,7 @@ stopped after two generations.
   exploration cost (about -0.12) and end level with the tactical policy: -0.021, +0.040,
   -0.007 and -0.017. Root 43 met the criterion on set 8 but not on 384 new games
   (+0.014, SE 0.008). Fixture sets 8 to 12 are used.
-- The user will watch a game to judge the behavior. The next step awaits their decision.
-  Proposal: train longer without changing the method.
+- The user will watch a game to judge the behavior. On 28 December
+  2026 they approved the same training for about ten hours, 160 generations instead of 24. Its fixed
+  protocol is in the profile document. Runs write to `runs/tactical-ppo-long/` from a frozen
+  copy of the source, so `src/gmcs` can change in the main checkout meanwhile.
