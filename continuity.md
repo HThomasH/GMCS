@@ -680,4 +680,9 @@ stopped after two generations.
   (profile version 6). This has a measurable signal. Design and the fixed pilot protocol
   are in [docs/individual_tactical_ppo.md](docs/individual_tactical_ppo.md). Roots 42 to 45
   write to `runs/tactical-ppo/`. Do not edit `src/gmcs` during a run.
-- After the pilot, the user will watch a game to judge the behavior.
+- The pilot is complete and does not reach its goal. All four roots recover their
+  exploration cost (about -0.12) and end level with the tactical policy: -0.021, +0.040,
+  -0.007 and -0.017. Root 43 met the criterion on set 8 but not on 384 new games
+  (+0.014, SE 0.008). Fixture sets 8 to 12 are used.
+- The user will watch a game to judge the behavior. The next step awaits their decision.
+  Proposal: train longer without changing the method.

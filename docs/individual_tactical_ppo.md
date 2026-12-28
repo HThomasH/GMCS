@@ -70,3 +70,45 @@ python scripts/evaluate_rule_residual.py configs/individual_rev11_tactical_ppo.y
   standard errors but not the tactical policy. This only shows recovered exploration cost.
 
 All games use one fixed map, so the pilot does not measure transfer to other maps.
+
+## Confirmation protocol for root 43
+
+Root 43 was the only root to meet the success criterion on set 8, and it is the best of
+four. The following was fixed before playing any confirmation game. Its final network
+plays the unused fixture sets 9 to 12, with 48 seeds each against the tactical policy
+from both seats, for 384 new games. The result is confirmed if the mean over the 192
+seeds exceeds two standard errors above zero and both seats are positive. Set 8 is not
+pooled with these games because it was used to pick the root.
+
+## Results
+
+The pilot does not reach its goal. PPO recovers the cost of exploration and brings the AI
+level with the tactical policy, not above it.
+
+Scores on set 8 against the pure tactical policy, 48 seeds per root from both seats:
+
+| Root | Untrained | Final | SE of final | Seat 0 | Seat 1 | Success |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 42 | -0.105 | -0.021 | 0.015 | -0.032 | -0.011 | No |
+| 43 | -0.129 | +0.040 | 0.015 | +0.063 | +0.018 | Yes, on this set |
+| 44 | -0.126 | -0.007 | 0.016 | +0.013 | -0.028 | No |
+| 45 | -0.111 | -0.017 | 0.017 | +0.026 | -0.060 | No |
+
+- **Learning:** all four roots beat their untrained version by more than four standard
+  errors, except root 42 at 3.1. This is recovered exploration cost.
+- **Confirmation:** root 43 is not confirmed. On sets 9 to 12 it scored +0.014 (SE 0.008,
+  192 seeds), below two standard errors: seat 0 +0.023, seat 1 +0.004. It won 188 games,
+  drew 35 and lost 161. Its set 8 score was partly the luck of being the best of four.
+- **Consistency:** the method is not consistent, with at most one root of four.
+- **Against pursuit:** no final roster differs from its untrained version by more than
+  two standard errors (16 seeds each).
+
+Two diagnostics were added after seeing these results, both on set 8. The mean of the four
+roots over training was -0.118 at the start, -0.059 at generation 8, -0.006 at 16 and
+-0.001 at 24. The gain slows near the level of the tactical policy, and this pilot
+cannot tell a true plateau from slow progress.
+
+In 40 games per root, the final networks still leave the tactical policy in about 7% to
+26% of choices depending on the unit, close to the untrained rate, but at less harmful moments. The clearest
+change in root 43 concerns ships. With an enemy in view they retreat in 14% of choices
+instead of 2%. With none in view they advance in 17% instead of 5%.
