@@ -694,6 +694,7 @@ stopped after two generations.
   pursuit they are worse than the pure tactical policy (+0.311 on set 14, against +0.135 to
   +0.196), so they specialized. Root 44 beats the other three. Fixture sets 13 and 14 are used.
 - The user asked on 29 December to vary the opponents. Profile version 7 is implemented and
-  its protocol is in docs/individual_tactical_ppo.md. **The training itself is not approved
-  yet and has not started.** It needs the frozen networks in
+  its protocol is in docs/individual_tactical_ppo.md. The user approved the
+  training and it was launched the same day with roots 46 to 49, writing to `runs/varied-ppo/`
+  from a frozen copy of the source. It needs the frozen networks in
   `runs/tactical-ppo-long/ia-entrainees/`, sent to the user as `ia-entrainees.zip`.

@@ -200,9 +200,9 @@ the first AI.
 Root 45 has the best score against the tactical policy but loses to root 44. Beating the
 tactical policy is therefore a poor measure of general strength.
 
-## Varied opponents: proposed protocol
+## Varied opponents: protocol
 
-This proposal awaits the user's approval. No training run has started. The goal is an AI that
+The user approved this run on 29 December 2026, before launch. The goal is an AI that
 beats the tactical policy without becoming weaker against others.
 
 [`configs/individual_rev11_varied_ppo.yaml`](../configs/individual_rev11_varied_ppo.yaml) uses
