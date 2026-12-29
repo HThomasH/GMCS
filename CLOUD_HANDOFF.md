@@ -51,7 +51,8 @@ that start from the rule-based behavior and train away from it. See
 [the rule-initialized profile](docs/individual_rule_residual.md). On 28
 December the base became the stronger tactical policy, trained with PPO. See
 [the tactical PPO profile](docs/individual_tactical_ppo.md). Its pilot ended level with
-the tactical policy, not above it. The earlier proposal below is kept for reference.
+the tactical policy. The longer run of 160 generations beats it with all four roots, but shows
+no progress against the pursuit policy. The earlier proposal below is kept for reference.
 
 The earlier proposed experiment was a short supervised comparison with more
 legal-shot and visible-out-of-range examples per minibatch. If that

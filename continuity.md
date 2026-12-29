@@ -1,6 +1,6 @@
 # GMCS continuity
 
-Last updated: 28 December 2026. Read this file when resuming work and update it
+Last updated: 29 December 2026. Read this file when resuming work and update it
 as decisions, results, blockers and next steps change. Documentation and code
 are in English. Follow [AGENTS.md](AGENTS.md) for collaboration rules.
 
@@ -689,3 +689,9 @@ stopped after two generations.
   2026 they approved the same training for about ten hours, 160 generations instead of 24. Its fixed
   protocol is in the profile document. Runs write to `runs/tactical-ppo-long/` from a frozen
   copy of the source, so `src/gmcs` can change in the main checkout meanwhile.
+- The long run is complete and all four roots succeed on set 13: +0.144, +0.163, +0.293 and
+  +0.321 against the tactical policy, 665 wins, 12 draws and 91 losses in 768 games. Against
+  pursuit there is no progress, so the AIs learned to beat the tactical policy, not to
+  play better in general. Fixture set 13 is used; 14 to 17 are unused.
+- Next, awaiting the user: they watch a typical game of root 45. A proposal, not approved,
+  is to train against more varied opponents and test on opponents never seen in training.

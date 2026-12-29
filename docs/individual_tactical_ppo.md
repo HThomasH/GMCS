@@ -133,3 +133,51 @@ python scripts/evaluate_rule_residual.py configs/individual_rev11_tactical_ppo_l
 - **Plateau test:** generation 160 is compared with generation 24 on the same seeds. Training
   still helps after the pilot's length if the mean difference over the four roots exceeds
   two standard errors. Otherwise, more updates of this method are not worth pursuing.
+
+## Longer training results
+
+All four roots succeed, so by the criterion fixed before launch the method is consistent.
+The trained AIs clearly beat the tactical policy they started from. No confirmation run was
+required.
+
+Scores on set 13 against the pure tactical policy, 96 seeds per root from both seats:
+
+| Root | Untrained | Gen. 24 | Gen. 80 | Gen. 160 | SE | Seat 0 | Seat 1 | Wins / draws / losses |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 42 | -0.109 | -0.002 | +0.130 | +0.144 | 0.009 | +0.220 | +0.068 | 161 / 6 / 25 |
+| 43 | -0.133 | +0.001 | +0.176 | +0.163 | 0.015 | +0.278 | +0.049 | 136 / 5 / 51 |
+| 44 | -0.123 | +0.018 | +0.268 | +0.293 | 0.009 | +0.321 | +0.265 | 181 / 1 / 10 |
+| 45 | -0.139 | -0.001 | +0.226 | +0.321 | 0.009 | +0.304 | +0.337 | 187 / 0 / 5 |
+
+- **Plateau test:** training still helped after generation 24. The mean gain over the four
+  roots is +0.226 (SE 0.043). The pilot stopped too early.
+- **After generation 80:** the gain is smaller, +0.030 on average, and mostly from root 45.
+  This comparison had no fixed criterion.
+- **Side of the map:** roots 42 and 43 are much stronger in seat 0. Root 43 wins only 48 of
+  its 96 games in seat 1.
+
+### Limits
+
+- **Against pursuit there is no progress.** With 16 seeds per root, the change from the
+  untrained AI is -0.087 (SE 0.031), +0.048 (0.035), +0.005 (0.032) and -0.063 (0.047) for
+  roots 42 to 45. Root 42 is worse by more than two standard errors. All four still beat
+  pursuit, as they did before training.
+- Training used the tactical policy in half of the games and self-play in the rest. The
+  results show AIs that have learned to beat the tactical policy, not AIs that play better
+  against any opponent.
+- All games use one fixed map, so transfer to other maps is not measured.
+
+### Behavior
+
+These diagnostics were added after seeing the scores: 40 games per root on set 13, before
+and after training. They describe what changed, not which change causes the wins.
+
+- **Not passive:** the final AIs move more than the tactical policy and destroy 7.3 to 7.9
+  of its 8 units per game, while losing 2.8 to 5.3. Untrained, they lost 7.4 to 7.8.
+- **Ships survive:** the AI loses 0.2 to 1.1 of its 2 ships per game, against 1.9 to 2.0
+  before. With an enemy in view, ships choose `approach` in 18% to 50% of choices, up from
+  4% to 6%.
+- **Drones differ by root:** with an enemy in view, drones of roots 44 and 45 choose
+  `retreat` in 22% and 17% of choices, up from 2% to 3%.
+- **The tactic remains the base:** `follow` is still the most common choice in almost every
+  situation, usually between 50% and 75%.
