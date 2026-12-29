@@ -14,17 +14,30 @@ import {createDirector} from "./director.js";
 import {createSound} from "./sound.js";
 import {words} from "./words.js";
 
-const $ = id => document.getElementById(id), data = JSON.parse($("match-data").textContent), W = words[data.lang] ?? words.en;
+const $ = id => document.getElementById(id), site = $("site") && JSON.parse($("site").textContent);
+// A web site loads its matches. An offline page contains one.
+const chosen = site && (site.matches.find(m => m.id === new URLSearchParams(location.search).get("match")) ?? site.matches[0]);
+let ready = false;
+for (const type of ["error", "unhandledrejection"]) addEventListener(type, () => {
+  if (!ready) $("about").textContent = (words[document.documentElement.lang] ?? words.en).failed;
+});
+const data = site ? await (await fetch(chosen.file)).json() : JSON.parse($("match-data").textContent), W = words[data.lang] ?? words.en;
 document.querySelectorAll("[data-w]").forEach(e => { e.textContent = W[e.dataset.w]; });
 document.querySelectorAll("[data-t]").forEach(e => { e.title = W[e.dataset.t]; e.setAttribute("aria-label", W[e.dataset.t]); });
 document.documentElement.lang = data.lang;
-document.title = data.title;
+document.title = $("title").textContent = data.title;
+$("about").textContent = data.intro;
+for (const other of site?.matches ?? []) if (other !== chosen) {
+  const link = Object.assign(document.createElement("a"), {href: `?match=${other.id}`, textContent: other.name});
+  $("others").append($("others").hidden ? `${W.others} ` : ", ", link);
+  $("others").hidden = false;
+}
 for (const frame of data.replay.frames) for (const o of Object.values(frame.observers)) {
   o.bits = Uint8Array.from(atob(o.vision), c => c.charCodeAt(0));
 }
 
 const TEAM = [new THREE.Color(0.10, 0.42, 1.0), new THREE.Color(1.0, 0.16, 0.07)], CSS = ["#4aa3ff", "#ff5a3c"];
-const assets = await loadAssets(part => { $("load").style.width = `${part * 100}%`; });
+const assets = await loadAssets(site?.assets, part => { $("load").style.width = `${part * 100}%`; });
 const match = createMatch(data), names = data.names, touch = matchMedia("(pointer: coarse)").matches;
 const END = match.last + 9;  // Let the last explosion burn before the result.
 const label = u => `${W[u.type]} ${u.number}`;
@@ -466,5 +479,6 @@ setQuality(state.quality);
 jumped = true;
 window.viewer = {state, seek, play, setCamera, select, setQuality, match, camera, controls, render, director, effects, renderer};
 if (location.hash !== "#test") requestAnimationFrame(loop);
+ready = true;
 $("start").disabled = false;
 document.body.classList.add("ready");

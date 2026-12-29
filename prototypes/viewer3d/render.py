@@ -37,12 +37,18 @@ def render(match: dict) -> str:
     assets = "\n".join(
         f'<script id="asset-{path.name}" type="text/plain">'
         f'{b64encode(path.read_bytes()).decode("ascii")}</script>' for path in files)
+    return fill({
+        "__TITLE__": escape(match["title"]), "__INTRO__": escape(match["intro"]), "__HEAD__": "",
+        "__ASSETS__": assets, "__CODE__": f'<script type="module">{code}</script>',
+        "__DATA__": f'<script id="match-data" type="application/json">{data}</script>'})
+
+
+def fill(parts: dict) -> str:
+    """Complete the page shell. The title appears twice, every other part once."""
     page = (HERE / "shell.html").read_text(encoding="utf-8")
-    parts = {"__TITLE__": escape(match["title"]), "__INTRO__": escape(match["intro"]),
-             "__ASSETS__": assets, "__DATA__": data, "__CODE__": code}
     for mark, value in parts.items():
-        if page.count(mark) != 1:
-            raise ValueError(f"Expected one {mark} in the page")
+        if page.count(mark) != (2 if mark == "__TITLE__" else 1):
+            raise ValueError(f"Unexpected number of {mark} in the page")
         page = page.replace(mark, value)
     return page
 

@@ -27,6 +27,20 @@ python prototypes/viewer3d/render.py match.json match.html
 `record.py` plays the match again with the Python engine. `--seed` is a trial seed from an
 evaluation file, and `--score` makes the command fail if the result differs from it.
 
+## Publish the web site
+
+The same viewer runs as a public static site on Vercel, without sign-in. The first match opens by
+default, and `?match=NAME` opens another one.
+
+```bash
+python prototypes/viewer3d/website.py runs/viewer3d/site first.json second.json --preview preview.jpg --url https://SITE
+python prototypes/viewer3d/deploy.py runs/viewer3d/site
+```
+
+`vercel.json` sets the security headers and lets browsers keep the files of `static/`, whose names
+change with their content. Pushing to GitHub does not update the site, since the assets and matches
+are not in the repository.
+
 ## Assets
 
 `assets/` is not in the repository. Unpack `viewer3d-assets.zip`, sent to the user, in this folder. To
@@ -43,6 +57,7 @@ node images.mjs SKY_JPEG TEXTURE_DIR assets/images
 | File | Role |
 | --- | --- |
 | `record.py`, `render.py` | Record a match, then join it with the viewer and assets |
+| `website.py`, `deploy.py`, `vercel.json` | Build the web site and publish it on Vercel |
 | `src/match.js` | Continuous motion, aiming and shot times from the recorded steps |
 | `src/world.js`, `src/units.js`, `src/effects.js` | Terrain, vehicles, shots and explosions |
 | `src/director.js` | Automatic camera |

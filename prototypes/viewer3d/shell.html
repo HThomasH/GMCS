@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GMCS 3D</title>
+<title>__TITLE__</title>
+__HEAD__
 <style>
   :root { color-scheme: dark; --glass: rgb(9 15 21 / .72); --line: rgb(190 215 235 / .16); --ink: #e9f0f5; --dim: #9fb0bd; }
   * { box-sizing: border-box; }
@@ -64,6 +65,7 @@
   .screen p { margin: 14px 0 22px; max-width: 54ch; font-size: 17px; text-shadow: 0 1px 8px rgb(0 0 0 / .9); }
   .screen button { padding: 0 26px; min-height: 48px; font-size: 17px; font-weight: 650; background: #ffd23f; color: #14110a; border: 0; } .screen button:hover { background: #ffe07a; }
   .screen button:disabled { opacity: .45; cursor: wait; } .load { width: 220px; height: 3px; margin-top: 18px; background: rgb(255 255 255 / .2); } #load { width: 0; height: 100%; background: #ffd23f; } .ready .load { visibility: hidden; }
+  #others { margin-top: 26px; font-size: 14px; } #others a { color: var(--ink); }
   #end { place-content: start center; padding-top: 22vh; background: linear-gradient(rgb(5 9 13 / .6), rgb(5 9 13 / .1) 70%); }
   .clean header, .clean footer, .clean #tags, .clean #feed, .clean #card { display: none; }
   footer { transition: opacity .5s, transform .5s; } .idle footer { opacity: 0; transform: translate(-50%, 30px); } .idle #scene { cursor: none; } .idle .side strong { opacity: .8; }
@@ -88,7 +90,7 @@
 </header>
 <div id="feed" aria-live="off"></div>
 <section id="card"><strong id="card-name"></strong><button id="card-close" data-t="close">✕</button><p id="card-text"></p><button id="card-follow" data-w="follow"></button></section>
-<div class="screen open" id="intro"><h1>__TITLE__</h1><p>__INTRO__</p><button id="start" data-w="start" disabled></button><div class="load"><div id="load"></div></div></div>
+<div class="screen open" id="intro"><h1 id="title">__TITLE__</h1><p id="about">__INTRO__</p><button id="start" data-w="start" disabled></button><div class="load"><div id="load"></div></div><p id="others" hidden></p></div>
 <div class="screen" id="end"><h2 id="end-title"></h2><p id="end-text"></p><button id="again" data-w="again"></button></div>
 <footer>
   <div class="time"><div id="done"></div><canvas id="marks"></canvas><input id="seek" type="range" min="0" step="0.01" value="0" data-t="play"></div>
@@ -116,7 +118,7 @@
   </div>
 </footer>
 __ASSETS__
-<script id="match-data" type="application/json">__DATA__</script>
-<script type="module">__CODE__</script>
+__DATA__
+__CODE__
 </body>
 </html>

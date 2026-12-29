@@ -711,11 +711,14 @@ stopped after two generations.
 - The user approved a run ten times longer with networks 44 and 45 as extra opponents: roots 54 to
   57, `runs/squad-ppo-long/`. Done: all four beat the squad policy by more than before (+0.29 to
   +0.33), but all are weaker than it against pursuit (-0.03 to -0.05) and none beats every other
-  network. Root 57 is the best and does not beat network 51. No root met the criterion, so sets 19
-  and 20 stay unused. The next training step awaits the user's decision.
+  network. Root 57 is the best and does not beat network 51. No root met the criterion.
+- The user approved a run with more pursuit games and networks 50 to 57 as extra opponents: roots
+  58 to 61, `runs/squad-ppo-mix/`, started on 29 December from a frozen copy of the source.
 - The user asked for a realistic 3D match viewer for non-technical judges, with real vehicle
   models, real-time action and few slow motions. The prototype is in `prototypes/viewer3d/`. Its
   assets and pages are outside source control and were sent to the user. The 2D viewer stays.
+- The user asked to publish this viewer on Vercel, open in one click, configured like their Aello
+  project. It is a public static site without sign-in, built by `website.py`.
 - The user asked for the fastest possible training without losing quality. `simulator: native`
   plays identical matches in C, about 300 times faster per update than the 160-generation run.
 - On 29 December the user approved removing eight scripts of finished experiments and their
