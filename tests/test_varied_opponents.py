@@ -15,7 +15,7 @@ torch = pytest.importorskip("torch")
 
 from gmcs.erl.opponents import Stream, training_pool  # noqa: E402
 from gmcs.individual.experiment import load, opponents, run, trained_opponent  # noqa: E402
-from gmcs.individual.opponents import varied_mix_v2  # noqa: E402
+from gmcs.individual.opponents import varied_mix_v2, varied_mix_v3  # noqa: E402
 from gmcs.individual.training import initial  # noqa: E402
 from gmcs.policies import UnitDecisionInput  # noqa: E402
 from gmcs.session import GameSession  # noqa: E402
@@ -89,6 +89,13 @@ def test_each_block_mixes_every_family(tmp_path, frozen):
         "fixed/two": 4, "current/init-0": 8,
     }
     assert len({trial.seed for trial in trials}) == 32
+    # Worked example: version 3 turns four of the squad games into pursuit games.
+    more_pursuit = varied_mix_v3(settings, pool, Stream.ROLLOUT, 1, 32)
+    assert Counter(trial.opponent for trial in more_pursuit) == {
+        "fixed/squad": 4, "fixed/tactical": 4, "fixed/pursuit": 8, "fixed/one": 4,
+        "fixed/two": 4, "current/init-0": 8,
+    }
+    assert [trial.seed for trial in more_pursuit] == [trial.seed for trial in trials]
     with pytest.raises(ValueError, match="eight"):
         varied_mix_v2(settings, pool, Stream.ROLLOUT, 1, 4)
     del pool["fixed/one"], pool["fixed/two"]
@@ -96,9 +103,10 @@ def test_each_block_mixes_every_family(tmp_path, frozen):
         varied_mix_v2(settings, pool, Stream.ROLLOUT, 1, 8)
 
 
-def test_run_archives_opponents_and_evaluation_rejects_known_ones(tmp_path, frozen):
+@pytest.mark.parametrize("schedule", ("varied_mix_v2", "varied_mix_v3"))
+def test_run_archives_opponents_and_evaluation_rejects_known_ones(tmp_path, frozen, schedule):
     torch.set_num_threads(1)
-    config = varied(tmp_path, frozen)
+    config = varied(tmp_path, frozen, opponent_schedule=schedule)
     run(config, tmp_path / "run")
     assert (tmp_path / "run" / "opponent-past.pt").read_bytes() == frozen[0].read_bytes()
     protocol = json.loads((tmp_path / "run" / "manifest.json").read_text())["protocol"]

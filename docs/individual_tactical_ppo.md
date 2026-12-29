@@ -10,6 +10,7 @@ unchanged. Profile version 6 adds a neural network around it.
 | [Longer run](#longer-training-results), 160 updates | Tactical | 42 to 45 | Beats its base, weaker against pursuit |
 | [Squad run](#training-from-the-squad-policy-protocol), 240 updates | [Squad](squad_policy.md) | 50 to 53 | Beats its base, only a tie against network 45 |
 | [Ten times longer](#ten-times-longer-from-the-squad-policy-protocol), 2,400 updates | Squad | 54 to 57 | Beats its base by more, not every trained network |
+| [More opponents](#more-opponents-and-pursuit-games-protocol), 2,400 updates | Squad | 58 to 61 | Launched on 29 December 2026 |
 
 ## Design
 
@@ -343,6 +344,46 @@ the gain flattens. Mean score against the six networks, by update:
 | 57 | -0.026 | -0.009 | +0.040 | +0.032 | +0.053 |
 
 Networks 44 and 45 were training opponents here. Networks 50 to 53 were unseen.
+
+## More opponents and pursuit games: protocol
+
+The user approved this run on 29 December 2026, before launch. The ten times longer run left two
+weaknesses: it lost some strength against pursuit, and no root beat every network. The question is
+whether meeting those opponents in training removes both.
+
+[`configs/individual_rev11_squad_ppo_mix.yaml`](../configs/individual_rev11_squad_ppo_mix.yaml)
+changes only the opponents. The length stays 2,400 updates and the scripted policies are unchanged.
+
+| Opponent | Games per update, before | Now |
+| --- | ---: | ---: |
+| Squad policy | 16 | 8 |
+| Tactical policy | 8 | 8 |
+| Pursuit policy | 8 | 16 |
+| Frozen networks, taking turns | 16, networks 42 to 45 | 16, networks 42 to 45 and 50 to 57 |
+| Itself, current version | 8 | 8 |
+| Itself, one of its last four versions | 8 | 8 |
+
+New roots 58 to 61 start untrained. The schedule is `varied_mix_v3`. Older configurations keep
+`varied_mix_v2` and replay identically.
+
+```bash
+python -m gmcs.individual configs/individual_rev11_squad_ppo_mix.yaml --seed 58 --output runs/squad-ppo-mix/seed-58
+```
+
+Each final network plays fixture set 19, with 200 seeds per opponent from both seats. The squad
+policy plays the same games as a reference. A root succeeds if all three hold:
+
+1. It beats the squad policy: mean above two standard errors, both seats positive.
+2. It is at least as good as the squad policy against the tactical and pursuit policies: neither
+   mean paired difference is below zero by more than two standard errors.
+3. It beats networks 44, 45 and 50 to 57: each mean is above two standard errors.
+
+The final network counts. Updates 240, 600, 1,200 and 1,800 are also measured. The method is
+consistent if all four roots succeed. If one to three succeed, the best one must meet the criterion
+again on sets 20 and 21.
+
+Every network in criterion 3 is now a training opponent. Success would show that the AI can beat
+all known opponents, not that it generalizes to unseen ones.
 
 ## Compiled simulator
 

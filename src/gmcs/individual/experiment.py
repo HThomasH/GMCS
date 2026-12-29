@@ -104,14 +104,14 @@ def load(path: Path) -> Experiment:
         or opponent_schedule not in (
             {3: ("contact_mix_v1",), 4: ("contact_mix_v1", "contact_mix_v2"),
              5: ("contact_mix_v1", "contact_mix_v2", "contact_mix_v3"),
-             6: ("tactical_mix_v1",), 8: ("varied_mix_v2",)}[version]
+             6: ("tactical_mix_v1",), 8: ("varied_mix_v2", "varied_mix_v3")}[version]
         )
     ):
         raise ValueError(
             "Version 3 requires game revision 10, policy schema 2 and contact_mix_v1. "
             "Later versions also accept game revision 11 and contact_mix_v2. "
             "Version 5 also accepts contact_mix_v3. Version 6 requires tactical_mix_v1 "
-            "and version 8 requires varied_mix_v2."
+            "and version 8 requires varied_mix_v2 or varied_mix_v3."
         )
     if type(data["max_steps"]) is not int or data["max_steps"] < 1:
         raise ValueError("max_steps must be a positive integer")
@@ -153,7 +153,7 @@ def load(path: Path) -> Experiment:
         elif opponent_schedule == "tactical_mix_v1":
             if settings.rollout_episodes % 4:
                 raise ValueError("tactical_mix_v1 requires rollout trials in multiples of four")
-        elif opponent_schedule == "varied_mix_v2":
+        elif opponent_schedule in ("varied_mix_v2", "varied_mix_v3"):
             if settings.rollout_episodes % 8:
                 raise ValueError(
                     f"{opponent_schedule} requires rollout trials in multiples of eight")

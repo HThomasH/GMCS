@@ -7,6 +7,7 @@ from gmcs.erl.opponents import Stream, derive, held_out
 
 _CONTACT_REFERENCES = ("fixed/random_attack", "fixed/pursuit")
 _SQUAD_REFERENCES = ("fixed/squad", "fixed/squad", "fixed/tactical", "fixed/pursuit")
+_PURSUIT_REFERENCES = ("fixed/squad", "fixed/tactical", "fixed/pursuit", "fixed/pursuit")
 
 
 def rule_mix_v1(settings, pool, stream, generation, count):
@@ -51,7 +52,7 @@ def tactical_mix_v1(settings, pool, stream, generation, count):
     return held_out(settings.seed, {name: pool[name]}, stream, count)
 
 
-def varied_mix_v2(settings, pool, stream, generation, count):
+def varied_mix_v2(settings, pool, stream, generation, count, references=_SQUAD_REFERENCES):
     """Mix scripted, frozen, current and past opponents in blocks of eight rollouts.
 
     Each block has two squad, one tactical and one pursuit trial, two frozen networks,
@@ -59,8 +60,8 @@ def varied_mix_v2(settings, pool, stream, generation, count):
     fixed opponent.
     """
     fixed = {name: item for name, item in pool.items() if name.startswith("fixed/")}
-    frozen = sorted(set(fixed) - set(_SQUAD_REFERENCES))
-    if any(name not in pool for name in _SQUAD_REFERENCES) or not frozen:
+    frozen = sorted(set(fixed) - set(references))
+    if any(name not in pool for name in references) or not frozen:
         raise ValueError("The varied mix requires its scripted opponents and a frozen network")
     if stream is Stream.FITNESS:
         return held_out(settings.seed, fixed, stream, count)
@@ -76,7 +77,7 @@ def varied_mix_v2(settings, pool, stream, generation, count):
     names = []
     for block in range(count // 8):
         turn = 2 * (block + generation * (count // 8))
-        names.extend((*_SQUAD_REFERENCES,
+        names.extend((*references,
                       frozen[turn % len(frozen)], frozen[(turn + 1) % len(frozen)],
                       current[int(rng.integers(len(current)))],
                       history[int(rng.integers(len(history)))]))
@@ -84,6 +85,11 @@ def varied_mix_v2(settings, pool, stream, generation, count):
         Trial(derive(settings.seed, stream, generation, i + 1), name)
         for i, name in enumerate(names)
     )
+
+
+def varied_mix_v3(settings, pool, stream, generation, count):
+    """The varied mix with one squad and two pursuit trials in each block."""
+    return varied_mix_v2(settings, pool, stream, generation, count, _PURSUIT_REFERENCES)
 
 
 def _paired_mix(settings, pool, stream, generation, count, fixed, blocks=1):
