@@ -313,6 +313,34 @@ and 17:
 **Root 50 is not confirmed.** It ties with network 45 instead of beating it. Every other part of
 the criterion holds on both sets. It still does better there than its base, which loses by about 0.055.
 
+## Ten times longer from the squad policy: protocol
+
+The user approved this run on 29 December 2026, before launch. The question is whether more
+training gives an AI that beats its base, stays as strong against scripted policies and
+beats every network.
+
+[`configs/individual_rev11_squad_ppo_long.yaml`](../configs/individual_rev11_squad_ppo_long.yaml)
+changes two things from the previous run: 2,400 updates instead of 240, and networks 44 and 45
+join 42 and 43 as frozen opponents. The 16 games against frozen networks are now shared by four.
+New roots 54 to 57 start untrained. Networks 50 to 53 never take part in training.
+
+```bash
+python -m gmcs.individual configs/individual_rev11_squad_ppo_long.yaml --seed 54 --output runs/squad-ppo-long/seed-54
+```
+
+Each final network plays fixture set 18, with 200 seeds per opponent from both seats, against
+the squad, tactical and pursuit policies, networks 44 and 45, and the unseen networks 50 to 53.
+The squad policy plays the same games as a reference. A root succeeds if all three hold:
+
+1. It beats the squad policy: mean above two standard errors, both seats positive.
+2. It is at least as good as the squad policy against the tactical and pursuit policies: neither
+   mean paired difference is below zero by more than two standard errors.
+3. It beats networks 44, 45, 50, 51, 52 and 53: each mean is above two standard errors.
+
+The final network counts, whatever earlier checkpoints score. Updates 240, 600, 1,200 and 1,800
+are also measured to see whether longer training helps. The method is consistent if all four
+roots succeed. If one to three succeed, the best one must meet the criterion again on sets 19 and 20.
+
 ## Compiled simulator
 
 `individual/native.c` repeats the Python game, scripted policies and maneuver networks in C. It
