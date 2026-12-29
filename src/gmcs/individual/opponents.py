@@ -50,6 +50,41 @@ def tactical_mix_v1(settings, pool, stream, generation, count):
     return held_out(settings.seed, {name: pool[name]}, stream, count)
 
 
+def varied_mix_v1(settings, pool, stream, generation, count):
+    """Mix scripted, frozen, current and past opponents in blocks of eight rollouts.
+
+    Each block has two tactical, two pursuit, two frozen networks, one current and
+    one history trial. Frozen networks take turns. Fitness covers every fixed opponent.
+    """
+    scripted = ("fixed/tactical", "fixed/pursuit")
+    fixed = {name: item for name, item in pool.items() if name.startswith("fixed/")}
+    frozen = sorted(set(fixed) - set(scripted))
+    if any(name not in pool for name in scripted) or not frozen:
+        raise ValueError("The varied mix requires both scripted opponents and a frozen network")
+    if stream is Stream.FITNESS:
+        return held_out(settings.seed, fixed, stream, count)
+    if stream is not Stream.ROLLOUT:
+        raise ValueError("The varied mix only schedules rollout and fitness")
+    if count == 0:
+        return ()
+    if count % 8:
+        raise ValueError("The varied mix requires exactly eight trials per block")
+    rng = np.random.Generator(np.random.PCG64(derive(settings.seed, stream, generation)))
+    current = sorted(name for name in pool if name.startswith("current/"))
+    history = sorted(name for name in pool if name.startswith("history/")) or current
+    names = []
+    for block in range(count // 8):
+        turn = 2 * (block + generation * (count // 8))
+        names.extend((*scripted * 2,
+                      frozen[turn % len(frozen)], frozen[(turn + 1) % len(frozen)],
+                      current[int(rng.integers(len(current)))],
+                      history[int(rng.integers(len(history)))]))
+    return tuple(
+        Trial(derive(settings.seed, stream, generation, i + 1), name)
+        for i, name in enumerate(names)
+    )
+
+
 def _paired_mix(settings, pool, stream, generation, count, fixed, blocks=1):
     if stream not in (Stream.ROLLOUT, Stream.FITNESS):
         raise ValueError("Paired opponent mixes only schedule rollout and fitness")

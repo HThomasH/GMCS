@@ -158,10 +158,11 @@ Scores on set 13 against the pure tactical policy, 96 seeds per root from both s
 
 ### Limits
 
-- **Against pursuit there is no progress.** With 16 seeds per root, the change from the
-  untrained AI is -0.087 (SE 0.031), +0.048 (0.035), +0.005 (0.032) and -0.063 (0.047) for
-  roots 42 to 45. Root 42 is worse by more than two standard errors. All four still beat
-  pursuit, as they did before training.
+- **Against pursuit the trained AIs are worse than the tactical policy itself.** On the same
+  48 new seeds (set 14), the pure tactical policy scores +0.311 (SE 0.012). The four trained
+  AIs score +0.135, +0.196, +0.169 and +0.192, below it by about 0.12 to 0.18. They still win.
+  Relative to the untrained AI, whose exploration already costs points, set 13 shows no gain:
+  -0.087 (SE 0.031), +0.048 (0.035), +0.005 (0.032) and -0.063 (0.047) for roots 42 to 45.
 - Training used the tactical policy in half of the games and self-play in the rest. The
   results show AIs that have learned to beat the tactical policy, not AIs that play better
   against any opponent.
@@ -181,3 +182,60 @@ and after training. They describe what changed, not which change causes the wins
   `retreat` in 22% and 17% of choices, up from 2% to 3%.
 - **The tactic remains the base:** `follow` is still the most common choice in almost every
   situation, usually between 50% and 75%.
+
+### The trained AIs against each other
+
+This diagnostic was run on set 14, with 48 seeds from both seats. A positive score favors
+the first AI.
+
+| Game | Score | SE | Wins / draws / losses |
+| --- | ---: | ---: | --- |
+| 44 against 42 | +0.026 | 0.014 | 56 / 6 / 34 |
+| 44 against 43 | +0.090 | 0.016 | 67 / 10 / 19 |
+| 44 against 45 | +0.092 | 0.015 | 64 / 6 / 26 |
+| 45 against 42 | +0.031 | 0.019 | 53 / 2 / 41 |
+| 45 against 43 | +0.087 | 0.019 | 62 / 5 / 29 |
+| 42 against 43 | +0.024 | 0.016 | 52 / 2 / 42 |
+
+Root 45 has the best score against the tactical policy but loses to root 44. Beating the
+tactical policy is therefore a poor measure of general strength.
+
+## Varied opponents: proposed protocol
+
+This proposal awaits the user's approval. No training run has started. The goal is an AI that
+beats the tactical policy without becoming weaker against others.
+
+[`configs/individual_rev11_varied_ppo.yaml`](../configs/individual_rev11_varied_ppo.yaml) uses
+profile version 7. The network, the maneuvers, the start at the tactical policy, the PPO
+settings and the budget of 160 updates of 64 games are those of the longer run. Only the opponents
+change:
+
+| Opponent | Longer run | Varied run |
+| --- | ---: | ---: |
+| Tactical policy | 32 | 16 |
+| Pursuit policy | 0 | 16 |
+| Frozen networks of roots 42 and 43 | 0 | 16 |
+| Itself, current version | 16 | 8 |
+| Itself, one of its last four versions | 16 | 8 |
+
+New roots 46 to 49 start from the untrained network. The frozen networks of roots 44 and
+45 never take part in training. Root 44 beats the other three, so it is the hardest test available.
+
+```bash
+python -m gmcs.individual configs/individual_rev11_varied_ppo.yaml --seed 46 --output runs/varied-ppo/seed-46
+python scripts/evaluate_rule_residual.py configs/individual_rev11_varied_ppo.yaml runs/varied-ppo/seed-46 --fixtures tactical=48 pursuit=48 ai44=48 ai45=48 --unseen ai44=runs/tactical-ppo-long/ia-entrainees/seed-44-generation-160.pt ai45=runs/tactical-ppo-long/ia-entrainees/seed-45-generation-160.pt --tactic --fixture-set 15 --checkpoints 80 --output runs/varied-ppo/evaluation/seed-46.json
+```
+
+Each final network plays set 15, with 48 seeds per opponent from both seats. The pure
+tactical policy plays the same games as a reference. A root succeeds if all three hold:
+
+1. It beats the tactical policy: mean above two standard errors, both seats positive.
+2. It is at least as good as the tactical policy against pursuit: the mean paired difference
+   is not negative.
+3. It beats the unseen AIs 44 and 45: each mean is above two standard errors.
+
+The method is consistent if all four roots succeed. If one to three succeed, the best one
+must meet the criterion again on sets 16 and 17. Partial results are reported per criterion.
+
+**Limits:** AIs 44 and 45 come from the same training method as the frozen opponents, so
+they are unseen but not a new style of play. Everything still happens on one map.

@@ -19,6 +19,7 @@ from gmcs.individual.opponents import (
     contact_mix_v3,
     rule_mix_v1,
     tactical_mix_v1,
+    varied_mix_v1,
 )
 from gmcs.individual.policy import Roster
 
@@ -95,12 +96,13 @@ def advance(settings, scenario, fixed, state, *, opponent_schedule=None):
         None: schedule, "rule_mix_v1": rule_mix_v1,
         "contact_mix_v1": contact_mix_v1, "contact_mix_v2": contact_mix_v2,
         "contact_mix_v3": contact_mix_v3, "tactical_mix_v1": tactical_mix_v1,
+        "varied_mix_v1": varied_mix_v1,
     }
     return generation_step(
         settings, fixed, state, learn=partial(learn, settings, scenario),
         score=partial(evaluate, scenario), bind=lambda roster: roster.agent,
         schedule_fn=scheduler[opponent_schedule],
         fixed_fitness=opponent_schedule in (
-            "contact_mix_v2", "contact_mix_v3", "tactical_mix_v1",
+            "contact_mix_v2", "contact_mix_v3", "tactical_mix_v1", "varied_mix_v1",
         ),
     )

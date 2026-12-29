@@ -34,6 +34,8 @@ class Experiment:
     inputs: dict[str, Path]
     version: int = 1
     opponent_schedule: str | None = None
+    # Names of frozen trained rosters. Their checkpoints are listed in inputs.
+    trained_opponents: tuple[str, ...] = ()
 
 
 def _training_map(path: Path, size: int) -> TerrainMap:
@@ -62,9 +64,9 @@ def load(path: Path) -> Experiment:
     data = load_yaml(path)
     if (
         not isinstance(data, dict) or type(data.get("version")) is not int
-        or data["version"] not in (1, 2, 3, 4, 5, 6)
+        or data["version"] not in (1, 2, 3, 4, 5, 6, 7)
     ):
-        raise ValueError("Expected individual experiment version 1, 2, 3, 4, 5 or 6")
+        raise ValueError("Expected individual experiment version 1, 2, 3, 4, 5, 6 or 7")
     version = data["version"]
     fields = {
         "version", "game_config", "unit_config", "max_steps", "goal_hidden",
@@ -78,15 +80,18 @@ def load(path: Path) -> Experiment:
         fields.add("execution_mode")
     if version >= 5:
         fields.add("rule_exploration")
-    if version == 6:
+    if version >= 6:
         fields.add("maneuver_ticks")
+    if version == 7:
+        fields.add("trained_opponents")
     optional = {"opponent_schedule"} if version == 2 else set()
     if fields - set(data) or set(data) - fields - optional:
         raise ValueError(f"Expected individual experiment fields {sorted(fields)}")
     if version == 4 and (data["execution_mode"] != "goal_free" or data["train_goals"] is not False):
         raise ValueError("Version 4 requires goal_free execution and train_goals: false")
     if version >= 5:
-        mode = {5: "rule_residual", 6: "tactical_maneuvers"}[version]
+        mode = {5: "rule_residual", 6: "tactical_maneuvers",
+                7: "tactical_maneuvers"}[version]
         if data["execution_mode"] != mode or data["train_goals"] is not False:
             raise ValueError(
                 f"Version {version} requires {mode} execution and train_goals: false")
@@ -100,13 +105,14 @@ def load(path: Path) -> Experiment:
         or opponent_schedule not in (
             {3: ("contact_mix_v1",), 4: ("contact_mix_v1", "contact_mix_v2"),
              5: ("contact_mix_v1", "contact_mix_v2", "contact_mix_v3"),
-             6: ("tactical_mix_v1",)}[version]
+             6: ("tactical_mix_v1",), 7: ("varied_mix_v1",)}[version]
         )
     ):
         raise ValueError(
             "Version 3 requires game revision 10, policy schema 2 and contact_mix_v1. "
             "Later versions also accept game revision 11 and contact_mix_v2. "
-            "Version 5 also accepts contact_mix_v3. Version 6 requires tactical_mix_v1."
+            "Version 5 also accepts contact_mix_v3. Version 6 requires tactical_mix_v1 "
+            "and version 7 requires varied_mix_v1."
         )
     if type(data["max_steps"]) is not int or data["max_steps"] < 1:
         raise ValueError("max_steps must be a positive integer")
@@ -129,6 +135,8 @@ def load(path: Path) -> Experiment:
         map_path = path.parent / data["training_map"]
         training_map = _training_map(map_path, game.game.rows)
         inputs["training_map.yaml"] = map_path
+    trained = _trained_opponents(path, data["trained_opponents"]) if version == 7 else {}
+    inputs.update({f"opponent-{name}.pt": checkpoint for name, checkpoint in trained.items()})
     specs, composition = load_unit_setup(units_path)
     if not isinstance(data["erl"], dict):
         raise ValueError("Expected an ERL settings mapping")
@@ -146,6 +154,9 @@ def load(path: Path) -> Experiment:
         elif opponent_schedule == "tactical_mix_v1":
             if settings.rollout_episodes % 4:
                 raise ValueError("tactical_mix_v1 requires rollout trials in multiples of four")
+        elif opponent_schedule == "varied_mix_v1":
+            if settings.rollout_episodes % 8:
+                raise ValueError("varied_mix_v1 requires rollout trials in multiples of eight")
         elif settings.rollout_episodes != 4 or settings.fitness_episodes != 4:
             raise ValueError(f"{opponent_schedule} requires four rollout and four fitness trials")
         if settings.history_size <= 0:
@@ -168,8 +179,37 @@ def load(path: Path) -> Experiment:
         settings, architecture,
         Scenario(game, specs, composition, data["max_steps"], training_map,
                  data.get("game_revision", 9)), inputs, version,
-        opponent_schedule,
+        opponent_schedule, tuple(trained),
     )
+
+
+def _trained_opponents(config: Path, entries) -> dict[str, Path]:
+    """Resolve frozen checkpoints and check that they are the intended files."""
+    if not isinstance(entries, dict) or not entries:
+        raise ValueError("trained_opponents must name at least one checkpoint")
+    paths = {}
+    for name, entry in entries.items():
+        if not isinstance(name, str) or not name.isidentifier() or name in ("pursuit", "tactical"):
+            raise ValueError("Trained opponents need simple names other than the scripted ones")
+        if not isinstance(entry, dict) or set(entry) != {"checkpoint", "sha256"} or not all(
+            isinstance(value, str) for value in entry.values()
+        ):
+            raise ValueError("Each trained opponent requires a checkpoint and its sha256")
+        path = config.parent / entry["checkpoint"]
+        if sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
+            raise ValueError(f"Checkpoint of trained opponent {name} has a different sha256")
+        paths[name] = path
+    return paths
+
+
+def trained_opponent(experiment, path: Path):
+    """Freeze the champion of a checkpoint as an opponent with this profile's settings."""
+    saved = torch.load(path, map_location="cpu", weights_only=True)["population"][0]
+    roster = empty_roster(experiment, 0)
+    roster.load_state_dict(saved["weights"])
+    if roster.fingerprint() != saved["fingerprint"]:
+        raise ValueError(f"Damaged checkpoint: {path}")
+    return roster.requires_grad_(False).agent
 
 
 def _metadata(experiment):
@@ -219,11 +259,15 @@ def _settings(experiment, device, seed):
 
 
 def opponents(experiment):
-    """Return the fixed scripted opponents named by the experiment's schedules."""
+    """Return the fixed opponents named by the experiment: scripted, then frozen networks."""
     scenario = experiment.scenario
-    return fixed_pool(tactical_references(scenario.specs)
-                      if experiment.architecture.execution_mode == "tactical_maneuvers"
-                      else references(scenario.rules_revision))
+    if experiment.architecture.execution_mode != "tactical_maneuvers":
+        return fixed_pool(references(scenario.rules_revision))
+    return fixed_pool({
+        **tactical_references(scenario.specs),
+        **{name: trained_opponent(experiment, experiment.inputs[f"opponent-{name}.pt"])
+           for name in experiment.trained_opponents},
+    })
 
 
 def empty_roster(experiment, seed):

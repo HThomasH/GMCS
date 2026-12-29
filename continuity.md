@@ -691,7 +691,9 @@ stopped after two generations.
   copy of the source, so `src/gmcs` can change in the main checkout meanwhile.
 - The long run is complete and all four roots succeed on set 13: +0.144, +0.163, +0.293 and
   +0.321 against the tactical policy, 665 wins, 12 draws and 91 losses in 768 games. Against
-  pursuit there is no progress, so the AIs learned to beat the tactical policy, not to
-  play better in general. Fixture set 13 is used; 14 to 17 are unused.
-- Next, awaiting the user: they watch a typical game of root 45. A proposal, not approved,
-  is to train against more varied opponents and test on opponents never seen in training.
+  pursuit they are worse than the pure tactical policy (+0.311 on set 14, against +0.135 to
+  +0.196), so they specialized. Root 44 beats the other three. Fixture sets 13 and 14 are used.
+- The user asked on 29 December to vary the opponents. Profile version 7 is implemented and
+  its protocol is in docs/individual_tactical_ppo.md. **The training itself is not approved
+  yet and has not started.** It needs the frozen networks in
+  `runs/tactical-ppo-long/ia-entrainees/`, sent to the user as `ia-entrainees.zip`.

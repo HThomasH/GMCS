@@ -18,7 +18,9 @@ import torch
 from gmcs.erl.checkpoint import load_state
 from gmcs.erl.collection import Trial
 from gmcs.erl.opponents import Stream, derive
-from gmcs.individual.experiment import _metadata, empty_roster, load, opponents
+from gmcs.erl.population import Candidate
+from gmcs.individual.experiment import _metadata, empty_roster, load, opponents, trained_opponent
+from gmcs.individual.maneuvers import MANEUVERS
 from gmcs.individual.matches import collect
 from gmcs.individual.training import summarize
 from gmcs.provenance import environment
@@ -63,7 +65,17 @@ def by_seat(scores, trials):
     }
 
 
-def evaluate(config, run, output, *, counts, fixture_set=1, checkpoints=()):
+def pure_tactic(experiment):
+    """Build a roster that always follows the unchanged tactical policy."""
+    roster = empty_roster(experiment, 0)
+    with torch.no_grad():
+        for model in roster.types.values():
+            model.execution.actor.bias[MANEUVERS.index("follow")] = 1000.0
+    return Candidate("tactic", roster)
+
+
+def evaluate(config, run, output, *, counts, fixture_set=1, checkpoints=(), unseen=None,
+             tactic=False):
     if output.exists():
         raise FileExistsError(output)
     protocol = json.loads((run / "manifest.json").read_text(encoding="utf-8"))["protocol"]
@@ -87,6 +99,12 @@ def evaluate(config, run, output, *, counts, fixture_set=1, checkpoints=()):
     champion, last_hash = restore(settings.generations)
     trials = fixtures(settings.seed, counts, fixture_set)
     pool = opponents(experiment)
+    unseen = {f"fixed/{name}": Path(path) for name, path in (unseen or {}).items()}
+    known = {sha256(path.read_bytes()).hexdigest() for path in experiment.inputs.values()}
+    unseen_hashes = {name: sha256(path.read_bytes()).hexdigest() for name, path in unseen.items()}
+    if unseen.keys() & pool.keys() or known & set(unseen_hashes.values()):
+        raise ValueError("An unseen opponent was already used in training")
+    pool = {**pool, **{name: trained_opponent(experiment, path) for name, path in unseen.items()}}
     if unknown := {trial.opponent for trial in trials} - pool.keys():
         raise ValueError(f"Unknown opponents: {sorted(unknown)}")
 
@@ -112,13 +130,20 @@ def evaluate(config, run, output, *, counts, fixture_set=1, checkpoints=()):
     for generation in checkpoints:
         candidate, digest = restore(generation)
         middle[str(generation)] = {**score(candidate), "checkpoint_sha256": digest}
+    if tactic and experiment.architecture.execution_mode != "tactical_maneuvers":
+        raise ValueError("The tactic reference requires a tactical profile")
+    reference = score(pure_tactic(experiment)) if tactic else None
     report = {
         "version": 1, "seed": settings.seed, "generations": settings.generations,
         "champion_changed": changed, "fixture_set": fixture_set,
+        "unseen_opponents_sha256": unseen_hashes,
         "trials": [asdict(trial) for trial in trials],
         "untrained": baseline, "champion": trained,
         "champion_minus_untrained": paired_difference(
             trained["scores"], baseline["scores"], trials),
+        "tactic": reference,
+        "champion_minus_tactic": paired_difference(
+            trained["scores"], reference["scores"], trials) if tactic else None,
         "checkpoints": middle,
         "champion_minus_checkpoints": {
             generation: paired_difference(trained["scores"], result["scores"], trials)
@@ -144,11 +169,16 @@ def main():
                         help="Use a new number for each new experiment")
     parser.add_argument("--checkpoints", nargs="*", type=int, default=[], metavar="GENERATION",
                         help="Also score these earlier generations on the same fixtures")
+    parser.add_argument("--unseen", nargs="*", default=[], metavar="NAME=CHECKPOINT",
+                        help="Frozen networks never used in training, to list in --fixtures")
+    parser.add_argument("--tactic", action="store_true",
+                        help="Also play the unchanged tactical policy on the same fixtures")
     args = parser.parse_args()
     counts = {name: int(count) for name, count in (item.split("=") for item in args.fixtures)}
     torch.set_num_threads(1)
     report = evaluate(args.config, args.run, args.output, counts=counts,
-                      fixture_set=args.fixture_set, checkpoints=args.checkpoints)
+                      fixture_set=args.fixture_set, checkpoints=args.checkpoints,
+                      unseen=dict(item.split("=", 1) for item in args.unseen), tactic=args.tactic)
     print(json.dumps({key: report[key] for key in (
         "seed", "champion_changed", "champion_minus_untrained")}, indent=2))
 
