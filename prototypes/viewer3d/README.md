@@ -3,6 +3,8 @@
 Turns one recorded match into a single HTML file that plays offline in a browser with WebGL 2.
 It is separate from the `gmcs` package, whose 2D viewer stays the reference.
 
+The site is at <https://gmcs-plum.vercel.app>.
+
 ## What is real and what is decoration
 
 - Positions, health, shots, damage, fields of view and AI choices come from the recorded match.
@@ -33,7 +35,7 @@ The same viewer runs as a public static site on Vercel, without sign-in. The fir
 default, and `?match=NAME` opens another one.
 
 ```bash
-python prototypes/viewer3d/website.py prototypes/viewer3d/site first.json second.json --preview preview.jpg --url https://SITE
+python prototypes/viewer3d/website.py prototypes/viewer3d/site first.json second.json --preview preview.jpg --url https://gmcs-plum.vercel.app
 ```
 
 The built site is kept in `site/`, an exception to the rule on generated data. Vercel is connected to
