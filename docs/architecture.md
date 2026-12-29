@@ -42,12 +42,13 @@ on the left imports the one on the right. The package initializer has no imports
 | `policies` | Defines goal, movement, target, action and team controller contracts. Composes unit decisions. | → actions, communication, goals, observations |
 | `reference_policies` | Supplies random legal, stationary, and deterministic rule-based bundles plus a destination and ship patrol controller for baselines. | → actions, communication, goals, policies, reference_navigation, units |
 | `tactical_policy` | Keeps private exploration, engagement and search goals for a scripted unit. | → actions, contact_policy, goals, movement, observations, perception, policies, reference_navigation, terrain, units, NumPy |
+| `squad_policy` | Adds two movement rules to the unchanged tactical policy. | → actions, reference_navigation, tactical_policy, units |
 | `reference_navigation` | Chooses staging and patrol cells and plans routes from public terrain and confirmed contacts. | → actions, goals, movement geometry, observations, policies, terrain, units |
 | `rewards` | `Reward(previous, action, successor) -> signal` is the strategy contract. `ScoreDeltaReward` computes the default per-team signal. | → game_state, scoring |
 | `training` | Defines masked observations, two-player episodes and task factories. | Standard library |
 | `erl` | Optional integrated evolutionary reinforcement learning runner. | → training, policies, yaml_io, provenance, NumPy, PyTorch, standard library |
 | `individual.encoding`, `individual.policy` | Encode a detached observation and sample a goal and a legal action, or a maneuver around the tactical policy. | → actions, contact_policy, goals, individual.maneuvers, observations, policies, tactical_policy, training, erl.model, erl.ppo, NumPy, PyTorch |
-| `individual.maneuvers` | Turns a network's short movement choice into one legal step, using the unit's report. | → actions, movement, policies, reference_navigation |
+| `individual.maneuvers` | Turns a network's short movement choice into one legal step, using the unit's report. | → actions, policies, reference_navigation |
 | `individual.matches` | Trusted host for side-paired game sessions, reference opponents, terrain protocols, contact metrics and trajectory collection. | → individual.encoding, individual.policy, actions, config, contact_policy, initialization, interactions, session, terrain, terrain_generation, units, reference_policies, rewards, scoring, tactical_policy, erl |
 | `individual.opponents` | Build quota-controlled paired pilot opponent schedules. | → erl.collection, erl.opponents, NumPy |
 | `individual.training`, `individual.experiment` | Batch fresh experience by type and component, configure the shared generation loop, export weights. | → individual.matches, individual.opponents, individual.policy, erl, config, terrain, yaml_io, PyTorch |

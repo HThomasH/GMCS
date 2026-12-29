@@ -695,6 +695,11 @@ stopped after two generations.
   +0.196), so they specialized. Root 44 beats the other three. Fixture sets 13 and 14 are used.
 - The user asked on 29 December to vary the opponents. Profile version 7 is implemented and
   its protocol is in docs/individual_tactical_ppo.md. The user approved the
-  training and it was launched the same day with roots 46 to 49, writing to `runs/varied-ppo/`
-  from a frozen copy of the source. It needs the frozen networks in
+  training, then paused it during its first generation to improve the scripted base first. It needs the frozen networks in
   `runs/tactical-ppo-long/ia-entrainees/`, sent to the user as `ia-entrainees.zip`.
+- `gmcs.squad_policy` is the tactical policy plus two rules: drones step back while
+  reloading, tanks drive straight at an enemy out of range. It scores +0.174 against the
+  tactical policy, matches it against pursuit and beats networks 43 and 44, but loses to 45. See
+  docs/squad_policy.md. `tactical_policy.py` is unchanged and must stay so.
+- Next, awaiting the user: they watch a game and decide whether the squad policy becomes the
+  base and an opponent for PPO. The training profile does not support it yet.

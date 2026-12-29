@@ -3,7 +3,7 @@
 from collections.abc import Iterator, Set
 from functools import lru_cache
 from heapq import heappop, heappush
-from math import atan2, inf, isclose
+from math import atan2, dist, inf, isclose
 
 from gmcs.actions import Direction
 from gmcs.goals import Goal
@@ -132,6 +132,26 @@ def patrol_destination(report: UnitReport, reserved: Set[Cell]) -> Cell | None:
 
     candidates = (cell for cell in reachable if cell != origin and cell not in reserved)
     return min(candidates, key=rank, default=None)
+
+
+def visible_positions(report: UnitReport, *, allies: bool) -> list[Cell]:
+    """List where the unit currently sees its allies, or its enemies."""
+    return [memory.contact.position for memory in report.contacts if memory.current
+            and (memory.contact.team_id == report.own_unit.team_id) == allies]
+
+
+def nearest_step(inputs: UnitDecisionInput, cells: list[Cell], *, away=False) -> Direction | None:
+    """Take one legal step toward the nearest cell, or away from it. Ignores obstacles ahead."""
+    if not cells:
+        return None
+    origin = inputs.report.own_unit.position
+    target = min(cells, key=lambda cell: (dist(cell, origin), cell))
+    sign = -1 if away else 1
+    steps = [(sign * dist(plan_move(origin, direction).destination, target), i, direction)
+             for i, direction in enumerate(inputs.mask.directions)]
+    if not steps or min(steps)[0] >= sign * dist(origin, target):
+        return None
+    return min(steps)[2]
 
 
 def shortest_move(inputs: UnitDecisionInput) -> Direction | None:

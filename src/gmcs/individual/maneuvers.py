@@ -5,29 +5,26 @@ tactical policy, so a maneuver only replaces its movement, waiting and pivots.
 """
 
 from dataclasses import replace
-from math import dist
 
 from gmcs.actions import Action
-from gmcs.movement import plan_move
 from gmcs.policies import UnitDecisionInput
-from gmcs.reference_navigation import shortest_move, staging_goal
+from gmcs.reference_navigation import (
+    nearest_step,
+    shortest_move,
+    staging_goal,
+    visible_positions,
+)
 
 MANEUVERS = ("follow", "wait", "advance", "regroup", "approach", "retreat")
 
 
-def _visible(inputs: UnitDecisionInput, *, allies: bool):
-    report = inputs.report
-    return [memory.contact.position for memory in report.contacts if memory.current
-            and (memory.contact.team_id == report.own_unit.team_id) == allies]
-
-
 def sees_enemy(inputs: UnitDecisionInput) -> bool:
-    return bool(_visible(inputs, allies=False))
+    return bool(visible_positions(inputs.report, allies=False))
 
 
 def available(inputs: UnitDecisionInput) -> tuple[bool, ...]:
     """Regrouping needs a visible ally. Approach and retreat need a visible enemy."""
-    ally, enemy = bool(_visible(inputs, allies=True)), sees_enemy(inputs)
+    ally, enemy = bool(visible_positions(inputs.report, allies=True)), sees_enemy(inputs)
     return True, True, True, ally, enemy, enemy
 
 
@@ -41,14 +38,6 @@ def maneuver_action(name: str, inputs: UnitDecisionInput) -> Action:
         return Action.idle() if direction is None else Action.move(direction)
     if name not in ("regroup", "approach", "retreat"):
         raise ValueError(f"Unknown maneuver: {name!r}")
-    origin = inputs.report.own_unit.position
-    cells = _visible(inputs, allies=name == "regroup")
-    if not cells:
-        return Action.idle()
-    target = min(cells, key=lambda cell: (dist(cell, origin), cell))
-    sign = -1 if name == "retreat" else 1
-    steps = [(sign * dist(plan_move(origin, direction).destination, target), i, direction)
-             for i, direction in enumerate(inputs.mask.directions)]
-    if not steps or min(steps)[0] >= sign * dist(origin, target):
-        return Action.idle()
-    return Action.move(min(steps)[2])
+    cells = visible_positions(inputs.report, allies=name == "regroup")
+    direction = nearest_step(inputs, cells, away=name == "retreat")
+    return Action.idle() if direction is None else Action.move(direction)

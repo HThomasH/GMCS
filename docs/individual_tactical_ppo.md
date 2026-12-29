@@ -202,7 +202,9 @@ tactical policy is therefore a poor measure of general strength.
 
 ## Varied opponents: protocol
 
-The user approved this run on 29 December 2026, before launch. The goal is an AI that
+**Paused.** The user approved this run on 29 December 2026, then paused it during its first
+generation to improve the scripted base first: see the [squad policy](squad_policy.md). It has
+no result. The goal is an AI that
 beats the tactical policy without becoming weaker against others.
 
 [`configs/individual_rev11_varied_ppo.yaml`](../configs/individual_rev11_varied_ppo.yaml) uses

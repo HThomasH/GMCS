@@ -53,7 +53,8 @@ December the base became the stronger tactical policy, trained with PPO. See
 [the tactical PPO profile](docs/individual_tactical_ppo.md). Its pilot ended level with
 the tactical policy. The longer run of 160 generations beats it with all four roots, but became
 weaker than it against the pursuit policy. A run with varied opponents
-started on 29 December, with its protocol there. The earlier proposal below is kept for reference.
+was prepared, then paused to improve the scripted base first: see
+[the squad policy](docs/squad_policy.md). The earlier proposal below is kept for reference.
 
 The earlier proposed experiment was a short supervised comparison with more
 legal-shot and visible-out-of-range examples per minibatch. If that

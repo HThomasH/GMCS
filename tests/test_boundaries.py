@@ -106,6 +106,9 @@ def test_state_and_terrain_dependencies_point_inward() -> None:
             "gmcs.movement", "gmcs.observations", "gmcs.perception", "gmcs.policies",
             "gmcs.reference_navigation", "gmcs.terrain", "gmcs.units",
         },
+        "squad_policy": {
+            "gmcs.actions", "gmcs.reference_navigation", "gmcs.tactical_policy", "gmcs.units",
+        },
         "replay": {
             "gmcs.actions", "gmcs.game_rules", "gmcs.game_state", "gmcs.goals",
             "gmcs.observations", "gmcs.outcomes", "gmcs.scoring", "gmcs.terrain", "gmcs.units",
