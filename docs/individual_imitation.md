@@ -1,5 +1,9 @@
 # Action imitation before individual ERL
 
+**Status:** the revision 11 imitation-only comparison is complete, see [its audit](rev11_imitation_audit.md).
+The training pilot described here was not launched. The current direction is
+[PPO from a scripted policy](individual_tactical_ppo.md).
+
 This is preparation for a new experiment, not evidence that imitation or PPO
 improves play. No demonstration campaign or training campaign is started by
 loading the configuration. Launching the pilot still requires authorization.

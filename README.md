@@ -6,11 +6,21 @@ paired trial plans, builds the terrain and runs headless game episodes. Each rep
 assigns the same scenario seed to every selected architecture and a separate
 policy seed to each one.
 
-## Resume from GitHub
+## Current research
 
-Start with [the cloud handoff](CLOUD_HANDOFF.md) for the current experiment
-status, instructions for a new ChatGPT project and links to the archived
-checkpoints, demonstrations and replays.
+The current goal is an AI that starts as a simple scripted policy, then learns by
+reinforcement (PPO) to beat it. All games use the fixed map Les Trois Passes with game
+rules revision 11.
+
+| Step | Where to read |
+| --- | --- |
+| Scripted base, simple and easy to explain | [Tactical policy](docs/tactical_policy.md), then [squad policy](docs/squad_policy.md) with two more rules |
+| Training protocols and results | [Reinforcement learning on the tactical policy](docs/individual_tactical_ppo.md) |
+| Fast training with a compiled simulator | [Compiled simulator](docs/individual_tactical_ppo.md#compiled-simulator) |
+| Decisions and next steps | [Continuity notes](continuity.md) |
+
+To resume on a new computer or in a new project, start with
+[the cloud handoff](CLOUD_HANDOFF.md).
 
 ## Install and run
 
@@ -44,58 +54,30 @@ dependencies are NumPy and PyYAML. The optional `learning` extra adds PyTorch.
 
 ## Stage 12 · Train individual policies
 
-The [revision 10 training profile](docs/individual_rev10.md) uses Les Trois
-Passes with pivots, private incoming fire sectors and a 360-tick limit.
-It includes a paired inference command for checking the complete setup.
+Tanks, ships and drones each have their own network, and each unit acts on its own report.
+The current training starts from the scripted squad policy:
 
-The [rule-initialized profile](docs/individual_rule_residual.md) starts learned
-units at the scripted pursuit behavior and trains corrections to it.
-The current [tactical PPO profile](docs/individual_tactical_ppo.md) starts from the
-stronger tactical policy and learns when to use short maneuvers.
-The [squad policy](docs/squad_policy.md) improves that tactical policy with two simple rules.
+```sh
+python -m pip install -e ".[dev,learning]"
+python -m gmcs.individual configs/individual_rev11_squad_ppo.yaml --seed 50 --output runs/squad-ppo/seed-50
+```
 
-See the [reward and loss audit](docs/reward_loss_audit.md) for the current
-objective, analytical checks and measured CPU/CUDA costs.
+This profile needs a C compiler and the frozen opponent networks listed in its
+`trained_opponents` section. Those checkpoints are not in the repository. Without them, use
+`configs/individual_rev11_tactical_ppo_long.yaml`, which has no trained opponent and runs
+much more slowly in Python. The earlier experiments keep their own documents:
 
-The [Stage 12 pilot](docs/individual.md) trains a roster of tank, ship and drone
-policies on procedural GMCS maps. Each type has its own goal selector and
-goal-conditioned execution model. Each unit acts on its own report. The
-simulation rules and unit catalog are unchanged.
+| Experiment | Outcome |
+| --- | --- |
+| [ERL pilots](docs/individual.md) on procedural maps, then on the fixed map | No sustained improvement |
+| [Revision 10 profile](docs/individual_rev10.md) and its [behavior audit](docs/rev10_pilot_behavior.md) | Pivots, private fire sectors and a 360-tick limit |
+| [Imitation of the pursuit policy](docs/individual_imitation.md) and its [audit](docs/rev11_imitation_audit.md) | Below its teacher |
+| [Corrections to the pursuit policy](docs/individual_rule_residual.md) | One root of three beat the rule |
 
-The user approved the fixed 32 x 32 map
-[Les Trois Passes](configs/les_trois_passes.yaml) on 12 December 2026.
-The [version 2 experiment](configs/individual_fixed.yaml) uses it for training
-and selection fitness, with separate procedural 32 x 32 validation and test
-maps that exclude its terrain hash. Version 1 remains unchanged. See the
-[fixed-map protocol](docs/individual.md#approved-fixed-map-experiment).
-The user also approved four tanks, two ships and two drones per side and
-120 ticks at 0.5 seconds per tick, for a maximum of 60 seconds. The fixed
-experiment uses [units_fixed.yaml](configs/units_fixed.yaml) with unchanged
-unit statistics. Its ERL budget remains provisional. Use a new output
-directory and do not resume incompatible earlier checkpoints. The
-[approved ERL pilot](docs/individual.md#approved-erl-pilot) has a separate
-[configuration](configs/individual_pilot.yaml) and
-[launcher](scripts/run_individual_pilot.py) for seeds 42, 43 and 44, totaling
-852 matches. Start with `python scripts/run_individual_pilot.py --seed 42 --until 1`
-and continue with the same output path and `--resume`. The completed campaign
-ran 852 matches. Mean validation score changed from -0.070023 to -0.076389,
-so the exploratory progress criterion failed. Final test mean was -0.079282
-with no wins, 48 draws and 24 losses. See [the results](docs/individual.md#completed-pilot-results).
+The [reward and loss audit](docs/reward_loss_audit.md) covers the objective, analytical checks
+and CPU/CUDA costs of the first pilot.
 
-After all three seeds finish, generate the report with
-`python scripts/summarize_individual_pilot.py --output runs/erl-pilot`.
-
-The recommendation for future experiments is one fixed map for all four phases,
-with separate evaluation seeds and reversed seats, leaving generalization for
-later. This is not enabled by default and changes no existing configuration.
-A separate inference-only
-[post hoc diagnostic](docs/individual.md#post-hoc-fixed-map-diagnostic) of
-the existing G1/G5 champions on Les Trois Passes completed 144 matches.
-Validation mean increased by +0.009838, mainly from seed 44. Fixed-map test
-mean was -0.076389, with no wins, 47 draws and 25 losses. This post hoc
-diagnostic proves no learning gain and preserves the original failed criterion.
-Verification passed 390 tests and seven subtests, with Ruff passing.
-
+The original version 1 profile is small and self-contained. It trains on procedural maps.
 From the activated project environment, use a fresh output directory.
 
 ```sh
@@ -562,7 +544,9 @@ reset if you need to resume.
 | [configs/terrain.yaml](configs/terrain.yaml) | Example terrain and experiment settings |
 | [configs/units.yaml](configs/units.yaml) | Example unit statistics and team composition |
 | [configs/erl.yaml](configs/erl.yaml) | Stage 11 population, PPO, evaluation and self-play budgets |
-| [tests](tests/) | Configuration, component boundaries and headless smoke tests |
+| [src/gmcs/individual](src/gmcs/individual/) | Learned units, training profiles and the compiled simulator |
+| [scripts](scripts/) | Evaluation of scripted and trained policies |
+| [tests](tests/) | Game rules, component boundaries, training and simulator equivalence |
 | [Architecture](docs/architecture.md) | Dependency directions, design trade-offs and experimental controls |
 | [Gameplay specification](docs/game_specification.md) | Authoritative home for approved mechanics and open game questions |
 | [System audit](docs/system_audit.md) | Review of the implementation and its known limits |

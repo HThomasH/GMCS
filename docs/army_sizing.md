@@ -8,7 +8,7 @@ with unchanged unit statistics. Version 1 and game rules are unchanged.
 
 ## Protocol and records
 
-[The benchmark](../benchmarks/army_sizing.py) ran 48 reference-policy matches
+The benchmark ran 48 reference-policy matches
 in 94.18 seconds of wall time with three workers. Each composition had 12
 matches: seeds 11, 22 and 33 crossed with rule/rule, random/random, rule/random
 and random/rule. All agents were autonomous, using authorized unit reports and
@@ -20,7 +20,8 @@ The four horizons are prefixes of the same games: 40/80/120/160 ticks at
 0.5 seconds per tick, or 20/40/60/80 seconds. Early terminal states carry
 forward. These are not four independent campaigns. Local ignored records are
 `runs/army-sizing/summary.csv` and `runs/army-sizing/plan.json`, with archived
-inputs, source, runtime versions and per-match traces. Reproduce in a fresh directory.
+inputs, source, runtime versions and per-match traces. The script was removed after
+use. To reproduce, check out commit 876b118 and use a fresh directory.
 
 ```sh
 python benchmarks/army_sizing.py --seeds 11 22 33 --workers 3 --output runs/army-sizing-new

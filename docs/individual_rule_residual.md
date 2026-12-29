@@ -1,5 +1,8 @@
 # Learning from the rule-based behavior
 
+**Status:** complete. The third pilot stopped after two generations when the user chose the stronger
+tactical policy as base. The current direction is [PPO from that policy](individual_tactical_ppo.md).
+
 On 26 December 2026 the user asked for learned units that start with the
 behavior of the rule-based units, then change it through training, and
 that compete against the rule-based units. This profile implements that

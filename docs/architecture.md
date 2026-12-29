@@ -4,6 +4,7 @@ The unit of comparison is a decision architecture operating on one replicate
 of a common game. The package prepares those assignments, generates the terrain
 and runs headless episodes from externally supplied joint actions. The pilot
 runner dispatches baseline policies and records the resulting comparison.
+A separate, optional learning layer trains individual units.
 
 ## Code and dependency direction
 
@@ -143,9 +144,7 @@ stays in the trusted experiment and match layers, with no change to policy
 observation access or game rules. See the [fixed-map protocol](individual.md#approved-fixed-map-experiment).
 
 The approved pilot adds a separate experiment configuration and the
-`rule_mix_v1` opponent schedule. The launcher snapshots per-seed YAML inputs
-outside the package, then invokes the existing individual experiment runner.
-It does not own simulation or optimization logic. The provisional fixed-map
+`rule_mix_v1` opponent schedule. The provisional fixed-map
 configuration and version 1 protocol remain separate. See the
 [pilot protocol](individual.md#approved-erl-pilot).
 
@@ -424,3 +423,10 @@ the network and supplies prior action probabilities. The network learns a
 correction to them. The prior is stored with each observation, so PPO replays the
 same distribution without calling the rule or seeing game state. The rule never
 depends on learning code. See [the profile](individual_rule_residual.md).
+
+Profile versions 6 and 8 use `tactical_maneuvers` instead. The base policy, tactical or squad,
+decides until the network picks a short maneuver, which `individual.maneuvers` turns into one
+legal step. Version 8 also accepts frozen networks as opponents and `simulator: native`.
+`individual.native` then plays training matches in C and returns the same trajectories as
+`individual.matches`. The Python modules stay the reference: a rule change must be made in both,
+and `tests/test_native.py` compares them. See [the profile](individual_tactical_ppo.md).

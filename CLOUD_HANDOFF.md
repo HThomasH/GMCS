@@ -20,51 +20,37 @@ Paste this into the project instructions.
 > Use docs/game_specification.md for gameplay and docs/architecture.md for
 > module boundaries. Ask me before changing an approved gameplay rule or
 > starting a full training campaign. Use revision 11 of Les Trois Passes for
-> the current research work and read docs/rev11_imitation_audit.md for the
-> completed comparison and next experiment proposal. Keep source and
+> the current research work and read docs/individual_tactical_ppo.md for the
+> current protocol and results. Keep source and
 > documentation in English. Reply to me in French. Work directly unless I
 > explicitly request delegation. Record new decisions in continuity.md and
 > keep reproducibility artifacts in persistent storage.
 
 ## Current research state
 
-Use the [revision 11 profile](configs/individual_rev11_imitation.yaml)
-for the current setup. Les Trois Passes is a fixed 32 × 32 map. Both
-teams deploy four tanks, two ships and two drones. A game lasts at most
-360 half-second ticks. The positional pivot action is available to tanks and
-ships. A drone changes orientation through movement and has 360-degree vision.
+Les Trois Passes is a fixed 32 × 32 map. Both teams deploy four tanks, two ships and two
+drones. A game lasts at most 360 half-second ticks. The positional pivot action is available
+to tanks and ships. A drone changes orientation through movement and has 360-degree vision.
 Use [the unit catalog](configs/units_rev10.yaml) and
 [the gameplay specification](docs/game_specification.md) for exact mechanics.
 
-The completed imitation-only audit trained on 36 games of scripted
-`ContactPursuitPolicy` across independent roots 42, 43 and 44. A predetermined
-warm roster per root then played eight games against the teacher with
-seats swapped. It scored −0.059 overall with six wins, two draws and
-16 losses. First sightings were comparable. The student fired on 213 of
-446 legal decisions and closed the distance on 45% of resolved moves
-while observing a target outside range. The teacher took all its legal
-shots and had a 99% closing rate. See [the audit](docs/rev11_imitation_audit.md)
-for counts, limitations and the full proposal.
+The user wants learned units that start from rule-based behavior and become clearly smarter
+through reinforcement learning, not through hand-made changes. The work so far:
 
-On 26 December 2026 the user chose a different next direction: learned units
-that start from the rule-based behavior and train away from it. See
-[the rule-initialized profile](docs/individual_rule_residual.md). On 28
-December the base became the stronger tactical policy, trained with PPO. See
-[the tactical PPO profile](docs/individual_tactical_ppo.md). Its pilot ended level with
-the tactical policy. The longer run of 160 generations beats it with all four roots, but became
-weaker than it against the pursuit policy. The base is
-now [the squad policy](docs/squad_policy.md), trained with a compiled simulator. The end of
-docs/individual_tactical_ppo.md has the current protocol and results. The earlier proposal below is kept for reference.
+1. **Imitation only.** Networks trained to copy the pursuit policy stayed below it, at −0.059
+   over 24 games. See [the audit](docs/rev11_imitation_audit.md), whose proposed follow-up was
+   not launched.
+2. **Corrections to the pursuit policy.** One root of three beat it. See
+   [the rule-initialized profile](docs/individual_rule_residual.md).
+3. **PPO from the tactical policy.** All four roots of the 160-generation run beat it, but became
+   weaker than it against pursuit.
+4. **PPO from the squad policy.** [The squad policy](docs/squad_policy.md) is the tactical policy
+   plus two simple rules. All four roots beat it after 240 generations, without a confirmed
+   success against every opponent. A run ten times longer started on 29 December 2026.
 
-The earlier proposed experiment was a short supervised comparison with more
-legal-shot and visible-out-of-range examples per minibatch. If that
-produces a credible starting policy, the proposed first large run is
-evolution-only from imitation with three roots and 30 reported
-generations. The design reserves a fixed selection panel, separate fresh
-validation and a sealed final test. Checkpoints for any later PPO
-comparison must start from the same warm weights. The exact transfer
-between budgets and the sealed-test schedule still need implementation.
-Full evolution, PPO and the final test are pending the user's approval.
+Protocols and results of steps 3 and 4, and the compiled simulator that makes training about
+300 times faster, are in [one document](docs/individual_tactical_ppo.md).
+[Continuity](continuity.md) records the latest decisions and next steps.
 
 ## Run in a cloud terminal
 
@@ -104,7 +90,7 @@ Open `runs/individual-rev11-imitation-audit/seed-42/pair-1-student-side-1.html`
 in a browser to see the student win. The seat-zero replay is a draw.
 The files contain the full match and require no server.
 
-You can regenerate the current seed-42 comparison directly from the
+You can regenerate the seed-42 imitation comparison directly from the
 repository with these commands. This repeats the completed supervised
 audit and its validation games.
 
@@ -138,6 +124,8 @@ reference for the original artifact.
 - [Continuity and decision history](continuity.md)
 - [Gameplay specification](docs/game_specification.md)
 - [Architecture and information boundaries](docs/architecture.md)
+- [Current training: protocols, results and compiled simulator](docs/individual_tactical_ppo.md)
+- [Squad policy, the scripted base](docs/squad_policy.md)
 - [Revision 11 imitation audit and proposed budget](docs/rev11_imitation_audit.md)
 - [Imitation configuration and commands](docs/individual_imitation.md)
 - [Rule-initialized learning and pilot protocol](docs/individual_rule_residual.md)

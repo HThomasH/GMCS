@@ -4,6 +4,13 @@ The goal is an AI that starts as the simple [tactical policy](tactical_policy.md
 becomes better than it through reinforcement learning. The tactical policy itself is
 unchanged. Profile version 6 adds a neural network around it.
 
+| Run | Base | Roots | Outcome |
+| --- | --- | --- | --- |
+| [Pilot](#results), 24 updates | Tactical | 42 to 45 | Level with its base |
+| [Longer run](#longer-training-results), 160 updates | Tactical | 42 to 45 | Beats its base, weaker against pursuit |
+| [Squad run](#training-from-the-squad-policy-protocol), 240 updates | [Squad](squad_policy.md) | 50 to 53 | Beats its base, only a tie against network 45 |
+| [Ten times longer](#ten-times-longer-from-the-squad-policy-protocol), 2,400 updates | Squad | 54 to 57 | Launched on 29 December 2026 |
+
 ## Design
 
 Tanks, ships and drones each have one network, trained with PPO. A unit's network reads

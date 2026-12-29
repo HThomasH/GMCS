@@ -76,7 +76,8 @@ reward shaping or coefficient changes.
 
 ## Device measurements and validation
 
-Measured records are `runs/device-audit/results.json`. Reproduce in a new
+The three scripts cited below were removed after use and remain in commit 876b118.
+Measured records are `runs/device-audit/results.json`. Reproduce from that commit in a new
 directory with `python benchmarks/individual_device.py --output runs/device-audit-new`.
 Single-observation CPU-I/O forward latency was 0.130 ms on CPU and 0.676 ms
 on CUDA. At batch 4096 with resident tensors, CPU was 1.290 ms and CUDA
@@ -101,7 +102,7 @@ seven subtests, with Ruff passing.
 960 team ticks and 19 nonzero immediate rewards. Independent return and loss
 recalculation reproduced the exact refined PPO candidate fingerprint. This
 audit changed no archived candidate or setting. Reproduction requires the
-same learner source as the pilot and a new output directory.
+same learner source as the pilot and a new output directory, from commit 876b118.
 
 ```sh
 python scripts/audit_individual_ppo.py --pilot runs/erl-pilot --output runs/ppo-audit-new

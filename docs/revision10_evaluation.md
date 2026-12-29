@@ -66,7 +66,8 @@ when replayed through the engine.
 
 ## Controlled matchups
 
-Run the equal-point matchups from the project root.
+The script was removed after use. To run the equal-point matchups again, check out
+commit 876b118 and start from the project root.
 
 ```sh
 python scripts/revision10_matchups.py --output runs/rev10-matchups

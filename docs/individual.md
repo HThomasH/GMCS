@@ -107,8 +107,8 @@ Report outcomes by opponent, nonzero reward frequency and compute cost.
 This criterion makes no statistical significance claim. Reward remains team
 score change. The completed results are recorded below.
 
-Run the [launcher](../scripts/run_individual_pilot.py) from the project root,
-once for each seed 42, 43 and 44. It uses one PyTorch thread and creates
+The launcher was removed after use. To reproduce, check out commit 876b118.
+Run it from the project root, once for each seed 42, 43 and 44. It uses one PyTorch thread and creates
 `<output>/seed-42/inputs/` containing four self-contained YAML files, with the
 selected seed in the game file and local references in the experiment file.
 Results go to `<output>/seed-42/run/`. Existing seed directories are never
@@ -171,7 +171,8 @@ become evidence of unseen-map generalization.
 
 The completed diagnostic covered 144 matches and 17,280 ticks across the three pilot seeds, with
 54 new paired-trial seeds, both seats, paired G1/G5 validation and G5 test.
-Run once for each seed 42, 43 and 44 in the same diagnostic output root.
+The script was removed after use. To reproduce, check out commit 876b118 and run
+once for each seed 42, 43 and 44 in the same diagnostic output root.
 
 ```sh
 python scripts/evaluate_fixed_pilot.py --pilot runs/erl-pilot --output runs/fixed-eval --seed 42

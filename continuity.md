@@ -4,6 +4,9 @@ Last updated: 29 December 2026. Read this file when resuming work and update it
 as decisions, results, blockers and next steps change. Documentation and code
 are in English. Follow [AGENTS.md](AGENTS.md) for collaboration rules.
 
+The current work is in [the last section](#reinforcement-learning-on-the-tactical-policy-current-direction).
+The sections before it are the history of earlier experiments. Their "next" steps are closed.
+
 ## Implemented and authoritative
 
 - The headless CPU simulator implements terrain, deployment, movement, combat,
@@ -709,3 +712,7 @@ stopped after two generations.
   57, `runs/squad-ppo-long/`, started on 29 December from a frozen copy of the source.
 - The user asked for the fastest possible training without losing quality. `simulator: native`
   plays identical matches in C, about 300 times faster per update than the 160-generation run.
+- On 29 December the user approved removing eight scripts of finished experiments and their
+  tests: the ERL pilot launcher, report, audit, fixed-map diagnostic and critic initialization,
+  the revision 10 matchups, and the army-sizing and device benchmarks. Results stay in `docs/`.
+  The scripts cited in the older sections above remain in commit 876b118.

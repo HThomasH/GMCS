@@ -1,5 +1,7 @@
 # GMCS system audit
 
+**Status:** historical review of commit `265984a`. Later changes are not reflected here.
+
 ## Assessment
 
 The local simulator warrants use for integration tests, policy development and pilot episodes. The current match shows that two identical controllers can reproduce a symmetric draw. It does not establish that decentralized, centralized and hierarchical control have comparable decision rights, or that one organization performs better. The first two findings below should be resolved before interpreting such a comparison.
