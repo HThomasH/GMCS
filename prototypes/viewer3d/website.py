@@ -55,7 +55,6 @@ def build(matches: list[Path], output: Path, preview: Path | None, url: str | No
         "__CODE__": f'<script type="module" src="{code}"></script>'})
     (output / "index.html").write_text(
         page.replace('<html lang="en">', f'<html lang="{first["lang"]}">'), encoding="utf-8")
-    shutil.copy(HERE / "vercel.json", output / "vercel.json")
 
 
 if __name__ == "__main__":

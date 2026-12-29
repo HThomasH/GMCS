@@ -33,13 +33,14 @@ The same viewer runs as a public static site on Vercel, without sign-in. The fir
 default, and `?match=NAME` opens another one.
 
 ```bash
-python prototypes/viewer3d/website.py runs/viewer3d/site first.json second.json --preview preview.jpg --url https://SITE
-python prototypes/viewer3d/deploy.py runs/viewer3d/site
+python prototypes/viewer3d/website.py prototypes/viewer3d/site first.json second.json --preview preview.jpg --url https://SITE
 ```
 
-`vercel.json` sets the security headers and lets browsers keep the files of `static/`, whose names
-change with their content. Pushing to GitHub does not update the site, since the assets and matches
-are not in the repository.
+The built site is kept in `site/`, an exception to the rule on generated data. Vercel is connected to
+the GitHub repository and serves this folder without a build, as set in [`vercel.json`](../../vercel.json)
+at the repository root. That file also sets the security headers and lets browsers keep the files of
+`static/`, whose names change with their content. To update the site, run the command above, commit
+`site/` and push to the production branch.
 
 ## Assets
 
@@ -57,7 +58,7 @@ node images.mjs SKY_JPEG TEXTURE_DIR assets/images
 | File | Role |
 | --- | --- |
 | `record.py`, `render.py` | Record a match, then join it with the viewer and assets |
-| `website.py`, `deploy.py`, `vercel.json` | Build the web site and publish it on Vercel |
+| `website.py`, `site/` | Build the web site, and the published result |
 | `src/match.js` | Continuous motion, aiming and shot times from the recorded steps |
 | `src/world.js`, `src/units.js`, `src/effects.js` | Terrain, vehicles, shots and explosions |
 | `src/director.js` | Automatic camera |

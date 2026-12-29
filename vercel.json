@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "regions": [
-    "fra1"
-  ],
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": "prototypes/viewer3d/site",
   "headers": [
     {
       "source": "/(.*)",

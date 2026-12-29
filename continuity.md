@@ -718,7 +718,9 @@ stopped after two generations.
   models, real-time action and few slow motions. The prototype is in `prototypes/viewer3d/`. Its
   assets and pages are outside source control and were sent to the user. The 2D viewer stays.
 - The user asked to publish this viewer on Vercel, open in one click, configured like their Aello
-  project. It is a public static site without sign-in, built by `website.py`.
+  project, through GitHub and without an access token. The public static site is built by
+  `website.py` into `prototypes/viewer3d/site/`, which the user agreed to keep in the repository.
+  `vercel.json` at the root serves it. Connecting the repository in Vercel is the user's step.
 - The user asked for the fastest possible training without losing quality. `simulator: native`
   plays identical matches in C, about 300 times faster per update than the 160-generation run.
 - On 29 December the user approved removing eight scripts of finished experiments and their

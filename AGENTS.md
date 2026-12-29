@@ -13,6 +13,7 @@ Write source code, examples and documentation in English.
   decisions, results, blockers and next steps change. Clearly distinguish
   user-approved decisions from proposals awaiting validation.
 - For a fresh cloud session, read `CLOUD_HANDOFF.md` alongside `continuity.md`.
+- To connect or publish through another service, prefer its GitHub integration to an access token.
 
 ## Changing behavior
 
