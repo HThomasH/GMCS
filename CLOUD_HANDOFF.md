@@ -46,7 +46,8 @@ through reinforcement learning, not through hand-made changes. The work so far:
    weaker than it against pursuit.
 4. **PPO from the squad policy.** [The squad policy](docs/squad_policy.md) is the tactical policy
    plus two simple rules. All four roots beat it after 240 generations, without a confirmed
-   success against every opponent. A run ten times longer started on 29 December 2026.
+   success against every opponent. A run ten times longer beat it by more, but lost some
+   strength against pursuit and did not beat every other network.
 
 Protocols and results of steps 3 and 4, and the compiled simulator that makes training about
 300 times faster, are in [one document](docs/individual_tactical_ppo.md).

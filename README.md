@@ -478,6 +478,8 @@ view of each team in its color. Click a unit, on the map or in the list, to see 
 its field of view and the enemies it sees. The View menu can also show the game as one
 recorded observer sees it, with its last sightings, or as a team's observers see it
 together. This combined view is only for the spectator. Units never receive it.
+
+A realistic 3D viewer is being prototyped in [`prototypes/viewer3d/`](prototypes/viewer3d/README.md).
 Pass every unit ID in `observers` to see complete fields of view. The status bar shows
 the episode's global score and outcome in every view. The HTML works offline
 and can also be downloaded from Colab. You can recreate it from the JSON without

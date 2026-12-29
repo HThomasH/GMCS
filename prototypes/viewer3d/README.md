@@ -1,0 +1,49 @@
+# 3D match viewer (prototype)
+
+Turns one recorded match into a single HTML file that plays offline in a browser with WebGL 2.
+It is separate from the `gmcs` package, whose 2D viewer stays the reference.
+
+## What is real and what is decoration
+
+- Positions, health, shots, damage, fields of view and AI choices come from the recorded match.
+- The rules advance in half-second steps. Within a step, shots are spread out and movement is
+  smoothed so that the match plays as continuous action. Order between steps never changes.
+- Mountains and water follow the map's cells. Relief, trees, rocks, sky, camera and drone altitude
+  are decoration. A tree never blocks a shot or a view.
+- Vehicle models are a visual choice. Both sides have identical statistics, and the real drone
+  used as a model is unarmed.
+
+## Build a page
+
+Run from the repository root, with the project installed:
+
+```bash
+npm --prefix prototypes/viewer3d ci
+npm --prefix prototypes/viewer3d run build
+python prototypes/viewer3d/record.py CONFIG CHECKPOINT match.json --seed SEED --names "Trained AI" "Base" --title "Title" --intro "One sentence."
+python prototypes/viewer3d/render.py match.json match.html
+```
+
+`record.py` plays the match again with the Python engine. `--seed` is a trial seed from an
+evaluation file, and `--score` makes the command fail if the result differs from it.
+
+## Assets
+
+`assets/` is not in the repository. Unpack `viewer3d-assets.zip`, sent to the user, in this folder. To
+rebuild it instead, download the sources listed in
+[CREDITS.md](CREDITS.md), name each model `FIRST_8_CHARACTERS_OF_ITS_ID.glb`, then run in this folder:
+
+```bash
+node prepare.mjs MODEL_DIR assets/models
+node images.mjs SKY_JPEG TEXTURE_DIR assets/images
+```
+
+## Source
+
+| File | Role |
+| --- | --- |
+| `record.py`, `render.py` | Record a match, then join it with the viewer and assets |
+| `src/match.js` | Continuous motion, aiming and shot times from the recorded steps |
+| `src/world.js`, `src/units.js`, `src/effects.js` | Terrain, vehicles, shots and explosions |
+| `src/director.js` | Automatic camera |
+| `src/main.js`, `src/words.js`, `shell.html` | Rendering loop, controls, texts (English and French) |

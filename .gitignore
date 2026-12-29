@@ -20,3 +20,5 @@ checkpoints/
 !.env.example
 .DS_Store
 Thumbs.db
+node_modules/
+prototypes/viewer3d/assets/

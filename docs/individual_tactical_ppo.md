@@ -9,7 +9,7 @@ unchanged. Profile version 6 adds a neural network around it.
 | [Pilot](#results), 24 updates | Tactical | 42 to 45 | Level with its base |
 | [Longer run](#longer-training-results), 160 updates | Tactical | 42 to 45 | Beats its base, weaker against pursuit |
 | [Squad run](#training-from-the-squad-policy-protocol), 240 updates | [Squad](squad_policy.md) | 50 to 53 | Beats its base, only a tie against network 45 |
-| [Ten times longer](#ten-times-longer-from-the-squad-policy-protocol), 2,400 updates | Squad | 54 to 57 | Launched on 29 December 2026 |
+| [Ten times longer](#ten-times-longer-from-the-squad-policy-protocol), 2,400 updates | Squad | 54 to 57 | Beats its base by more, not every trained network |
 
 ## Design
 
@@ -312,6 +312,37 @@ The squad policy plays the same games as a reference. A root succeeds if all thr
 The final network counts, whatever earlier checkpoints score. Updates 240, 600, 1,200 and 1,800
 are also measured to see whether longer training helps. The method is consistent if all four
 roots succeed. If one to three succeed, the best one must meet the criterion again on sets 19 and 20.
+
+### Results of the longer run
+
+Each root trained on 153,600 games in about 50 minutes. Mean scores of the final networks on set 18,
+400 games per cell. Standard errors are at most 0.009. The first row is the squad policy on root
+54's games.
+
+| Policy | Squad | Tactical | Pursuit | 44 | 45 | 50 | 51 | 52 | 53 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Squad policy (base) | 0 | +0.179 | +0.325 | +0.073 | -0.051 | -0.216 | -0.246 | -0.106 | -0.111 |
+| Root 54 | **+0.326** | +0.350 | +0.273 | +0.098 | +0.018 | -0.061 | -0.113 | +0.093 | +0.016 |
+| Root 55 | **+0.330** | +0.294 | +0.298 | +0.077 | +0.043 | -0.014 | -0.083 | +0.069 | -0.013 |
+| Root 56 | **+0.310** | +0.329 | +0.282 | +0.146 | +0.032 | +0.043 | -0.063 | +0.085 | -0.024 |
+| Root 57 | **+0.289** | +0.362 | +0.288 | +0.117 | +0.017 | +0.023 | -0.016 | +0.137 | +0.039 |
+
+- **Beating the base:** all four roots do, from both seats. The previous run gave +0.10 to +0.24.
+- **Not weaker against scripted policies:** all four gain 0.117 to 0.191 against the tactical policy
+  but lose 0.028 to 0.052 against pursuit, more than two standard errors. All fail this part.
+- **Beating every network:** none does. Root 57 beats five of six and does not beat network 51.
+
+**No root succeeded, so sets 19 and 20 were not used.** Longer training made the AIs stronger, but
+the gain flattens. Mean score against the six networks, by update:
+
+| Root | 240 | 600 | 1,200 | 1,800 | 2,400 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 54 | +0.007 | +0.015 | +0.023 | +0.003 | +0.009 |
+| 55 | -0.040 | +0.028 | +0.006 | +0.016 | +0.013 |
+| 56 | +0.011 | +0.017 | +0.038 | +0.020 | +0.036 |
+| 57 | -0.026 | -0.009 | +0.040 | +0.032 | +0.053 |
+
+Networks 44 and 45 were training opponents here. Networks 50 to 53 were unseen.
 
 ## Compiled simulator
 

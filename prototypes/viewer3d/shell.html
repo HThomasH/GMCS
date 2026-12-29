@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GMCS 3D</title>
+<style>
+  :root { color-scheme: dark; --glass: rgb(9 15 21 / .72); --line: rgb(190 215 235 / .16); --ink: #e9f0f5; --dim: #9fb0bd; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1116; color: var(--ink); font: 14px/1.4 system-ui, "Segoe UI", Roboto, sans-serif; }
+  [hidden] { display: none !important; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+  .tag { position: absolute; left: 0; top: 0; text-align: center; font-size: 11px; font-weight: 600; text-shadow: 0 1px 3px #000, 0 0 6px #000; transform-origin: 50% 100%; white-space: nowrap; will-change: transform; }
+  .tag i { display: block; width: 46px; height: 4px; margin: 2px auto 0; background: rgb(0 0 0 / .65); outline: 1px solid rgb(0 0 0 / .5); }
+  .tag s { display: block; height: 100%; background: var(--team); }
+  .tag em { display: block; font-style: normal; font-size: 13px; color: #ffd23f; min-height: 0; }
+  .tag.far span { display: none; }
+  .damage { position: absolute; left: 0; top: 0; font-weight: 800; font-size: 19px; color: #fff1d0; text-shadow: 0 0 8px #ff7a1a, 0 1px 2px #000; }
+  header { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(720px, calc(100% - 24px)); pointer-events: none; }
+  .sides { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: end; text-shadow: 0 1px 4px rgb(0 0 0 / .8); }
+  .side { min-width: 0; } .side:last-child { text-align: right; }
+  .side strong { display: block; font-size: 15px; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .army { display: flex; gap: 3px; } .side:last-child .army { justify-content: flex-end; }
+  .army svg { width: 22px; height: 22px; pointer-events: auto; cursor: pointer; filter: drop-shadow(0 1px 2px #000); }
+  .army svg.lost { opacity: .22; fill: #cdd6dc !important; }
+  #clock { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; }
+  .balance { position: relative; height: 5px; margin-top: 6px; background: #ff5a3c; }
+  #balance { height: 100%; background: #4aa3ff; border-right: 2px solid #fff; transition: width .5s; }
+  .scores { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
+  .credits { font-size: 11px; opacity: .75; } .credits a { color: inherit; }
+  .note { font-weight: 400; opacity: .75; }
+  #feed { position: fixed; right: 16px; top: 108px; text-align: right; font-size: 14px; text-shadow: 0 1px 3px #000, 0 0 8px rgb(0 0 0 / .7); pointer-events: none; }
+  #feed p { margin: 0 0 4px; } #feed .kill { font-size: 16px; font-weight: 700; } #feed i, #log i { font-style: normal; color: #ffcf8a; }
+  footer { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(1180px, calc(100% - 20px)); padding: 4px 12px 8px; background: var(--glass); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(10px); }
+  .time { position: relative; height: 34px; }
+  .time::before { content: ""; position: absolute; left: 0; right: 0; top: 16px; height: 2px; background: rgb(255 255 255 / .22); }
+  #done { position: absolute; left: 0; top: 16px; height: 2px; background: #fff; }
+  #marks { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #seek { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; appearance: none; cursor: pointer; }
+  #seek::-webkit-slider-runnable-track { height: 34px; } #seek::-moz-range-track { height: 34px; background: none; }
+  #seek::-webkit-slider-thumb { appearance: none; width: 4px; height: 34px; background: #fff; border-radius: 2px; box-shadow: 0 0 8px rgb(0 0 0 / .8); }
+  #seek::-moz-range-thumb { width: 4px; height: 34px; background: #fff; border: 0; border-radius: 2px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 2px; }
+  button, select { font: inherit; color: var(--ink); background: rgb(255 255 255 / .08); border: 1px solid var(--line); border-radius: 5px; min-height: 34px; cursor: pointer; }
+  button:hover, select:hover { background: rgb(255 255 255 / .16); } :focus-visible { outline: 2px solid #ffd23f; outline-offset: 2px; }
+  select { padding: 0 4px; max-width: 150px; } option { background: #17212a; }
+  .icon { width: 40px; display: grid; place-items: center; padding: 0; } .icon svg { width: 18px; height: 18px; fill: currentColor; }
+  #play { width: 48px; background: #e9f0f5; color: #0b1116; } #play .b, #play.on .a { display: none; } #play.on .b { display: block; }
+  label { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-size: 13px; }
+  details { position: relative; } summary { list-style: none; min-height: 34px; padding: 6px 12px; background: rgb(255 255 255 / .08); border: 1px solid var(--line); border-radius: 5px; cursor: pointer; } summary::-webkit-details-marker { display: none; }
+  details[open] > summary { background: rgb(255 255 255 / .2); }
+  .pop { position: absolute; right: 0; bottom: 44px; width: 270px; padding: 12px; background: rgb(9 15 21 / .94); border: 1px solid var(--line); border-radius: 8px; }
+  .pop label { display: flex; min-height: 32px; color: var(--ink); } .pop input { width: 17px; height: 17px; accent-color: #ffd23f; } .pop p { margin: 8px 0 0; font-size: 12px; color: var(--dim); }
+  .spacer { flex: 1; }
+  #log-list { position: relative; max-height: min(46vh, 380px); overflow: auto; margin: -4px; } #log .pop { width: 310px; }
+  #log-list button { display: flex; gap: 10px; width: 100%; min-height: 30px; text-align: left; border: 0; background: none; opacity: .55; padding: 3px 6px; } #log-list button.past { opacity: 1; } #log-list button:hover { background: rgb(255 255 255 / .12); }
+  #log-list time { color: var(--dim); font-variant-numeric: tabular-nums; } #log-list .kill { font-weight: 700; }
+  #card { position: fixed; left: 16px; top: 108px; width: 250px; padding: 10px 12px; background: var(--glass); border: 1px solid var(--line); border-top: 3px solid var(--team); border-radius: 4px 4px 8px 8px; display: none; backdrop-filter: blur(10px); } #card.open { display: block; }
+  #card strong { display: block; padding-right: 26px; } #card p { margin: 4px 0 8px; font-size: 13px; } #card-close { position: absolute; right: 6px; top: 6px; min-height: 26px; width: 26px; padding: 0; border: 0; background: none; } #card-follow { padding: 0 12px; }
+  .screen { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; padding: 24px; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; background: radial-gradient(closest-side, rgb(5 9 13 / .55), rgb(5 9 13 / .18)); pointer-events: none; }
+  .screen.open { opacity: 1; visibility: visible; } .screen > * { pointer-events: auto; }
+  .screen h1, .screen h2 { margin: 0; font-size: clamp(28px, 5.4vw, 58px); line-height: 1.08; font-weight: 750; letter-spacing: -.01em; text-wrap: balance; text-shadow: 0 2px 18px rgb(0 0 0 / .7); }
+  .screen p { margin: 14px 0 22px; max-width: 54ch; font-size: 17px; text-shadow: 0 1px 8px rgb(0 0 0 / .9); }
+  .screen button { padding: 0 26px; min-height: 48px; font-size: 17px; font-weight: 650; background: #ffd23f; color: #14110a; border: 0; } .screen button:hover { background: #ffe07a; }
+  .screen button:disabled { opacity: .45; cursor: wait; } .load { width: 220px; height: 3px; margin-top: 18px; background: rgb(255 255 255 / .2); } #load { width: 0; height: 100%; background: #ffd23f; } .ready .load { visibility: hidden; }
+  #end { place-content: start center; padding-top: 22vh; background: linear-gradient(rgb(5 9 13 / .6), rgb(5 9 13 / .1) 70%); }
+  .clean header, .clean footer, .clean #tags, .clean #feed, .clean #card { display: none; }
+  footer { transition: opacity .5s, transform .5s; } .idle footer { opacity: 0; transform: translate(-50%, 30px); } .idle #scene { cursor: none; } .idle .side strong { opacity: .8; }
+  @media (max-width: 760px) {
+    #feed { top: auto; bottom: 178px; right: 10px; font-size: 12px; } #feed .kill { font-size: 13px; } #card { top: 100px; left: 10px; width: 210px; }
+    footer { padding: 4px 8px 8px; } .row { gap: 6px; } .row > label > span { display: none; } select { max-width: 118px; } .army svg { width: 17px; height: 17px; } .side strong { font-size: 13px; } .spacer { display: none; }
+    .pop { position: fixed; left: 10px; right: 10px; bottom: 150px; width: auto !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="tags"></div>
+<header>
+  <div class="sides">
+    <div class="side"><strong id="name0"></strong><div class="army" id="army0"></div></div>
+    <div id="clock"></div>
+    <div class="side"><strong id="name1"></strong><div class="army" id="army1"></div></div>
+  </div>
+  <div class="balance"><div id="balance"></div></div>
+  <div class="scores"><span id="score0"></span><span class="note" data-w="edge"></span><span id="score1"></span></div>
+</header>
+<div id="feed" aria-live="off"></div>
+<section id="card"><strong id="card-name"></strong><button id="card-close" data-t="close">✕</button><p id="card-text"></p><button id="card-follow" data-w="follow"></button></section>
+<div class="screen open" id="intro"><h1>__TITLE__</h1><p>__INTRO__</p><button id="start" data-w="start" disabled></button><div class="load"><div id="load"></div></div></div>
+<div class="screen" id="end"><h2 id="end-title"></h2><p id="end-text"></p><button id="again" data-w="again"></button></div>
+<footer>
+  <div class="time"><div id="done"></div><canvas id="marks"></canvas><input id="seek" type="range" min="0" step="0.01" value="0" data-t="play"></div>
+  <div class="row">
+    <button class="icon" id="back" data-t="back"><svg viewBox="0 0 20 20"><path d="M4 3h2v14H4zM17 3v14L7 10z"/></svg></button>
+    <button class="icon" id="play" data-t="play"><svg class="a" viewBox="0 0 20 20"><path d="M5 2l12 8-12 8z"/></svg><svg class="b" viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
+    <button class="icon" id="next" data-t="next"><svg viewBox="0 0 20 20"><path d="M14 3h2v14h-2zM3 3v14l10-7z"/></svg></button>
+    <label><span data-w="speed"></span><select id="speed" data-t="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <label><span data-w="camera"></span><select id="camera" data-t="camera"><option value="director" data-w="director"></option><option value="free" data-w="free"></option><option value="chase" data-w="chase"></option></select></label>
+    <label><span data-w="view"></span><select id="view" data-t="view"><option value="all" data-w="all"></option></select></label>
+    <label><span data-w="shots"></span><select id="shots" data-t="shots"><option value="recent" data-w="recent"></option><option value="all" data-w="every"></option><option value="none" data-w="none"></option></select></label>
+    <span class="spacer"></span>
+    <details id="log" name="pop"><summary data-w="log"></summary><div class="pop"><div id="log-list"></div></div></details>
+    <details name="pop"><summary data-w="options"></summary><div class="pop">
+      <label><input type="checkbox" id="vision"><span data-w="vision"></span></label>
+      <label><input type="checkbox" id="tags-on"><span data-w="tags"></span></label>
+      <label><input type="checkbox" id="choices"><span data-w="choices"></span></label>
+      <label><input type="checkbox" id="grid"><span data-w="grid"></span></label>
+      <label><input type="checkbox" id="slow"><span data-w="slow"></span></label>
+      <label><input type="checkbox" id="sound"><span data-w="sound"></span></label>
+      <label><span data-w="quality"></span><select id="quality"><option value="low" data-w="low"></option><option value="medium" data-w="medium"></option><option value="high" data-w="high"></option><option value="ultra" data-w="ultra"></option></select></label>
+      <p data-w="hint"></p><p id="choices-note" data-w="choicesNote"></p>
+      <p class="credits"><span data-w="credits"></span> <a href="https://sketchfab.com/3d-models/2577a4eccbc74b2da6dba5bfd09b7511">M1 Abrams</a> (Artem Goyko), <a href="https://sketchfab.com/3d-models/9bb8af8876a6478aa92089eff058d4db">T-90</a> (alexxx_xarchenko), <a href="https://sketchfab.com/3d-models/17be09c31c6047e4a5969b68c29eba03">USS Arleigh Burke</a> (Yi Tsung Lee), <a href="https://sketchfab.com/3d-models/dc650194765848f2a9cf5def8518ec73">Lider-class Destroyer</a> (DenisGLabrecque), <a href="https://sketchfab.com/3d-models/6677d02d66df4b73aad0d8e7bb9e3d9c">Quadcopter DJI Matrice 300 RTK</a> (19vitali99), <a href="https://sketchfab.com/3d-models/3f39aa5485e94477a36b435f7a1a8b54">Fir tree</a> (evolveduk), <a href="https://sketchfab.com/3d-models/d45218a3fab349e5b1de040f29e7b6f9">Pine Tree</a> (evolveduk), <a href="https://sketchfab.com/3d-models/aa842dffd9654d33b8b91170ce83c172">Birch tree</a> (evolveduk), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Poly Haven, CC0. Three.js, MIT.</p>
+    </div></details>
+  </div>
+</footer>
+__ASSETS__
+<script id="match-data" type="application/json">__DATA__</script>
+<script type="module">__CODE__</script>
+</body>
+</html>
