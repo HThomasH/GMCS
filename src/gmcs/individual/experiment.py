@@ -64,9 +64,9 @@ def load(path: Path) -> Experiment:
     data = load_yaml(path)
     if (
         not isinstance(data, dict) or type(data.get("version")) is not int
-        or data["version"] not in range(1, 9)
+        or data["version"] not in (1, 2, 3, 4, 5, 6, 8)
     ):
-        raise ValueError("Expected individual experiment version from 1 to 8")
+        raise ValueError("Expected individual experiment version from 1 to 6, or 8")
     version = data["version"]
     fields = {
         "version", "game_config", "unit_config", "max_steps", "goal_hidden",
@@ -82,10 +82,8 @@ def load(path: Path) -> Experiment:
         fields.add("rule_exploration")
     if version >= 6:
         fields.add("maneuver_ticks")
-    if version >= 7:
-        fields.add("trained_opponents")
     if version == 8:
-        fields.update(("base_policy", "simulator"))
+        fields.update(("trained_opponents", "base_policy", "simulator"))
     optional = {"opponent_schedule"} if version == 2 else set()
     if fields - set(data) or set(data) - fields - optional:
         raise ValueError(f"Expected individual experiment fields {sorted(fields)}")
@@ -106,15 +104,14 @@ def load(path: Path) -> Experiment:
         or opponent_schedule not in (
             {3: ("contact_mix_v1",), 4: ("contact_mix_v1", "contact_mix_v2"),
              5: ("contact_mix_v1", "contact_mix_v2", "contact_mix_v3"),
-             6: ("tactical_mix_v1",), 7: ("varied_mix_v1",),
-             8: ("varied_mix_v2",)}[version]
+             6: ("tactical_mix_v1",), 8: ("varied_mix_v2",)}[version]
         )
     ):
         raise ValueError(
             "Version 3 requires game revision 10, policy schema 2 and contact_mix_v1. "
             "Later versions also accept game revision 11 and contact_mix_v2. "
             "Version 5 also accepts contact_mix_v3. Version 6 requires tactical_mix_v1 "
-            "version 7 requires varied_mix_v1 and version 8 requires varied_mix_v2."
+            "and version 8 requires varied_mix_v2."
         )
     if type(data["max_steps"]) is not int or data["max_steps"] < 1:
         raise ValueError("max_steps must be a positive integer")
@@ -137,7 +134,7 @@ def load(path: Path) -> Experiment:
         map_path = path.parent / data["training_map"]
         training_map = _training_map(map_path, game.game.rows)
         inputs["training_map.yaml"] = map_path
-    trained = _trained_opponents(path, data["trained_opponents"]) if version >= 7 else {}
+    trained = _trained_opponents(path, data["trained_opponents"]) if version == 8 else {}
     inputs.update({f"opponent-{name}.pt": checkpoint for name, checkpoint in trained.items()})
     specs, composition = load_unit_setup(units_path)
     if not isinstance(data["erl"], dict):
@@ -156,7 +153,7 @@ def load(path: Path) -> Experiment:
         elif opponent_schedule == "tactical_mix_v1":
             if settings.rollout_episodes % 4:
                 raise ValueError("tactical_mix_v1 requires rollout trials in multiples of four")
-        elif opponent_schedule in ("varied_mix_v1", "varied_mix_v2"):
+        elif opponent_schedule == "varied_mix_v2":
             if settings.rollout_episodes % 8:
                 raise ValueError(
                     f"{opponent_schedule} requires rollout trials in multiples of eight")
@@ -178,7 +175,7 @@ def load(path: Path) -> Experiment:
         and any(composition.get(kind) for kind in architecture.train_types)
     ):
         raise ValueError("PPO requires at least one enabled head on a deployed type")
-    if version >= 8 and data["simulator"] not in ("python", "native"):
+    if version == 8 and data["simulator"] not in ("python", "native"):
         raise ValueError("simulator must be python or native")
     return Experiment(
         settings, architecture,
@@ -262,7 +259,7 @@ def _metadata(experiment):
         }
     if experiment.opponent_schedule is not None:
         metadata["opponent_schedule"] = experiment.opponent_schedule
-    if experiment.version >= 8:
+    if experiment.version == 8:
         metadata["simulator"] = "native" if experiment.scenario.native else "python"
     if experiment.version >= 3:
         metadata["terrain_protocol"] = "fixed_all_splits"

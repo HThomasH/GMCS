@@ -6,6 +6,7 @@ from gmcs.erl.collection import Trial
 from gmcs.erl.opponents import Stream, derive, held_out
 
 _CONTACT_REFERENCES = ("fixed/random_attack", "fixed/pursuit")
+_SQUAD_REFERENCES = ("fixed/squad", "fixed/squad", "fixed/tactical", "fixed/pursuit")
 
 
 def rule_mix_v1(settings, pool, stream, generation, count):
@@ -50,27 +51,16 @@ def tactical_mix_v1(settings, pool, stream, generation, count):
     return held_out(settings.seed, {name: pool[name]}, stream, count)
 
 
-def varied_mix_v1(settings, pool, stream, generation, count):
-    """Two tactical and two pursuit trials per block, plus the shared varied opponents."""
-    return _varied_mix(settings, pool, stream, generation, count,
-                       ("fixed/tactical", "fixed/pursuit") * 2)
-
-
 def varied_mix_v2(settings, pool, stream, generation, count):
-    """Two squad, one tactical and one pursuit trial, plus the shared varied opponents."""
-    return _varied_mix(settings, pool, stream, generation, count,
-                       ("fixed/squad", "fixed/squad", "fixed/tactical", "fixed/pursuit"))
-
-
-def _varied_mix(settings, pool, stream, generation, count, scripted):
     """Mix scripted, frozen, current and past opponents in blocks of eight rollouts.
 
-    Each block has four scripted trials, two frozen networks, one current and one
-    history trial. Frozen networks take turns. Fitness covers every fixed opponent.
+    Each block has two squad, one tactical and one pursuit trial, two frozen networks,
+    one current and one history trial. Frozen networks take turns. Fitness covers every
+    fixed opponent.
     """
     fixed = {name: item for name, item in pool.items() if name.startswith("fixed/")}
-    frozen = sorted(set(fixed) - set(scripted))
-    if any(name not in pool for name in scripted) or not frozen:
+    frozen = sorted(set(fixed) - set(_SQUAD_REFERENCES))
+    if any(name not in pool for name in _SQUAD_REFERENCES) or not frozen:
         raise ValueError("The varied mix requires its scripted opponents and a frozen network")
     if stream is Stream.FITNESS:
         return held_out(settings.seed, fixed, stream, count)
@@ -86,7 +76,7 @@ def _varied_mix(settings, pool, stream, generation, count, scripted):
     names = []
     for block in range(count // 8):
         turn = 2 * (block + generation * (count // 8))
-        names.extend((*scripted,
+        names.extend((*_SQUAD_REFERENCES,
                       frozen[turn % len(frozen)], frozen[(turn + 1) % len(frozen)],
                       current[int(rng.integers(len(current)))],
                       history[int(rng.integers(len(history)))]))

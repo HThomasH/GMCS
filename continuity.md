@@ -693,9 +693,9 @@ stopped after two generations.
   +0.321 against the tactical policy, 665 wins, 12 draws and 91 losses in 768 games. Against
   pursuit they are worse than the pure tactical policy (+0.311 on set 14, against +0.135 to
   +0.196), so they specialized. Root 44 beats the other three. Fixture sets 13 and 14 are used.
-- The user asked on 29 December to vary the opponents. Profile version 7 is implemented and
-  its protocol is in docs/individual_tactical_ppo.md. The user approved the
-  training, then paused it during its first generation to improve the scripted base first. It needs the frozen networks in
+- The user asked on 29 December to vary the opponents. They approved a first run,
+  then paused it to improve the scripted base first. The squad runs below replace it, and its
+  profile version 7 was removed. The frozen opponents are in
   `runs/tactical-ppo-long/ia-entrainees/`, sent to the user as `ia-entrainees.zip`.
 - `gmcs.squad_policy` is the tactical policy plus two rules: drones step back while
   reloading, tanks drive straight at an enemy out of range. It scores +0.174 against the
@@ -708,4 +708,4 @@ stopped after two generations.
 - The user approved a run ten times longer with networks 44 and 45 as extra opponents: roots 54 to
   57, `runs/squad-ppo-long/`, started on 29 December from a frozen copy of the source.
 - The user asked for the fastest possible training without losing quality. `simulator: native`
-  plays identical matches in C, about 300 times faster per update than the longer run.
+  plays identical matches in C, about 300 times faster per update than the 160-generation run.

@@ -1,22 +1,9 @@
-"""Policy-facing observation values and the generic observation contract."""
+"""Policy-facing observation values."""
 
 from dataclasses import dataclass, field, replace
-from typing import Protocol, TypeVar
 
 from gmcs.actions import Direction
 from gmcs.goals import Goal
-
-StateT = TypeVar("StateT", contravariant=True)
-PerspectiveT = TypeVar("PerspectiveT", contravariant=True)
-ObservationT = TypeVar("ObservationT", covariant=True)
-
-
-class Observer(Protocol[StateT, PerspectiveT, ObservationT]):
-    """Expose the view authorized for an individual or group perspective."""
-
-    def __call__(self, state: StateT, perspective: PerspectiveT, /) -> ObservationT:
-        """Build the observation that the perspective is allowed to see."""
-        ...
 
 
 @dataclass(frozen=True, slots=True)

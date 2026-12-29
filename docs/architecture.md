@@ -17,7 +17,6 @@ on the left imports the one on the right. The package initializer has no imports
 | `experiments` | `plan_trials(config) -> Iterator[Trial]` pairs settings and seeds. | → config, NumPy |
 | `__main__` | Load a file and print one JSON object per trial. | → config, experiments |
 | `runner` | Executes paired baseline trials, controls dispatch and archives settings, source and traces. | → actions, communication, config, evaluation, experiments, game_state, initialization, policies, provenance, reference_policies, scoring, session, state_io, terrain_generation, units, NumPy, standard library |
-| `state` | `StateStore.current` reads authoritative state. `replace(state)` installs a successor. | Standard library |
 | `terrain` | `TerrainMap` owns the immutable grid, validates its topology and answers terrain passability queries. | NumPy, standard library |
 | `terrain_generation` | `generate_map(seed, settings) -> TerrainMap` builds an island from supplied settings and randomness. | → terrain, NumPy, standard library |
 | `units` | Immutable type specifications and mutable per-unit records. | → terrain, standard library |
@@ -32,7 +31,6 @@ on the left imports the one on the right. The package initializer has no imports
 | `engine` | Owns one headless episode, resolves joint actions and records tick events. | → actions, game_state, movement, interactions, outcomes, terrain, timing, units, NumPy |
 | `scoring` | Derives surviving point totals and normalizes scores against the initial state. | → game_state, units |
 | `outcomes` | Checks terminal conditions and determines the winner from integer point totals. | → game_state, scoring, units |
-| `rules` | `Rules(state, action, rng) -> successor` describes a transition. The action type may hold joint intents. | Standard library |
 | `observations` | Defines the observation boundary and report values. | → actions, goals |
 | `memory` | `ObservationMemory` stores a single observer's latest sightings. | → observations |
 | `information` | Projects static and per-tick observations and feeds each unit's separate memory. | → actions, game_state, memory, observations, perception, units |

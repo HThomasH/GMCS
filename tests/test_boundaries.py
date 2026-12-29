@@ -8,8 +8,6 @@ from pathlib import Path
 
 SOURCE_DIR = Path(__file__).resolve().parents[1] / "src"
 COMPONENTS = (
-    "state",
-    "rules",
     "observations",
     "policies",
     "training",

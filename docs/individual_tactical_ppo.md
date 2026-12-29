@@ -200,51 +200,16 @@ the first AI.
 Root 45 has the best score against the tactical policy but loses to root 44. Beating the
 tactical policy is therefore a poor measure of general strength.
 
-## Varied opponents: protocol
+## Varied opponents: abandoned
 
-**Paused.** The user approved this run on 29 December 2026, then paused it during its first
-generation to improve the scripted base first: see the [squad policy](squad_policy.md). It has
-no result. The goal is an AI that
-beats the tactical policy without becoming weaker against others.
-
-[`configs/individual_rev11_varied_ppo.yaml`](../configs/individual_rev11_varied_ppo.yaml) uses
-profile version 7. The network, the maneuvers, the start at the tactical policy, the PPO
-settings and the budget of 160 updates of 64 games are those of the longer run. Only the opponents
-change:
-
-| Opponent | Longer run | Varied run |
-| --- | ---: | ---: |
-| Tactical policy | 32 | 16 |
-| Pursuit policy | 0 | 16 |
-| Frozen networks of roots 42 and 43 | 0 | 16 |
-| Itself, current version | 16 | 8 |
-| Itself, one of its last four versions | 16 | 8 |
-
-New roots 46 to 49 start from the untrained network. The frozen networks of roots 44 and
-45 never take part in training. Root 44 beats the other three, so it is the hardest test available.
-
-```bash
-python -m gmcs.individual configs/individual_rev11_varied_ppo.yaml --seed 46 --output runs/varied-ppo/seed-46
-python scripts/evaluate_rule_residual.py configs/individual_rev11_varied_ppo.yaml runs/varied-ppo/seed-46 --fixtures tactical=48 pursuit=48 ai44=48 ai45=48 --unseen ai44=runs/tactical-ppo-long/ia-entrainees/seed-44-generation-160.pt ai45=runs/tactical-ppo-long/ia-entrainees/seed-45-generation-160.pt --tactic --fixture-set 15 --checkpoints 80 --output runs/varied-ppo/evaluation/seed-46.json
-```
-
-Each final network plays set 15, with 48 seeds per opponent from both seats. The pure
-tactical policy plays the same games as a reference. A root succeeds if all three hold:
-
-1. It beats the tactical policy: mean above two standard errors, both seats positive.
-2. It is at least as good as the tactical policy against pursuit: the mean paired difference
-   is not negative.
-3. It beats the unseen AIs 44 and 45: each mean is above two standard errors.
-
-The method is consistent if all four roots succeed. If one to three succeed, the best one
-must meet the criterion again on sets 16 and 17. Partial results are reported per criterion.
-
-**Limits:** AIs 44 and 45 come from the same training method as the frozen opponents, so
-they are unseen but not a new style of play. Everything still happens on one map.
+A run with more varied opponents from the tactical policy was approved on 29 December 2026, then
+paused during its first generation to improve the scripted base first. It has no result. The
+[squad policy](squad_policy.md) run below replaces it. Its profile version 7 and its protocol are
+in commit e542144, along with roots 46 to 49, which stay unused.
 
 ## Training from the squad policy: protocol
 
-The user approved this run on 29 December 2026, before launch. It replaces the paused run above.
+The user approved this run on 29 December 2026, before launch. It replaces the abandoned run above.
 The goal is an AI that starts as the [squad policy](squad_policy.md) and learns by
 reinforcement to beat it, without becoming weaker against others.
 
