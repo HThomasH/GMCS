@@ -721,7 +721,8 @@ stopped after two generations.
   project, through GitHub and without an access token. The public static site is built by
   `website.py` into `prototypes/viewer3d/site/`, which the user agreed to keep in the repository.
   `vercel.json` at the root serves it. Vercel publishes `main` at https://gmcs-plum.vercel.app.
-  Pushing to `main` needs the user's approval.
+  The user approved pushing updates of this site to `main`.
+  Other changes to `main` still need their approval.
 - The user asked for the fastest possible training without losing quality. `simulator: native`
   plays identical matches in C, about 300 times faster per update than the 160-generation run.
 - On 29 December the user approved removing eight scripts of finished experiments and their
