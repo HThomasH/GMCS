@@ -717,6 +717,10 @@ stopped after two generations.
 - The user asked for a realistic 3D match viewer for non-technical judges, with real vehicle
   models, real-time action and few slow motions. The prototype is in `prototypes/viewer3d/`. Its
   assets and pages are outside source control and were sent to the user. The 2D viewer stays.
+- The user approved an automatic camera that anticipates losses, picks the main fight, keeps the
+  sides oriented and varies the pace, with drone views from time to time. It is in
+  `src/director.js`. On the two published matches it frames 22 of 23 losses, against 18 before.
+  An optional mode that explains the trained AI's choices was proposed, not approved.
 - The user asked to publish this viewer on Vercel, open in one click, configured like their Aello
   project, through GitHub and without an access token. The public static site is built by
   `website.py` into `prototypes/viewer3d/site/`, which the user agreed to keep in the repository.

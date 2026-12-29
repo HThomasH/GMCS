@@ -70,6 +70,9 @@
   .screen p { margin: 14px 0 22px; max-width: 54ch; font-size: 17px; text-shadow: 0 1px 8px rgb(0 0 0 / .9); }
   .screen button { padding: 0 26px; min-height: 48px; font-size: 17px; font-weight: 650; background: #ffd23f; color: #14110a; border: 0; } .screen button:hover { background: #ffe07a; }
   .screen button:disabled { opacity: .45; cursor: wait; } .load { width: 220px; height: 3px; margin-top: 18px; background: rgb(255 255 255 / .2); } #load { width: 0; height: 100%; background: #ffd23f; } .ready .load { visibility: hidden; }
+  #onboard { position: fixed; inset: 112px 8vw 150px; pointer-events: none; } #onboard i { position: absolute; width: 26px; height: 26px; border: solid rgb(255 255 255 / .6); border-width: 2px 0 0 2px; }
+  #onboard i:nth-child(2) { right: 0; rotate: 90deg; } #onboard i:nth-child(3) { right: 0; bottom: 0; rotate: 180deg; } #onboard i:nth-child(4) { bottom: 0; rotate: 270deg; }
+  #onboard span { position: absolute; left: 14px; top: 10px; font-size: 13px; text-shadow: 0 1px 4px #000; }
   #others { margin-top: 26px; font-size: 14px; } #others a { color: var(--ink); }
   #end { place-content: start center; padding-top: 22vh; background: linear-gradient(rgb(5 9 13 / .6), rgb(5 9 13 / .1) 70%); }
   .clean header, .clean footer, .clean #tags, .clean #feed, .clean #card { display: none; }
@@ -84,6 +87,7 @@
 <body>
 <canvas id="scene"></canvas>
 <div id="tags"></div>
+<div id="onboard" hidden><i></i><i></i><i></i><i></i><span id="onboard-name"></span></div>
 <header>
   <div class="sides">
     <div class="side"><strong id="name0"></strong><div class="army" id="army0"></div></div>
@@ -124,6 +128,6 @@
 </footer>
 
 <script id="site" type="application/json">{"matches": [{"id": "ia-57", "name": "IA 57 (entra\u00een\u00e9e) / Tactique am\u00e9lior\u00e9e", "file": "/static/ia-57.60d94e8445.json"}, {"id": "ia-50", "name": "IA 50 (entra\u00een\u00e9e) / Tactique am\u00e9lior\u00e9e", "file": "/static/ia-50.ca4677e886.json"}], "assets": ["/static/dirt-normal.15dfa3f7d7.webp", "/static/dirt.27abd07534.webp", "/static/grass-normal.b7df02ff4e.webp", "/static/grass.8c8e456f0f.webp", "/static/macro.0042409155.webp", "/static/rock-normal.9c2d234a57.webp", "/static/rock.c76c2ef6c5.webp", "/static/sand-normal.43b6e9e5ae.webp", "/static/sand.473cd32892.webp", "/static/sky.7ddbac51fc.webp", "/static/abrams.ebca2469dd.glb", "/static/birch.e17c5b6dec.glb", "/static/burke.ec5303eed8.glb", "/static/fir.f994d4e78a.glb", "/static/lider.9cc94b09f6.glb", "/static/matrice.442c1d9924.glb", "/static/pine.4294b82ec8.glb", "/static/t90.fd1ea2108d.glb"]}</script>
-<script type="module" src="/static/viewer.2de71c08a7.js"></script>
+<script type="module" src="/static/viewer.e31fb4647d.js"></script>
 </body>
 </html>

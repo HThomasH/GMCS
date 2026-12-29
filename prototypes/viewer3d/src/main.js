@@ -84,7 +84,7 @@ for (const unit of match.units) {
   [unit.choice, , unit.bar] = [unit.tag.querySelector("em"), 0, unit.tag.querySelector("s")];
 }
 const effects = createEffects(scene, world, match, TEAM);
-const director = createDirector(match, world), sound = createSound(match);
+const director = createDirector(match, world, END), sound = createSound(match);
 
 const target = new THREE.WebGLRenderTarget(1, 1, {type: THREE.HalfFloatType, samples: 4});
 const composer = new EffectComposer(renderer, target), bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.4, 1.4);
@@ -117,6 +117,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 Object.assign(controls, {enableDamping: true, dampingFactor: 0.07, maxPolarAngle: 1.5, minDistance: 0.5, maxDistance: 60});
 let width = 0, box = 0;
 const SCALE = {low: 0.7, medium: 1, high: 1.5, ultra: 2};
+let lens = 0;
 function resize() {
   width = innerWidth; box = innerHeight;
   const ratio = Math.min(devicePixelRatio * (state.quality === "ultra" ? 1.25 : 1), SCALE[state.quality]);
@@ -126,8 +127,7 @@ function resize() {
   composer.setSize(width, box);
   grade.uniforms.uPixel.value.set(1 / (width * ratio), 1 / (box * ratio));
   camera.aspect = width / box;
-  camera.fov = width < box ? 58 : 42;
-  camera.updateProjectionMatrix();
+  lens = 0;
   drawTimeline();
 }
 function setQuality(value) {
@@ -438,6 +438,12 @@ function render(clock, dt) {
   world.uniforms.uTick.value = time;
   world.uniforms.uGrid.value = state.grid ? 1 : 0;
   moveCamera(dt, clock);
+  const carrier = state.camera === "director" ? director.carrier() : null, fov = (camera.aspect < 1 ? 58 : 42) + (carrier ? 12 : 0);
+  if (lens !== fov) { lens = camera.fov = fov; camera.updateProjectionMatrix(); }
+  const flying = state.camera === "director" && director.flying();
+  $("onboard").hidden = !carrier && !flying;
+  if (carrier) $("onboard-name").innerHTML = `${W.onboard} ${colored(carrier)}`;
+  else if (flying) $("onboard-name").textContent = W.flying;
   let shake = 0;
   for (const d of match.deaths) { const a = time - d.time; if (a > 0 && a < 2) shake += (1 - a / 2) ** 3 * 0.9 / Math.max(3, camera.position.distanceTo(match.position(d.unit, d.time, point))); }
   camera.updateMatrixWorld();

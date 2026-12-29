@@ -5,6 +5,19 @@ It is separate from the `gmcs` package, whose 2D viewer stays the reference.
 
 The site is at <https://gmcs-plum.vercel.app>.
 
+## Automatic camera
+
+The director knows the whole match, so it plans the edit before the first picture:
+
+- It scores every shot by damage, units left nearly destroyed, losses and changes of leader, then
+  picks the sequence of scenes that shows the most. It arrives before a loss and never cuts on it.
+- It keeps blue on the left and red on the right, and opens a distant fight with an aerial shot.
+- Fights are close and short; calm moments are wide and slow.
+- From time to time it looks through a drone of the match (“On board”) or flies over the units
+  (“Camera drone”). That second drone does not take part in the match.
+
+When two fights far apart peak together, it shows the more important one.
+
 ## What is real and what is decoration
 
 - Positions, health, shots, damage, fields of view and AI choices come from the recorded match.
