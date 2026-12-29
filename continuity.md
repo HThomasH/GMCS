@@ -713,7 +713,10 @@ stopped after two generations.
   +0.33), but all are weaker than it against pursuit (-0.03 to -0.05) and none beats every other
   network. Root 57 is the best and does not beat network 51. No root met the criterion.
 - The user approved a run with more pursuit games and networks 50 to 57 as extra opponents: roots
-  58 to 61, `runs/squad-ppo-mix/`, started on 29 December from a frozen copy of the source.
+  58 to 61, `runs/squad-ppo-mix/`. Done: root 60 meets every criterion on set 19 and again on sets
+  20 and 21. It beats its base (+0.19), all ten networks, and stays level with it against pursuit
+  within 0.02. Roots 58, 59 and 61 each fail one criterion or more. All opponents were training
+  opponents, so generalization is not shown. Root 60 is the reference AI.
 - The user asked for a realistic 3D match viewer for non-technical judges, with real vehicle
   models, real-time action and few slow motions. The prototype is in `prototypes/viewer3d/`. Its
   assets and pages are outside source control and were sent to the user. The 2D viewer stays.

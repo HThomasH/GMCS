@@ -48,8 +48,12 @@ through reinforcement learning, not through hand-made changes. The work so far:
    plus two simple rules. All four roots beat it after 240 generations, without a confirmed
    success against every opponent. A run ten times longer beat it by more, but lost some
    strength against pursuit and did not beat every other network.
+5. **More pursuit games and trained opponents.** Root 60 beats the squad policy, stays close to it
+   against pursuit and beats all ten trained networks, confirmed on two more fixture sets. The
+   other three roots do not. Every opponent took part in training, so an unseen one is still to be
+   tried. Root 60 is the current reference.
 
-Protocols and results of steps 3 and 4, and the compiled simulator that makes training about
+Protocols and results of steps 3 to 5, and the compiled simulator that makes training about
 300 times faster, are in [one document](docs/individual_tactical_ppo.md).
 [Continuity](continuity.md) records the latest decisions and next steps.
 
