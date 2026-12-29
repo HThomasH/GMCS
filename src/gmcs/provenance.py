@@ -14,7 +14,7 @@ def archive_source(output: Path) -> dict:
     paths = {
         f"src/gmcs/{file.relative_to(package).as_posix()}": file
         for file in package.rglob("*")
-        if file.is_file() and file.suffix in {".py", ".html"}
+        if file.is_file() and file.suffix in {".py", ".html", ".c"}
     }
     if (project / "pyproject.toml").is_file() and package.parent.name == "src":
         paths.update({

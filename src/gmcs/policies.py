@@ -35,6 +35,10 @@ class UnitDecisionInput:
     report: UnitReport
     mask: ActionMask
 
+    def detached(self) -> "UnitDecisionInput":
+        """Copy the report and mask, so that a policy cannot reach the original records."""
+        return UnitDecisionInput(self.report.detached(), replace(self.mask))
+
 
 class GoalSelector(Protocol):
     def __call__(self, inputs: UnitDecisionInput, rng: Generator, /) -> Goal: ...

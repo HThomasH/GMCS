@@ -9,7 +9,7 @@ from numpy.random import Generator
 from gmcs.actions import Action, Direction
 from gmcs.perception import _intervening_cells
 from gmcs.policies import UnitDecisionInput
-from gmcs.reference_navigation import _TERRAIN_BY_TYPE, _neighbors, _observed_occupancy
+from gmcs.reference_navigation import _TERRAIN_BY_TYPE, _observed_occupancy, _open_moves
 from gmcs.terrain import Terrain
 from gmcs.units import UnitType
 
@@ -50,12 +50,12 @@ def _pursuit_move(inputs, enemies, *, firing_rank=None):
     preferred = None
     # The first move is constrained by the authoritative mask. Subsequent steps
     # use only public terrain and current sightings, never concealed occupancy.
-    for plan in _neighbors(terrain, allowed, origin, occupied):
-        direction = _DIRECTIONS[plan.heading]
-        if direction in mask.directions:
-            state = (plan.destination, direction)
-            best[state] = plan.distance
-            heappush(queue, (plan.distance, plan.destination, direction, direction))
+    moves = _open_moves(terrain, allowed)
+    for destination, length, heading in moves[origin]:
+        direction = _DIRECTIONS[heading]
+        if destination not in occupied and direction in mask.directions:
+            best[(destination, direction)] = length
+            heappush(queue, (length, destination, direction, direction))
     while queue:
         cost, cell, heading, first = heappop(queue)
         if first_firing_cost is not None and cost > first_firing_cost + 2:
@@ -70,13 +70,15 @@ def _pursuit_move(inputs, enemies, *, firing_rank=None):
             option = (*firing_rank(cell), cost, first)
             if preferred is None or option < preferred:
                 preferred = option
-        for plan in _neighbors(terrain, allowed, cell, occupied):
-            new_cost = cost + plan.distance
-            direction = _DIRECTIONS[plan.heading]
-            state = (plan.destination, direction)
+        for destination, length, next_heading in moves[cell]:
+            if destination in occupied:
+                continue
+            new_cost = cost + length
+            direction = _DIRECTIONS[next_heading]
+            state = (destination, direction)
             if new_cost < best.get(state, float("inf")):
                 best[state] = new_cost
-                heappush(queue, (new_cost, plan.destination, direction, first))
+                heappush(queue, (new_cost, destination, direction, first))
     return preferred[-1] if preferred is not None else None
 
 

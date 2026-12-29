@@ -1,6 +1,6 @@
 """Policy-facing observation values and the generic observation contract."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Protocol, TypeVar
 
 from gmcs.actions import Direction
@@ -92,3 +92,15 @@ class UnitReport:
     parameters: tuple[tuple[str, bool | int | float | str], ...] = ()
     deployment: tuple[int, int] | None = None
     incoming_fire_direction: Direction | None = None
+
+    def detached(self) -> "UnitReport":
+        """Copy every nested record. The remaining values are immutable, so they are shared."""
+        return replace(
+            self, terrain=replace(self.terrain), own_unit=replace(self.own_unit),
+            own_spec=replace(self.own_spec),
+            contacts=tuple(
+                ContactMemory(replace(memory.contact), memory.observed_tick, memory.current)
+                for memory in self.contacts
+            ),
+            goal=None if self.goal is None else replace(self.goal),
+        )

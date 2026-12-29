@@ -25,8 +25,12 @@ from gmcs.individual.encoding import (
 )
 from gmcs.individual.maneuvers import MANEUVERS, available, maneuver_action, sees_enemy
 from gmcs.policies import UnitDecisionInput, resolve_goal
+from gmcs.squad_policy import SquadPolicy
 from gmcs.tactical_policy import TacticalPolicy
 from gmcs.training import Observation
+
+# Scripted policies a tactical_maneuvers network can start from.
+BASES = {"tactical": TacticalPolicy, "squad": SquadPolicy}
 
 
 @dataclass(frozen=True)
@@ -43,6 +47,8 @@ class Architecture:
     rule_exploration: float = 0.0
     # Longest time a tactical_maneuvers choice lasts.
     maneuver_ticks: int = 0
+    # Scripted policy a tactical_maneuvers network follows by default.
+    base_policy: str = "tactical"
 
     def __post_init__(self):
         if self.execution_mode not in (
@@ -60,6 +66,10 @@ class Architecture:
             (self.maneuver_ticks > 0) != (self.execution_mode == "tactical_maneuvers")
         ):
             raise ValueError("maneuver_ticks must be positive and requires tactical_maneuvers")
+        if self.base_policy not in BASES or (
+            self.base_policy != "tactical" and self.execution_mode != "tactical_maneuvers"
+        ):
+            raise ValueError("base_policy must be tactical, or squad with tactical_maneuvers")
         for size in (self.capacity, self.goal_hidden, self.execution_hidden):
             if type(size) is not int or size < 1:
                 raise ValueError("Policy dimensions must be positive integers")
@@ -135,6 +145,7 @@ class UnitModel(nn.Module):
         self.execution_mode = spec.execution_mode
         self.rule_exploration = spec.rule_exploration
         self.maneuver_ticks = spec.maneuver_ticks
+        self.base_policy = spec.base_policy
         inputs = width(spec.capacity, self.policy_schema)
         for name, enabled, inputs, outputs, hidden in (
             ("goal", spec.train_goals, inputs, 11 + spec.capacity, spec.goal_hidden),
@@ -162,6 +173,7 @@ class Roster(nn.Module):
             raise ValueError("The tactical policy requires the public unit catalog")
         self.catalog = None if catalog is None else dict(catalog)
         rng, frozen = Random(seed), Random(frozen_seed)
+        self.spec = spec
         self.policy_schema = spec.policy_schema
         self.execution_mode = spec.execution_mode
         self.types = nn.ModuleDict({kind: UnitModel(spec, kind, rng, frozen) for kind in KINDS})
@@ -187,7 +199,7 @@ def sample(model: ActorCritic, obs: Observation, rng: Generator) -> Step:
 class Agent:
     """One unit for one episode. Sighting memory belongs to its session projector.
 
-    With tactical maneuvers it also owns its private tactical policy.
+    With tactical maneuvers it also owns its private scripted base policy.
     """
 
     def __init__(self, model: UnitModel, unit_id: int, catalog=None):
@@ -196,7 +208,7 @@ class Agent:
         # Choices sampled this tick. A maneuver in progress adds none.
         self.last: dict[str, Step] = {}
         if model.execution_mode == "tactical_maneuvers":
-            self.rule = TacticalPolicy(catalog)
+            self.rule = BASES[model.base_policy](catalog)
             self.maneuver = 0
             self.maneuver_end = -1
             self.saw_enemy = False

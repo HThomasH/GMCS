@@ -1,7 +1,8 @@
 """Terrain line of sight and geometric limits on unit perception."""
 
 from collections.abc import Iterator
-from math import atan2, degrees, dist, isclose
+from functools import lru_cache
+from math import atan2, degrees, dist, floor, isclose
 
 from gmcs.game_state import GameState
 from gmcs.terrain import Cell, Terrain, TerrainMap
@@ -49,20 +50,39 @@ def has_line_of_sight(
 def can_see_cell(terrain: TerrainMap, observer: UnitState, spec: UnitSpec, target: Cell) -> bool:
     """Check range, field of view and line of sight for an active observing unit."""
     terrain.terrain_at(target)
-    if (
-        observer.lifecycle is not Lifecycle.ACTIVE
-        or dist(observer.position, target) > spec.vision_range
-    ):
+    return observer.lifecycle is Lifecycle.ACTIVE and _sees_from(
+        terrain, observer.unit_type, observer.position, observer.orientation, spec, target)
+
+
+def _sees_from(terrain, observer_type, position, orientation, spec, target) -> bool:
+    if dist(position, target) > spec.vision_range:
         return False
-    if observer.position != target and spec.field_of_view < 360:
-        dr = target[0] - observer.position[0]
-        dc = target[1] - observer.position[1]
+    if position != target and spec.field_of_view < 360:
+        dr = target[0] - position[0]
+        dc = target[1] - position[1]
         bearing = degrees(atan2(dc, -dr))
-        angle = abs((bearing - observer.orientation + 180) % 360 - 180)
+        angle = abs((bearing - orientation + 180) % 360 - 180)
         limit = spec.field_of_view / 2
         if angle > limit and not isclose(angle, limit, rel_tol=1e-12):
             return False
-    return has_line_of_sight(terrain, observer.position, target, observer.unit_type)
+    return has_line_of_sight(terrain, position, target, observer_type)
+
+
+@lru_cache(maxsize=16384)
+def visible_cells(
+    terrain: TerrainMap, observer_type: UnitType, position: Cell, orientation: float,
+    spec: UnitSpec,
+) -> bytes:
+    """Mark every cell seen from one pose. Only static terrain matters, so results are kept."""
+    size = terrain.size
+    radius = floor(spec.vision_range)
+    row, column = position
+    mask = bytearray(size * size)
+    for r in range(max(0, row - radius), min(size, row + radius + 1)):
+        for c in range(max(0, column - radius), min(size, column + radius + 1)):
+            if _sees_from(terrain, observer_type, position, orientation, spec, (r, c)):
+                mask[r * size + c] = 1
+    return bytes(mask)
 
 
 def visible_unit_ids(state: GameState, observer_id: int) -> tuple[int, ...]:

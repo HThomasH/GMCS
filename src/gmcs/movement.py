@@ -123,11 +123,15 @@ def validate_move(
 
 
 def legal_move_directions(
-    state: GameState, unit_id: int, *, time_step: float,
+    state: GameState, unit_id: int, *, time_step: float, validated: bool = False,
 ) -> tuple[Direction, ...]:
-    """List individually eligible moves without checking joint occupancy."""
+    """List individually eligible moves without checking joint occupancy.
+
+    Pass validated=True only for a state that was checked and has not changed since.
+    """
     seconds = validate_time_step(time_step)
-    state.validate()
+    if not validated:
+        state.validate()
     unit = state.get_unit(unit_id)
     return tuple(
         direction for direction in Direction

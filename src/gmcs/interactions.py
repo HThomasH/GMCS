@@ -82,10 +82,16 @@ def validate_interaction(
     return _check_attack(state, _lookup(units, attacker_id), _lookup(units, target_id), seconds)
 
 
-def legal_target_ids(state: GameState, attacker_id: int, *, time_step: float) -> tuple[int, ...]:
-    """List legal targets in ID order, or raise KeyError for an unknown attacker."""
+def legal_target_ids(
+    state: GameState, attacker_id: int, *, time_step: float, validated: bool = False,
+) -> tuple[int, ...]:
+    """List legal targets in ID order, or raise KeyError for an unknown attacker.
+
+    Pass validated=True only for a state that was checked and has not changed since.
+    """
     seconds = validate_time_step(time_step)
-    state.validate()
+    if not validated:
+        state.validate()
     units = {unit.unit_id: unit for unit in state.units}
     attacker = _lookup(units, attacker_id)
     if attacker is None:

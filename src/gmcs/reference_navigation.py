@@ -1,13 +1,14 @@
 """Terrain-aware routing for the reference policies, using authorized unit reports."""
 
-from collections.abc import Iterator, Set
+from collections.abc import Set
 from functools import lru_cache
 from heapq import heappop, heappush
+from itertools import product
 from math import atan2, dist, inf, isclose
 
 from gmcs.actions import Direction
 from gmcs.goals import Goal
-from gmcs.movement import MovePlan, plan_move
+from gmcs.movement import plan_move
 from gmcs.observations import TerrainView, UnitReport
 from gmcs.policies import UnitDecisionInput
 from gmcs.terrain import Cell, Terrain
@@ -60,23 +61,23 @@ def staging_goal(report: UnitReport, reserved: Set[Cell] = frozenset()) -> Goal:
     return Goal.goto(best[1], best[0]) if best is not None else Goal.hold()
 
 
-@lru_cache(maxsize=16384)
-def _open_moves(terrain: TerrainView, allowed: Terrain | None, cell: Cell) -> tuple[MovePlan, ...]:
-    """List moves the static terrain permits. Unit occupancy is checked by the caller."""
-    plans = (plan_move(cell, direction) for direction in _DIRECTIONS)
-    return tuple(
-        plan for plan in plans
-        if _passable(terrain, allowed, plan.destination)
-        and all(_passable(terrain, allowed, flank) for flank in plan.flanks)
-    )
+@lru_cache(maxsize=64)
+def _open_moves(
+    terrain: TerrainView, allowed: Terrain | None,
+) -> dict[Cell, tuple[tuple[Cell, float, int], ...]]:
+    """List the destination, distance and heading of each move the static terrain permits.
 
-
-def _neighbors(
-    terrain: TerrainView, allowed: Terrain | None, cell: Cell, occupied: Set[Cell],
-) -> Iterator[MovePlan]:
-    for plan in _open_moves(terrain, allowed, cell):
-        if plan.destination not in occupied:
-            yield plan
+    Unit occupancy is checked by the caller, which must not change the shared result.
+    """
+    graph = {}
+    for cell in product(range(terrain.size), repeat=2):
+        plans = (plan_move(cell, direction) for direction in _DIRECTIONS)
+        graph[cell] = tuple(
+            (plan.destination, plan.distance, plan.heading) for plan in plans
+            if _passable(terrain, allowed, plan.destination)
+            and all(_passable(terrain, allowed, flank) for flank in plan.flanks)
+        )
+    return graph
 
 
 def _distances(
@@ -84,6 +85,7 @@ def _distances(
     goals: tuple[Cell, ...], stop_at: Cell | None = None, *, max_cost: float = inf,
 ) -> dict[Cell, float]:
     """Find terrain distances from the given cells, optionally stopping early."""
+    moves = _open_moves(terrain, allowed)
     distance = dict.fromkeys(goals, 0.0)
     queue = [(0.0, goal) for goal in sorted(goals)]
     while queue:
@@ -92,11 +94,12 @@ def _distances(
             continue
         if cell == stop_at:
             break
-        for move in _neighbors(terrain, allowed, cell, occupied):
-            step_cost = cost + move.distance
-            if step_cost <= max_cost and step_cost < distance.get(move.destination, inf):
-                distance[move.destination] = step_cost
-                heappush(queue, (step_cost, move.destination))
+        for destination, length, _ in moves[cell]:
+            step_cost = cost + length
+            if (step_cost < distance.get(destination, inf) and step_cost <= max_cost
+                    and destination not in occupied):
+                distance[destination] = step_cost
+                heappush(queue, (step_cost, destination))
     return distance
 
 
@@ -166,7 +169,7 @@ def shortest_move(inputs: UnitDecisionInput) -> Direction | None:
 
     occupied = _observed_occupancy(report)
     goals = (goal,) if goal not in occupied else tuple(
-        move.destination for move in _neighbors(terrain, allowed, goal, occupied)
+        cell for cell, _, _ in _open_moves(terrain, allowed)[goal] if cell not in occupied
     )
     distance = _distances(terrain, allowed, occupied, goals, origin)
     if origin not in distance:

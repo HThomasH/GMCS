@@ -51,16 +51,27 @@ def tactical_mix_v1(settings, pool, stream, generation, count):
 
 
 def varied_mix_v1(settings, pool, stream, generation, count):
+    """Two tactical and two pursuit trials per block, plus the shared varied opponents."""
+    return _varied_mix(settings, pool, stream, generation, count,
+                       ("fixed/tactical", "fixed/pursuit") * 2)
+
+
+def varied_mix_v2(settings, pool, stream, generation, count):
+    """Two squad, one tactical and one pursuit trial, plus the shared varied opponents."""
+    return _varied_mix(settings, pool, stream, generation, count,
+                       ("fixed/squad", "fixed/squad", "fixed/tactical", "fixed/pursuit"))
+
+
+def _varied_mix(settings, pool, stream, generation, count, scripted):
     """Mix scripted, frozen, current and past opponents in blocks of eight rollouts.
 
-    Each block has two tactical, two pursuit, two frozen networks, one current and
-    one history trial. Frozen networks take turns. Fitness covers every fixed opponent.
+    Each block has four scripted trials, two frozen networks, one current and one
+    history trial. Frozen networks take turns. Fitness covers every fixed opponent.
     """
-    scripted = ("fixed/tactical", "fixed/pursuit")
     fixed = {name: item for name, item in pool.items() if name.startswith("fixed/")}
     frozen = sorted(set(fixed) - set(scripted))
     if any(name not in pool for name in scripted) or not frozen:
-        raise ValueError("The varied mix requires both scripted opponents and a frozen network")
+        raise ValueError("The varied mix requires its scripted opponents and a frozen network")
     if stream is Stream.FITNESS:
         return held_out(settings.seed, fixed, stream, count)
     if stream is not Stream.ROLLOUT:
@@ -75,7 +86,7 @@ def varied_mix_v1(settings, pool, stream, generation, count):
     names = []
     for block in range(count // 8):
         turn = 2 * (block + generation * (count // 8))
-        names.extend((*scripted * 2,
+        names.extend((*scripted,
                       frozen[turn % len(frozen)], frozen[(turn + 1) % len(frozen)],
                       current[int(rng.integers(len(current)))],
                       history[int(rng.integers(len(history)))]))

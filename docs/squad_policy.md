@@ -13,7 +13,8 @@ at (6, 6) that sees an enemy at (6, 2), beyond its range of 3 cells, steps to (6
 
 The rules never replace a shot. Ships always follow the tactical policy. Each unit uses only
 its own report, and units do not communicate. The user approved the search for simple
-rules on 29 December 2026. Using the result as the base for training awaits their approval.
+rules on 29 December 2026, then approved this policy as the base for
+[PPO training](individual_tactical_ppo.md#training-from-the-squad-policy-protocol).
 
 ## Results
 

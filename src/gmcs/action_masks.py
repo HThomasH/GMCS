@@ -10,13 +10,13 @@ from gmcs.units import Lifecycle
 
 
 def build_action_mask(state: GameState, report: UnitReport, *, time_step: float,
-                      rules_revision: int = 9) -> ActionMask:
+                      rules_revision: int = 9, validated: bool = False) -> ActionMask:
     """Project rule eligibility onto the observer's current contact IDs."""
     unit_id = report.own_unit.unit_id
     unit = state.get_unit(unit_id)
     active = unit.lifecycle is Lifecycle.ACTIVE
-    directions = legal_move_directions(state, unit_id, time_step=time_step)
-    targets = legal_target_ids(state, unit_id, time_step=time_step)
+    directions = legal_move_directions(state, unit_id, time_step=time_step, validated=validated)
+    targets = legal_target_ids(state, unit_id, time_step=time_step, validated=validated)
     current_ids = tuple(sorted(memory.contact.unit_id for memory in report.contacts
                                if memory.current))
     return ActionMask(

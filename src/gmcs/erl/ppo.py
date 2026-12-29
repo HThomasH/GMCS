@@ -7,6 +7,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from math import isfinite
 
+import numpy as np
 import torch
 
 from gmcs.erl.model import ActorCritic
@@ -32,10 +33,43 @@ class Trajectory:
     tail_rewards: tuple[float, ...] = ()
 
 
+@dataclass(frozen=True, slots=True)
+class ArrayTrajectory:
+    """A trajectory stored as arrays, with one row per step."""
+
+    version: str
+    fingerprint: str
+    split: str
+    features: np.ndarray
+    masks: np.ndarray
+    actions: np.ndarray
+    log_probs: np.ndarray
+    values: np.ndarray
+    rewards: np.ndarray
+    tail_rewards: tuple[float, ...] = ()
+
+    @property
+    def steps(self) -> range:
+        return range(len(self.actions))
+
+
+def _stack(trajectories, weight):
+    """Join array trajectories into one batch of tensors."""
+    def join(name):
+        return torch.from_numpy(np.concatenate([getattr(t, name) for t in trajectories])).to(
+            weight.device)
+
+    masks, actions = join("masks").bool(), join("actions").long()
+    if not masks.gather(1, actions[:, None]).all():
+        raise ValueError("PPO step action is masked")
+    return (join("features").to(weight.dtype), masks, actions,
+            join("log_probs").to(weight.dtype), join("values").to(weight.dtype))
+
+
 def update(
     model: ActorCritic,
     version: str,
-    trajectories: Sequence[Trajectory],
+    trajectories: Sequence[Trajectory] | Sequence[ArrayTrajectory],
     *,
     learning_rate: float,
     epochs: int,
@@ -52,6 +86,7 @@ def update(
     if not trajectories:
         raise ValueError("Expected at least one training trajectory")
 
+    arrays = isinstance(trajectories[0], ArrayTrajectory)
     fingerprint = model.fingerprint()
     steps: list[Step] = []
     returns: list[float] = []
@@ -66,6 +101,12 @@ def update(
         discounted = 0.0
         for reward in reversed(trajectory.tail_rewards):
             discounted = reward + gamma * discounted
+        if arrays:
+            for reward in reversed(trajectory.rewards.tolist()):
+                discounted = reward + gamma * discounted
+                episode_returns.append(discounted)
+            returns.extend(reversed(episode_returns))
+            continue
         for step in reversed(trajectory.steps):
             mask = step.observation.mask
             if type(step.action) is not int or not 0 <= step.action < len(mask):
@@ -80,14 +121,18 @@ def update(
     # Commit only after the whole update succeeds.
     candidate = deepcopy(model)
     weight = candidate.encoder.weight
-    features = weight.new_tensor([step.observation.features for step in steps])
-    masks = torch.tensor(
-        [step.observation.mask for step in steps], dtype=torch.bool, device=weight.device,
-    )
-    actions = torch.tensor([step.action for step in steps], device=weight.device)
-    old_log_probs = weight.new_tensor([step.log_prob for step in steps])
+    if arrays:
+        features, masks, actions, old_log_probs, old_values = _stack(trajectories, weight)
+    else:
+        features = weight.new_tensor([step.observation.features for step in steps])
+        masks = torch.tensor(
+            [step.observation.mask for step in steps], dtype=torch.bool, device=weight.device,
+        )
+        actions = torch.tensor([step.action for step in steps], device=weight.device)
+        old_log_probs = weight.new_tensor([step.log_prob for step in steps])
+        old_values = weight.new_tensor([step.value for step in steps])
     targets = weight.new_tensor(returns)
-    advantages = targets - weight.new_tensor([step.value for step in steps])
+    advantages = targets - old_values
     statistics = (features, old_log_probs, targets, advantages)
     if not all(tensor.isfinite().all() for tensor in statistics):
         raise ValueError("PPO observations and rollout statistics must be finite")

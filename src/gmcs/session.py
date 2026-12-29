@@ -89,6 +89,7 @@ class GameSession:
 
     def _start_reports(self, state: GameState) -> None:
         self._instructions: dict[int, Instruction] = {}
+        self._mask_state: GameState | None = None
         self._projector.reset(state)
         self._reports = self._projector.capture(state, 0)
 
@@ -101,6 +102,7 @@ class GameSession:
     def step(self, actions: Mapping[int, Action] = _EMPTY_ACTIONS) -> StepResult:
         """Advance with trusted actions and sample every report once on success."""
         result = self._engine.step(actions)
+        self._mask_state = None
         self._reports = self._projector.capture(
             result.state, result.event.tick,
             incoming_fire_directions=result.event.incoming_fire_directions,
@@ -180,7 +182,7 @@ class GameSession:
         if report.own_unit.lifecycle != "active":
             raise ValueError("Only active units can make decisions")
         _validate_rng(rng)
-        action = policy(deepcopy(report), rng)
+        action = policy(report.detached(), rng)
         if type(action) is not Action:
             raise ValueError("Unit policy must return an Action")
         action = replace(action)
@@ -190,8 +192,11 @@ class GameSession:
     def action_mask(self, unit_id: int) -> ActionMask:
         """Return the unit's tick-start mask before goal restrictions."""
         report = self.report_for_unit(unit_id)
-        mask = build_action_mask(self._engine.state, report, time_step=self._engine.time_step,
-                                 rules_revision=self.rules_revision)
+        if self._mask_state is None:
+            # The engine checks this private snapshot, which every unit's mask can then share.
+            self._mask_state = self._engine.state
+        mask = build_action_mask(self._mask_state, report, time_step=self._engine.time_step,
+                                 rules_revision=self.rules_revision, validated=True)
         if self.outcome is not None:
             return replace(mask, moves=(False,) * len(mask.moves),
                            attacks=(False,) * len(mask.attacks), idle=False,
@@ -209,7 +214,7 @@ class GameSession:
         _validate_rng(rng)
         inputs = UnitDecisionInput(report, self.action_mask(unit_id))
         bundle = policies[UnitType(report.own_unit.unit_type)]
-        action = bundle.decide(deepcopy(inputs), rng, autonomous=unit_id not in self._parents)
+        action = bundle.decide(inputs.detached(), rng, autonomous=unit_id not in self._parents)
         if type(action) is not Action or not inputs.mask.allows(action):
             raise ValueError("Unit policy must return an action allowed by the tick-start mask")
         return replace(action)

@@ -701,5 +701,7 @@ stopped after two generations.
   reloading, tanks drive straight at an enemy out of range. It scores +0.174 against the
   tactical policy, matches it against pursuit and beats networks 43 and 44, but loses to 45. See
   docs/squad_policy.md. `tactical_policy.py` is unchanged and must stay so.
-- Next, awaiting the user: they watch a game and decide whether the squad policy becomes the
-  base and an opponent for PPO. The training profile does not support it yet.
+- The user approved PPO training from the squad policy on 29 December. Profile version 8, roots
+  50 to 53, `runs/squad-ppo/`. The protocol is in docs/individual_tactical_ppo.md.
+- The user asked for the fastest possible training without losing quality. `simulator: native`
+  plays identical matches in C, about 300 times faster per update than the longer run.

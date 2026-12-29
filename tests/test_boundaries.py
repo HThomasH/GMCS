@@ -171,7 +171,8 @@ def test_individual_policies_cannot_import_match_or_session_internals():
     package = SOURCE_DIR / "gmcs" / "individual"
     allowed = {
         "gmcs.actions", "gmcs.contact_policy", "gmcs.goals", "gmcs.observations", "gmcs.policies",
-        "gmcs.movement", "gmcs.reference_navigation", "gmcs.tactical_policy", "gmcs.training",
+        "gmcs.movement", "gmcs.reference_navigation", "gmcs.squad_policy", "gmcs.tactical_policy",
+        "gmcs.training",
         "gmcs.erl.model", "gmcs.erl.ppo", "gmcs.individual.encoding", "gmcs.individual.maneuvers",
     }
     for module in ("encoding", "maneuvers", "policy"):

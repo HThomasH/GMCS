@@ -65,17 +65,17 @@ def by_seat(scores, trials):
     }
 
 
-def pure_tactic(experiment):
-    """Build a roster that always follows the unchanged tactical policy."""
+def pure_base(experiment):
+    """Build a roster that always follows the scripted base policy."""
     roster = empty_roster(experiment, 0)
     with torch.no_grad():
         for model in roster.types.values():
             model.execution.actor.bias[MANEUVERS.index("follow")] = 1000.0
-    return Candidate("tactic", roster)
+    return Candidate("base", roster)
 
 
 def evaluate(config, run, output, *, counts, fixture_set=1, checkpoints=(), unseen=None,
-             tactic=False):
+             base=False):
     if output.exists():
         raise FileExistsError(output)
     protocol = json.loads((run / "manifest.json").read_text(encoding="utf-8"))["protocol"]
@@ -130,9 +130,9 @@ def evaluate(config, run, output, *, counts, fixture_set=1, checkpoints=(), unse
     for generation in checkpoints:
         candidate, digest = restore(generation)
         middle[str(generation)] = {**score(candidate), "checkpoint_sha256": digest}
-    if tactic and experiment.architecture.execution_mode != "tactical_maneuvers":
-        raise ValueError("The tactic reference requires a tactical profile")
-    reference = score(pure_tactic(experiment)) if tactic else None
+    if base and experiment.architecture.execution_mode != "tactical_maneuvers":
+        raise ValueError("The base reference requires a tactical profile")
+    reference = score(pure_base(experiment)) if base else None
     report = {
         "version": 1, "seed": settings.seed, "generations": settings.generations,
         "champion_changed": changed, "fixture_set": fixture_set,
@@ -141,9 +141,9 @@ def evaluate(config, run, output, *, counts, fixture_set=1, checkpoints=(), unse
         "untrained": baseline, "champion": trained,
         "champion_minus_untrained": paired_difference(
             trained["scores"], baseline["scores"], trials),
-        "tactic": reference,
-        "champion_minus_tactic": paired_difference(
-            trained["scores"], reference["scores"], trials) if tactic else None,
+        "base": reference,
+        "champion_minus_base": paired_difference(
+            trained["scores"], reference["scores"], trials) if base else None,
         "checkpoints": middle,
         "champion_minus_checkpoints": {
             generation: paired_difference(trained["scores"], result["scores"], trials)
@@ -171,14 +171,14 @@ def main():
                         help="Also score these earlier generations on the same fixtures")
     parser.add_argument("--unseen", nargs="*", default=[], metavar="NAME=CHECKPOINT",
                         help="Frozen networks never used in training, to list in --fixtures")
-    parser.add_argument("--tactic", action="store_true",
-                        help="Also play the unchanged tactical policy on the same fixtures")
+    parser.add_argument("--base", action="store_true",
+                        help="Also play the scripted base policy on the same fixtures")
     args = parser.parse_args()
     counts = {name: int(count) for name, count in (item.split("=") for item in args.fixtures)}
     torch.set_num_threads(1)
     report = evaluate(args.config, args.run, args.output, counts=counts,
                       fixture_set=args.fixture_set, checkpoints=args.checkpoints,
-                      unseen=dict(item.split("=", 1) for item in args.unseen), tactic=args.tactic)
+                      unseen=dict(item.split("=", 1) for item in args.unseen), base=args.base)
     print(json.dumps({key: report[key] for key in (
         "seed", "champion_changed", "champion_minus_untrained")}, indent=2))
 

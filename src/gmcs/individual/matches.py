@@ -16,7 +16,7 @@ from gmcs.erl.population import Candidate
 from gmcs.erl.ppo import Trajectory
 from gmcs.game_rules import PIVOT_REVISIONS, validate_rules_revision
 from gmcs.individual.encoding import LEGACY_SCHEMA, PIVOT_SCHEMA
-from gmcs.individual.policy import Agent
+from gmcs.individual.policy import BASES, Agent
 from gmcs.initialization import initialize_game
 from gmcs.interactions import InteractionStatus
 from gmcs.reference_policies import random_legal_policies, rule_based_policies, stationary_policies
@@ -53,9 +53,11 @@ def references(rules_revision=9):
     }
 
 
-def tactical_references(specs):
+def tactical_references(specs, base_policy="tactical"):
     """The scripted opponents of tactical profiles. Each unit keeps private memory."""
+    base = BASES[base_policy]
     return {
+        base_policy: lambda kind, uid: base(specs),
         "pursuit": lambda kind, uid: ContactPursuitPolicy(),
         "tactical": lambda kind, uid: TacticalPolicy(specs),
     }
@@ -69,6 +71,8 @@ class Scenario:
     max_steps: int
     training_map: TerrainMap | None = None
     rules_revision: int = 9
+    # Play matches with the compiled replica of these modules. See gmcs.individual.native.
+    native: bool = False
 
     def __post_init__(self):
         validate_rules_revision(self.rules_revision)
@@ -273,6 +277,10 @@ def play(
 
 def collect(scenario, candidate, split, trials, pool, workers, *, training=False):
     """Run both sides of each fixture. One environment and one agent set per match."""
+    if scenario.native:
+        from gmcs.individual.native import collect as native_collect
+        return native_collect(scenario, candidate, split, trials, pool, workers, training=training)
+
     def run(job):
         trial, side = job
         return play(

@@ -241,3 +241,59 @@ must meet the criterion again on sets 16 and 17. Partial results are reported pe
 
 **Limits:** AIs 44 and 45 come from the same training method as the frozen opponents, so
 they are unseen but not a new style of play. Everything still happens on one map.
+
+## Training from the squad policy: protocol
+
+The user approved this run on 29 December 2026, before launch. It replaces the paused run above.
+The goal is an AI that starts as the [squad policy](squad_policy.md) and learns by
+reinforcement to beat it, without becoming weaker against others.
+
+[`configs/individual_rev11_squad_ppo.yaml`](../configs/individual_rev11_squad_ppo.yaml) uses
+profile version 8. It keeps the network, the maneuvers and the PPO settings of the longer run.
+Three things change:
+
+- `base_policy: squad`: the network follows the squad policy until training changes it.
+- 240 updates of 64 games, against these opponents:
+
+  | Opponent | Games per update |
+  | --- | ---: |
+  | Squad policy | 16 |
+  | Tactical policy | 8 |
+  | Pursuit policy | 8 |
+  | Frozen networks of roots 42 and 43 | 16 |
+  | Itself, current version | 8 |
+  | Itself, one of its last four versions | 8 |
+
+- `simulator: native`: a compiled replica plays the matches (see below).
+
+New roots 50 to 53 start untrained. The networks of roots 44 and 45 never take part in training.
+
+```bash
+python -m gmcs.individual configs/individual_rev11_squad_ppo.yaml --seed 50 --output runs/squad-ppo/seed-50
+python scripts/evaluate_rule_residual.py configs/individual_rev11_squad_ppo.yaml runs/squad-ppo/seed-50 --fixtures squad=200 tactical=200 pursuit=200 ai44=200 ai45=200 --unseen ai44=runs/tactical-ppo-long/ia-entrainees/seed-44-generation-160.pt ai45=runs/tactical-ppo-long/ia-entrainees/seed-45-generation-160.pt --base --fixture-set 15 --checkpoints 60 120 180 --output runs/squad-ppo/evaluation/seed-50.json
+```
+
+Each final network plays fixture set 15, with 200 seeds per opponent from both seats. The squad
+policy plays the same games as a reference. A root succeeds if all three hold:
+
+1. It beats the squad policy: mean above two standard errors, both seats positive.
+2. It is at least as good as the squad policy against the tactical and pursuit policies: neither
+   mean paired difference is below zero by more than two standard errors.
+3. It beats the unseen networks 44 and 45: each mean is above two standard errors.
+
+The method is consistent if all four roots succeed. If one to three succeed, the best one must
+meet the criterion again on sets 16 and 17. Partial results are reported per criterion.
+
+## Compiled simulator
+
+`individual/native.c` repeats the Python game, scripted policies and maneuver networks in C. It
+uses the same random streams and tie-breaking, so matches are identical: scores,
+rewards, choices, observations and contact metrics. `tests/test_native.py` checks this,
+and each training batch is also recomputed with PyTorch. Learning itself still uses PyTorch.
+The Python modules remain the definition of the game. Any rule change must be made in both.
+
+| One update of 64 games, one core | Time |
+| --- | ---: |
+| Longer run | about 195 s |
+| Python after removing repeated copies and checks | about 100 s |
+| Compiled simulator | 0.6 s |

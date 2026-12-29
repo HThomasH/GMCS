@@ -2,7 +2,6 @@
 
 from collections import Counter
 from collections.abc import Mapping
-from math import floor
 
 from gmcs.actions import Direction
 from gmcs.game_state import GameState
@@ -14,7 +13,7 @@ from gmcs.observations import (
     UnitReport,
     UnitSpecView,
 )
-from gmcs.perception import can_see_cell
+from gmcs.perception import visible_cells
 from gmcs.units import Lifecycle, UnitSpec, UnitState, UnitType
 
 
@@ -45,15 +44,8 @@ def _visibility(state: GameState, observer: UnitState) -> bytes:
     size = state.terrain.size
     if observer.lifecycle is not Lifecycle.ACTIVE:
         return bytes(size * size)
-    spec = state.specs[observer.unit_type]
-    radius = floor(spec.vision_range)
-    row, column = observer.position
-    mask = bytearray(size * size)
-    for r in range(max(0, row - radius), min(size, row + radius + 1)):
-        for c in range(max(0, column - radius), min(size, column + radius + 1)):
-            if can_see_cell(state.terrain, observer, spec, (r, c)):
-                mask[r * size + c] = 1
-    return bytes(mask)
+    return visible_cells(state.terrain, observer.unit_type, observer.position,
+                         observer.orientation, state.specs[observer.unit_type])
 
 
 class InformationProjector:
