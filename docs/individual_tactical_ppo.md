@@ -284,6 +284,35 @@ policy plays the same games as a reference. A root succeeds if all three hold:
 The method is consistent if all four roots succeed. If one to three succeed, the best one must
 meet the criterion again on sets 16 and 17. Partial results are reported per criterion.
 
+### Results
+
+Each root trained on 15,360 games in about five minutes. Mean scores on set 15, 400 games per
+cell. Standard errors are at most 0.009. The first row is the squad policy on root 50's games.
+
+| Policy | Squad | Tactical | Pursuit | Network 44 | Network 45 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Squad policy (base) | 0 | +0.166 | +0.330 | +0.076 | -0.052 |
+| Root 50 | **+0.214** | +0.180 | +0.325 | +0.095 | +0.021 |
+| Root 51 | **+0.240** | +0.279 | +0.295 | +0.067 | +0.058 |
+| Root 52 | **+0.106** | +0.210 | +0.268 | +0.036 | -0.039 |
+| Root 53 | **+0.102** | +0.142 | +0.326 | +0.098 | +0.028 |
+
+- **Beating the base:** all four roots do, from both seats.
+- **Not weaker against scripted policies:** roots 50 and 53 hold against pursuit, but root 53
+  loses 0.028 against the tactical policy. Roots 51 and 52 lose 0.026 and 0.062 against pursuit.
+- **Unseen networks:** roots 50, 51 and 53 beat both. Root 52 loses to network 45.
+
+Only root 50 met every criterion, so the method is not consistent. Root 50 then played sets 16
+and 17:
+
+| Set | Squad | Tactical | Pursuit | Network 44 | Network 45 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 16 | +0.223 | +0.184 | +0.327 | +0.081 | +0.011 (SE 0.009) |
+| 17 | +0.217 | +0.180 | +0.325 | +0.097 | -0.004 (SE 0.008) |
+
+**Root 50 is not confirmed.** It ties with network 45 instead of beating it. Every other part of
+the criterion holds on both sets. It still does better there than its base, which loses by about 0.055.
+
 ## Compiled simulator
 
 `individual/native.c` repeats the Python game, scripted policies and maneuver networks in C. It

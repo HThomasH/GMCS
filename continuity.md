@@ -703,5 +703,8 @@ stopped after two generations.
   docs/squad_policy.md. `tactical_policy.py` is unchanged and must stay so.
 - The user approved PPO training from the squad policy on 29 December. Profile version 8, roots
   50 to 53, `runs/squad-ppo/`. The protocol is in docs/individual_tactical_ppo.md.
+  Done: all four beat the squad policy (+0.10 to +0.24). Only root 50 met every criterion, and
+  sets 16 and 17 did not confirm it: it only ties with network 45. Results are in the same document.
+  Proposal, not approved: a longer run with networks 44 and 45 as opponents.
 - The user asked for the fastest possible training without losing quality. `simulator: native`
   plays identical matches in C, about 300 times faster per update than the longer run.
