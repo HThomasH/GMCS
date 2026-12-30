@@ -1,6 +1,6 @@
 # GMCS continuity
 
-Last updated: 29 December 2026. Read this file when resuming work and update it
+Last updated: 30 December 2026. Read this file when resuming work and update it
 as decisions, results, blockers and next steps change. Documentation and code
 are in English. Follow [AGENTS.md](AGENTS.md) for collaboration rules.
 
@@ -9,17 +9,15 @@ The sections before it are the history of earlier experiments. Their "next" step
 
 ## Implemented and authoritative
 
-- The headless CPU simulator implements terrain, deployment, movement, combat,
-  perception and sighting memory, communication, scoring, episodes, replay and
-  policy interfaces. [The game specification](docs/game_specification.md)
-  defines revision 9, the default, and opt-in revisions 10 and 11. Current
-  research uses revision 11.
+- [The simulator](docs/architecture.md#the-simulator), written in C, is the only version of the
+  game since 30 December 2026 (user decision). It plays revision 11 of
+  [the game specification](docs/game_specification.md). The former Python engine, its rules
+  revisions, scripts and profile versions 1 to 5 are in
+  [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768).
 - State, observations, policies, rewards, learning and rendering have separate
-  owners: see [architecture](docs/architecture.md). Each policy receives its
-  authorized detached report. The host alone owns authoritative state.
-- A learned centralized controller exists (`individual.command`), without a full
-  training campaign yet. Scripted controllers and baselines do not establish an
-  architecture comparison.
+  owners: see [architecture](docs/architecture.md). A unit decides from its own view only.
+- The hive mind and its independent control are implemented and piloted, without a full
+  training campaign yet.
 - Preserve the current rules and experiment protocol unless a change is explicitly
   approved and documented. Existing working-tree changes and untracked files
   represent substantial ongoing work. Preserve them. Generated runs and
@@ -78,9 +76,9 @@ Generation work: CPU 40.54 s, GTX 1660 Ti 72.17 s. Peak process memory:
 Windows, Python 3.14 and PyTorch 2.11.0+cu128. Imports and checkpoint I/O were
 excluded. Small individual decisions make GPU transfers expensive. Colab was
 not measured. See local ignored outputs `runs/stage12-cpu/` and
-`runs/stage12-cuda/`, [configuration](configs/individual.yaml),
-[scenario](configs/individual_game.yaml), [units](configs/units.yaml),
-[implementation](src/gmcs/individual/) and [notebook](notebooks/individual.ipynb).
+`runs/stage12-cuda/`, [configuration](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual.yaml),
+[scenario](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual_game.yaml), [units](configs/units.yaml),
+[implementation](src/gmcs/individual/) and [notebook](https://github.com/HThomasH/GMCS/blob/bd62768/notebooks/individual.ipynb).
 
 ## Fixed map approved: 12 December 2026
 
@@ -102,7 +100,7 @@ distances between deployment squares are 19 through the center and 24.90 via
 either side, using diagonal movement costs. These are geometry checks, not
 learning results. The ignored preview remains `runs/map-proposal/map.png`.
 
-The new [version 2 learning experiment](configs/individual_fixed.yaml) uses
+The new [version 2 learning experiment](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual_fixed.yaml) uses
 `training_map: les_trois_passes.yaml` and `game_config: fixed_game.yaml`.
 Training rollouts and selection fitness share this one fixed map. Validation
 and test remain procedural 32 x 32 maps separated by terrain hash and excluding
@@ -701,10 +699,10 @@ stopped after two generations.
   then paused it to improve the scripted base first. The squad runs below replace it, and its
   profile version 7 was removed. The frozen opponents are in
   `runs/tactical-ppo-long/ia-entrainees/`, sent to the user as `ia-entrainees.zip`.
-- `gmcs.squad_policy` is the tactical policy plus two rules: drones step back while
+- The squad policy is the tactical policy plus two rules: drones step back while
   reloading, tanks drive straight at an enemy out of range. It scores +0.174 against the
   tactical policy, matches it against pursuit and beats networks 43 and 44, but loses to 45. See
-  docs/squad_policy.md. `tactical_policy.py` is unchanged and must stay so.
+  docs/squad_policy.md. The tactical policy is unchanged and must stay so.
 - The user approved PPO training from the squad policy on 29 December. Profile version 8, roots
   50 to 53, `runs/squad-ppo/`. The protocol is in docs/individual_tactical_ppo.md.
   Done: all four beat the squad policy (+0.10 to +0.24). Only root 50 met every criterion, and
@@ -722,9 +720,8 @@ stopped after two generations.
   led by a general, to build and train it, and to check whether it is stronger than independent
   units. They then rejected a general that gives orders to frozen root 60 units.
   **Approved:** the general is a hive mind. One AI receives everything its units know and controls
-  every unit at every instant. Units need no ability of their own. This is the direct centralized
-  mode of `docs/architecture.md`. It needs no gameplay rule change.
-  **Design chosen by the implementer, not yet reviewed by the user:** `individual.command`, described
+  every unit at every instant. Units need no ability of their own. It needs no gameplay rule change.
+  **Design chosen by the implementer, not yet reviewed by the user:** described
   in [the hive mind document](docs/hive_mind.md). The control is the same network commanding each
   unit alone. A full campaign still needs the user's approval.
 - On 30 December the user approved removing what was left of the imitation experiment: its module,
@@ -752,3 +749,15 @@ stopped after two generations.
   tests: the ERL pilot launcher, report, audit, fixed-map diagnostic and critic initialization,
   the revision 10 matchups, and the army-sizing and device benchmarks. Results stay in `docs/`.
   The scripts cited in the older sections above remain in commit 876b118.
+- **Hive pilot done** (seeds 901 and 902 per system, 240 generations). All four runs beat the squad
+  rules on average, by 0.04 to 0.11, but 240 generations are too short and two seeds cannot compare
+  the systems. Results are in [the hive mind document](docs/hive_mind.md).
+- On 30 December the user asked to keep only the C simulator and leave in Python what is better there.
+  Done: the Python engine, its scripts, profile versions 1 to 5, the paired pilot runner, the notebook
+  and the engine benchmark are removed. The 3D recorder, the example and the tests use the simulator.
+  Before removal, both engines played 715 more games and 84,294 ticks of random crowds identically.
+  Afterwards, the new package reproduced 488 archived evaluation games and the first generations of
+  three archived runs (hive 901, independent 902, root 60), to the same network fingerprints.
+  `bd62768` is the last commit with the Python engine.
+- **Next, awaiting the user's approval:** a full hive against independent campaign, longer than the
+  pilot, with several seeds per system and a success rule fixed in the document before launch.

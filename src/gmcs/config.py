@@ -5,6 +5,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from gmcs.terrain import TerrainMap
 from gmcs.terrain_generation import TerrainSettings
 from gmcs.timing import validate_time_step
 from gmcs.units import StateValidationError, UnitSpec, UnitType, parse_specs, validate_composition
@@ -123,3 +124,19 @@ def load_unit_setup(path: str | Path) -> tuple[dict[UnitType, UnitSpec], dict[Un
         raise StateValidationError(f"Invalid composition: {error}") from error
     validate_composition(composition)
     return parse_specs(root["specs"]), composition
+
+
+def load_map(path: str | Path) -> TerrainMap:
+    """Load a version-1 handcrafted map without coercing coordinates or rows."""
+    data = _mapping(load_yaml(path), "map", {"version", "start", "rows"})
+    if type(data["version"]) is not int or data["version"] != 1:
+        raise ValueError("Expected map version 1")
+    start, rows = data["start"], data["rows"]
+    if (
+        not isinstance(start, list) or len(start) != 2
+        or any(type(index) is not int for index in start)
+    ):
+        raise ValueError("Map start must be a list of two integers")
+    if not isinstance(rows, list):
+        raise ValueError("Map rows must be a list")
+    return TerrainMap.from_ascii(rows, start=tuple(start))

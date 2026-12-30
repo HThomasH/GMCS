@@ -237,7 +237,7 @@ Three things change:
   | Itself, current version | 8 |
   | Itself, one of its last four versions | 8 |
 
-- `simulator: native`: a compiled replica plays the matches (see below).
+- `simulator: native`: the compiled simulator plays the matches (see below).
 
 New roots 50 to 53 start untrained. The networks of roots 44 and 45 never take part in training.
 
@@ -424,14 +424,12 @@ an unseen one. Fixture sets 19, 20 and 21 are used.
 
 ## Compiled simulator
 
-`individual/native.c` repeats the Python game, scripted policies and maneuver networks in C. It
-uses the same random streams and tie-breaking, so matches are identical: scores,
-rewards, choices, observations and contact metrics. `tests/test_native.py` checks this,
-and each training batch is also recomputed with PyTorch. Learning itself still uses PyTorch.
-The Python modules remain the definition of the game. Any rule change must be made in both.
+Training games are played in C by [the simulator](architecture.md#the-simulator), and each batch is
+recomputed with PyTorch. Learning itself uses PyTorch. The first two protocols above ran on the former
+Python engine. The simulator reproduces its games exactly.
 
 | One update of 64 games, one core | Time |
 | --- | ---: |
-| Longer run | about 195 s |
-| Python after removing repeated copies and checks | about 100 s |
+| Former Python engine | about 195 s |
+| The same, without repeated copies and checks | about 100 s |
 | Compiled simulator | 0.6 s |

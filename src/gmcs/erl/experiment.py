@@ -29,7 +29,7 @@ def _write(path: Path, data: dict) -> None:
 def _implementation() -> str:
     digest = sha256()
     directory = Path(__file__).parent
-    sources = [directory.parent / name for name in ("training.py", "policies.py", "yaml_io.py")]
+    sources = [directory.parent / name for name in ("training.py", "yaml_io.py")]
     for path in [*sources, *sorted(directory.glob("*.py"))]:
         digest.update(path.name.encode())
         digest.update(path.read_bytes())

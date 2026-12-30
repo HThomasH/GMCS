@@ -1,5 +1,8 @@
 # Contact pursuit policy evaluation
 
+> **History.** This experiment ran on the former Python engine. Its code, profiles and commands
+> are in [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768).
+
 This descriptive comparison uses revision 10 on Les Trois Passes, with the
 approved 200 HP ship catalog, 360 half-second ticks, seeds 42–44 and both
 seats. Each side starts with four tanks, two ships and two drones. The

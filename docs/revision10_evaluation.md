@@ -1,7 +1,10 @@
 # Revision 10 behavior evaluation
 
+> **History.** This experiment ran on the former Python engine. Its code, profiles and commands
+> are in [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768).
+
 The evaluation compares primary pivots and incoming fire cues on Les Trois
-Passes using the [fixed scenario](../configs/fixed_rev10.yaml) and
+Passes using the [fixed scenario](https://github.com/HThomasH/GMCS/blob/bd62768/configs/fixed_rev10.yaml) and
 [approved catalog](../configs/units_rev10.yaml). Each team starts with four
 tanks, two ships and two drones. The time limit is 360 half-second ticks.
 Both conditions use this map, catalog, deployment and time limit. The older

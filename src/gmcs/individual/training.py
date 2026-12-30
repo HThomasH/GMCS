@@ -8,28 +8,27 @@ from random import Random
 from statistics import fmean
 
 from gmcs.erl.checkpoint import State
-from gmcs.erl.opponents import Stream, derive, schedule
+from gmcs.erl.opponents import Stream, derive
 from gmcs.erl.population import Candidate
 from gmcs.erl.ppo import update
 from gmcs.erl.trainer import generation_step
 from gmcs.individual.matches import collect
 from gmcs.individual.opponents import (
-    contact_mix_v1,
-    contact_mix_v2,
-    contact_mix_v3,
-    rule_mix_v1,
     tactical_mix_v1,
     varied_mix_v2,
     varied_mix_v3,
 )
 from gmcs.individual.policy import Roster
 
+SCHEDULERS = {"tactical_mix_v1": tactical_mix_v1, "varied_mix_v2": varied_mix_v2,
+              "varied_mix_v3": varied_mix_v3}
 
-def initial(settings, architecture, catalog=None):
+
+def initial(settings, architecture):
     rng = Random(derive(settings.seed, Stream.INITIAL))
     return State(0, tuple(
         Candidate(f"init-{i}", Roster(
-            architecture, rng.getrandbits(63), settings.seed, catalog,
+            architecture, rng.getrandbits(63), settings.seed,
         ).to(settings.device))
         for i in range(settings.population_size)
     ))
@@ -50,11 +49,9 @@ def summarize(matches):
         "scores": [m.score for m in matches],
         "maps": [{"seed": m.map_seed, "sha256": m.layout} for m in matches[::2]],
     }
-    if matches and matches[0].metrics is not None:
-        result["matches"] = [
-            {"side": m.side, "opponent": m.opponent, "score": m.score, **m.metrics}
-            for m in matches
-        ]
+    result["matches"] = [
+        {"side": m.side, "opponent": m.opponent, "score": m.score, **m.metrics} for m in matches
+    ]
     return result
 
 
@@ -92,19 +89,9 @@ def learn(settings, scenario, source, version, trials, pool):
     }
 
 
-def advance(settings, scenario, fixed, state, *, opponent_schedule=None):
-    scheduler = {
-        None: schedule, "rule_mix_v1": rule_mix_v1,
-        "contact_mix_v1": contact_mix_v1, "contact_mix_v2": contact_mix_v2,
-        "contact_mix_v3": contact_mix_v3, "tactical_mix_v1": tactical_mix_v1,
-        "varied_mix_v2": varied_mix_v2, "varied_mix_v3": varied_mix_v3,
-    }
+def advance(settings, scenario, fixed, state, *, opponent_schedule):
     return generation_step(
         settings, fixed, state, learn=partial(learn, settings, scenario),
-        score=partial(evaluate, scenario), bind=lambda roster: roster.agent,
-        schedule_fn=scheduler[opponent_schedule],
-        fixed_fitness=opponent_schedule in (
-            "contact_mix_v2", "contact_mix_v3", "tactical_mix_v1", "varied_mix_v2",
-            "varied_mix_v3",
-        ),
+        score=partial(evaluate, scenario), bind=lambda roster: roster.brain,
+        schedule_fn=SCHEDULERS[opponent_schedule], fixed_fitness=True,
     )

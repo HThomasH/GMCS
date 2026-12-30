@@ -167,7 +167,9 @@ int gmcs_prepare(World *w) {
     double diagonal = sqrt(2.0);
     for (int t = 0; t < TYPES; t++) {
         const Spec *spec = &w->spec[t];
-        int radius = w->radius[t] = (int)floor(spec->vision), rows = 2 * radius + 1;
+        int reach = (int)floor(spec->vision), radius = reach < s ? reach : s - 1;
+        int rows = 2 * radius + 1;
+        w->radius[t] = radius;
         w->sees[t] = calloc((size_t)n * 8 * rows, sizeof(uint64_t));
         w->fires[t] = calloc((size_t)n * 8 * rows, sizeof(uint64_t));
         if (!w->sees[t] || !w->fires[t]) return -1;
@@ -255,10 +257,18 @@ typedef struct {
 typedef struct {
     int seen[CELLS];
     int target, intent, waypoint, search_cell, search_until, cue, from, from_tick, blocked, avoid;
-    int maneuver, maneuver_end, saw_enemy;
+    int maneuver, maneuver_end, saw_enemy, order; /* order is the last network choice */
 } Mind;
 
 typedef struct { int tick, cell, heading; double health; } Sighting;
+
+/* What one unit is authorized to use this tick. */
+typedef struct {
+    int id, allies, enemies, targets, ally[UNITS], enemy[UNITS], target[UNITS];
+    int can_move;
+    uint64_t busy[SIZE_MAX_];
+    const uint64_t *sight;
+} View;
 
 typedef struct {
     const World *w;
@@ -270,17 +280,11 @@ typedef struct {
     int group[GROUPS][CELLS];
     double reach[CELLS], best[CELLS * 8];
     int stamp[CELLS * 8], opened[CELLS], led[CELLS], call;
+    View view[UNITS];
+    int played[UNITS];
     Item leader[CELLS];
     Queue queue;
 } Game;
-
-/* What one unit is authorized to use this tick. */
-typedef struct {
-    int id, allies, enemies, targets, ally[UNITS], enemy[UNITS], target[UNITS];
-    int can_move;
-    uint64_t busy[SIZE_MAX_];
-    const uint64_t *sight;
-} View;
 
 static inline int marked(const World *w, const uint64_t *rows, int cell) {
     return rows[cell / w->size] >> (cell % w->size) & 1;
@@ -840,6 +844,7 @@ static Act network(Game *g, const View *v, const Setup *setup, Rng *rng, const O
         for (int a = 0; a < CHOICES; a++) prior[a] = legal[a] ? (float)setup->prior[2 * count + (a == 0)] : 0;
         mind->maneuver = choose(setup, CHOICES, features, width, legal, prior, rng, &log_prob, &value);
         mind->maneuver_end = g->tick + setup->ticks;
+        mind->order = mind->maneuver;
         mind->saw_enemy = enemy;
         if (out) {
             record(out, slot, width, CHOICES, features, prior, legal, mind->maneuver, log_prob, value);
@@ -985,6 +990,7 @@ static Act command(Game *g, const View *views, const int *played, const Setup *s
     for (int a = 0; a < choices; a++)
         prior[a] = legal[a] ? (float)setup->prior[2 * count + (a == RULE)] : 0;
     int order = choose(setup, choices, x, k, legal, prior, rng, &log_prob, &value);
+    mind->order = order;
     if (out) record(out, slot, k, choices, x, prior, legal, order, log_prob, value);
 
     Act act = scripted(g, v, setup->base, rng);
@@ -1095,79 +1101,132 @@ static double score_of(const Game *g, double total, int side, int *active) {
     return side ? -score : score;
 }
 
-/* Samples of unit i go to slots i * max_steps onward. A null out skips them. */
-int gmcs_play(const World *w, const Setup *setup, int count, const uint64_t *world_rng, int side,
-              const Out *out, double *rewards, Result *result) {
-    Game *g = malloc(sizeof *g);
-    if (!g) return -1;
-    memset(result, 0, sizeof *result);
-    result->first_contact = result->first_attack = result->first_hit = result->first_legal = -1;
+/* ---- One match, tick by tick. Training plays whole matches with gmcs_play. ---- */
+void gmcs_close(Game *g) { free(g); }
+
+Game *gmcs_open(const World *w, const Setup *setup, int count, const uint64_t *world_rng) {
+    Game *g = calloc(1, sizeof *g);
+    if (!g) return 0;
     g->w = w;
     g->count = count;
-    g->tick = g->call = 0;
-    memset(g->stamp, 0, sizeof g->stamp);
-    memset(g->opened, 0, sizeof g->opened);
-    memset(g->led, 0, sizeof g->led);
 #define SEED(r, a) r = (Rng){(__uint128_t)(a)[0] << 64 | (a)[1], (__uint128_t)(a)[2] << 64 | (a)[3], 0, 0}
     SEED(g->world_rng, world_rng);
-    double total = 0;
     for (int i = 0; i < count; i++) {
         const Setup *s = &setup[i];
         SEED(g->rng[i], &s->state_hi);
         g->unit[i] = (Unit){s->type, s->team, s->cell, s->team ? 4 : 0, 1, s->region, -1,
                             w->spec[s->type].health, 0, 0};
-        total += w->spec[s->type].points;
         Mind *m = &g->mind[i];
         memset(m->seen, -1, sizeof m->seen);
         m->target = m->waypoint = m->search_cell = m->search_until = m->cue = m->from = m->avoid = -1;
         m->intent = EXPLORE;
-        m->from_tick = m->blocked = m->maneuver = m->saw_enemy = 0;
-        m->maneuver_end = -1;
+        m->maneuver_end = m->order = -1;
         for (int k = 0; k < count; k++) g->memory[i][k].tick = -1;
     }
 #undef SEED
+    return g;
+}
+
+Unit *gmcs_units(Game *g) { return g->unit; }
+
+/* The last order or maneuver chosen by a unit's network, or -1. */
+int gmcs_order(const Game *g, int id) { return g->mind[id].order; }
+
+/* Choose the action of every unit from the state at the start of the tick. With an output,
+ * samples of unit i on the given side go to slots i * max_steps onward. */
+void gmcs_decide(Game *g, const Setup *setup, int side, const Out *out, const int *samples,
+                 Act *acts, int *sampled) {
+    for (int i = 0; i < g->count; i++) {
+        acts[i] = (Act){IDLE, 0};
+        sampled[i] = 0;
+        g->played[i] = g->unit[i].alive;
+        if (g->played[i]) observe(g, i, &g->view[i]);
+    }
+    for (int i = 0; i < g->count; i++) {
+        if (!g->played[i]) continue;
+        const Setup *s = &setup[i];
+        const View *v = &g->view[i];
+        const Out *own = s->team == side ? out : 0;
+        int slot = own ? i * g->w->max_steps + samples[i] : 0;
+        if (s->policy == PURSUIT) acts[i] = pursuit(g, v, &g->rng[i]);
+        else if (s->policy == NETWORK)
+            acts[i] = network(g, v, s, &g->rng[i], own, &sampled[i], slot);
+        else if (s->policy >= INDEPENDENT) {
+            acts[i] = command(g, g->view, g->played, s, i, acts, &g->rng[i], own, slot);
+            sampled[i] = own != 0;
+        } else acts[i] = scripted(g, v, s->policy, &g->rng[i]);
+    }
+}
+
+/* Resolve moves together, then pivots, then shots. */
+void gmcs_step(Game *g, const Act *acts, int *hits) {
+    move_all(g, acts);
+    for (int i = 0; i < g->count; i++) if (acts[i].kind == PIVOT) g->unit[i].heading = acts[i].arg;
+    fire_all(g, acts, hits);
+    g->tick++;
+}
+
+/* What one unit knows and may do now. */
+typedef struct {
+    int open[8], pivots, targets, target[UNITS], contacts, contact[UNITS];
+    int tick[UNITS], cell[UNITS]; /* last sighting of each unit, or tick -1 */
+    uint8_t sees[CELLS];
+} Look;
+
+void gmcs_look(Game *g, int id, Look *look) {
+    const World *w = g->w;
+    const Unit *u = &g->unit[id];
+    memset(look, 0, sizeof *look);
+    if (u->alive) {
+        View v;
+        observe(g, id, &v);
+        const Moves *m = &w->moves[u->type][u->cell];
+        for (int i = 0; i < m->count; i++) look->open[m->dir[i]] = v.can_move;
+        look->pivots = u->type != DRONE;
+        look->targets = v.targets;
+        memcpy(look->target, v.target, sizeof(int) * v.targets);
+        for (int i = 0; i < g->count; i++)
+            if (i != id && g->memory[id][i].tick == g->tick) look->contact[look->contacts++] = i;
+        for (int cell = 0; cell < w->size * w->size; cell++)
+            look->sees[cell] = (uint8_t)in_sight(w, u, &v, cell);
+    }
+    for (int i = 0; i < g->count; i++) {
+        look->tick[i] = g->memory[id][i].tick;
+        look->cell[i] = g->memory[id][i].cell;
+    }
+}
+
+int gmcs_look_size(void) { return (int)sizeof(Look); }
+int gmcs_unit_size(void) { return (int)sizeof(Unit); }
+
+int gmcs_play(const World *w, const Setup *setup, int count, const uint64_t *world_rng, int side,
+              const Out *out, double *rewards, Result *result) {
+    Game *g = gmcs_open(w, setup, count, world_rng);
+    if (!g) return -1;
+    memset(result, 0, sizeof *result);
+    result->first_contact = result->first_attack = result->first_hit = result->first_legal = -1;
+    double total = 0;
+    for (int i = 0; i < count; i++) total += w->spec[setup[i].type].points;
     int active[2], hits[UNITS];
     uint32_t met[UNITS] = {0}, attacked[UNITS] = {0}, hit[UNITS] = {0};
     double score = score_of(g, total, side, active);
     while (active[0] && active[1] && g->tick < w->max_steps) {
-        View views[UNITS];
         Act acts[UNITS];
-        int sampled[UNITS] = {0}, played[UNITS];
+        int sampled[UNITS];
+        gmcs_decide(g, setup, side, out, result->samples, acts, sampled);
         for (int i = 0; i < count; i++) {
-            acts[i] = (Act){IDLE, 0};
-            played[i] = g->unit[i].alive;
-            if (played[i]) observe(g, i, &views[i]);
+            if (setup[i].team != side || !g->played[i]) continue;
+            result->kinds[acts[i].kind]++;
+            if (g->view[i].targets && result->first_legal < 0) result->first_legal = g->tick;
         }
-        for (int i = 0; i < count; i++) {
-            if (!played[i]) continue;
-            const Setup *s = &setup[i];
-            View *v = &views[i];
-            int own = s->team == side;
-            if (s->policy == PURSUIT) acts[i] = pursuit(g, v, &g->rng[i]);
-            else if (s->policy == NETWORK)
-                acts[i] = network(g, v, s, &g->rng[i], own ? out : 0, &sampled[i],
-                                  i * w->max_steps + result->samples[i]);
-            else if (s->policy >= INDEPENDENT) {
-                acts[i] = command(g, views, played, s, i, acts, &g->rng[i], own ? out : 0,
-                                  i * w->max_steps + result->samples[i]);
-                sampled[i] = own && out;
-            } else acts[i] = scripted(g, v, s->policy, &g->rng[i]);
-            if (own) {
-                result->kinds[acts[i].kind]++;
-                if (v->targets && result->first_legal < 0) result->first_legal = g->tick;
-            }
-        }
-        move_all(g, acts);
-        for (int i = 0; i < count; i++) if (acts[i].kind == PIVOT) g->unit[i].heading = acts[i].arg;
-        fire_all(g, acts, hits);
-        g->tick++;
+        gmcs_step(g, acts, hits);
         for (int i = 0; i < count; i++) {
             if (setup[i].team != side) continue;
             uint32_t now = 0;
-            if (played[i]) {
+            if (g->played[i]) {
                 if (acts[i].kind == ATTACK && result->first_attack < 0) result->first_attack = g->tick;
-                for (int k = 0; k < views[i].enemies; k++) {
-                    int id = views[i].enemy[k];
+                for (int k = 0; k < g->view[i].enemies; k++) {
+                    int id = g->view[i].enemy[k];
                     uint32_t bit = 1u << id;
                     now |= bit;
                     if (result->first_contact < 0) result->first_contact = g->tick - 1;
@@ -1189,7 +1248,7 @@ int gmcs_play(const World *w, const Setup *setup, int count, const uint64_t *wor
         score = next;
         rewards[g->tick - 1] = delta;
         for (int i = 0; out && i < count; i++) {
-            if (setup[i].team != side || !played[i]) continue;
+            if (setup[i].team != side || !g->played[i]) continue;
             result->lived[i]++;
             double *reward = out->reward + (size_t)i * w->max_steps + result->samples[i];
             if (sampled[i]) { *reward = delta; result->samples[i]++; }
@@ -1198,6 +1257,6 @@ int gmcs_play(const World *w, const Setup *setup, int count, const uint64_t *wor
     }
     result->score = score;
     result->ticks = g->tick;
-    free(g);
+    gmcs_close(g);
     return 0;
 }

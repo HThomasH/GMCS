@@ -1,5 +1,8 @@
 # Learning from the rule-based behavior
 
+> **History.** This experiment ran on the former Python engine. Its code, profiles and commands
+> are in [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768).
+
 **Status:** complete. The third pilot stopped after two generations when the user chose the stronger
 tactical policy as base. The current direction is [PPO from that policy](individual_tactical_ppo.md).
 
@@ -47,7 +50,7 @@ and seed streams are those of the
 [revision 11 imitation profile](individual_imitation.md). There are no
 demonstrations and no warm-start checkpoint.
 
-[`configs/individual_rev11_residual.yaml`](../configs/individual_rev11_residual.yaml)
+[`configs/individual_rev11_residual.yaml`](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual_rev11_residual.yaml)
 is experiment version 5. It adds `execution_mode: rule_residual` and
 `rule_exploration`, a number strictly between zero and one. Exported heads carry
 both values, and loading a head under another regime or rate fails. A head is
@@ -95,7 +98,7 @@ members scored identically, as expected from their equal starting behavior.
 
 On 26 December 2026 the user approved a pilot of three roots (42, 43 and 44)
 with ten generations each, using
-[`configs/individual_rev11_residual_pilot.yaml`](../configs/individual_rev11_residual_pilot.yaml).
+[`configs/individual_rev11_residual_pilot.yaml`](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual_rev11_residual_pilot.yaml).
 The following was fixed before launch.
 
 - Budget: 48 games per generation and a 16-game final test per root, 1,488
@@ -147,7 +150,7 @@ retained after generation five. These causes have not been tested separately.
 The user approved a second pilot on 26 December 2026. It asks what happens when
 every PPO update is kept. The following was fixed before launch.
 
-- [`configs/individual_rev11_residual_ppo.yaml`](../configs/individual_rev11_residual_ppo.yaml)
+- [`configs/individual_rev11_residual_ppo.yaml`](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual_rev11_residual_ppo.yaml)
   trains one roster with evolution disabled, for 30 generations and roots 42, 43
   and 44. Each update starts from the previous one and nothing is selected or
   discarded. Every other learning value matches the first pilot.
@@ -216,7 +219,7 @@ The user approved a third pilot on 28 December 2026. It asks whether four times
 more games per update make learning consistent across roots. The following was
 fixed before launch.
 
-- [`configs/individual_rev11_residual_ppo16.yaml`](../configs/individual_rev11_residual_ppo16.yaml)
+- [`configs/individual_rev11_residual_ppo16.yaml`](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual_rev11_residual_ppo16.yaml)
   matches the accumulated PPO profile except for 16 paired rollout trials per
   update, or 32 games instead of 8. The `contact_mix_v3` schedule repeats the
   existing mix of `random_attack`, `pursuit`, current and historical opponents

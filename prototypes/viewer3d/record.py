@@ -1,28 +1,18 @@
-"""Replay one training game of a learned roster and record its frames, shots and choices.
+"""Replay one game of a learned roster and record its frames, shots and choices.
 
-The match is played again by the Python engine. Its score must equal the expected one.
+The simulator plays the match again. Its score must equal the expected one.
 """
 
 import argparse
 import json
-from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
 
 import torch
 
 from gmcs.actions import ActionKind
-from gmcs.engine import PivotStatus
-from gmcs.erl.collection import Trial
-from gmcs.erl.population import Candidate
-from gmcs.individual import matches
-from gmcs.individual.command import HOLD, RULE, Commander
-from gmcs.individual.experiment import load, opponents
-from gmcs.individual.maneuvers import MANEUVERS
-from gmcs.individual.policy import Agent, Roster
-from gmcs.interactions import InteractionStatus
+from gmcs.individual.experiment import load, opponents, trained_opponent
 from gmcs.replay import ReplayRecorder
-from gmcs.session import GameSession
+from gmcs.simulator import HOLD, MANEUVERS, Game
 
 CHOICES = {"en": ("base", "waits", "advances", "regroups", "closes in", "steps back"),
            "fr": ("suit", "attend", "avance", "se regroupe", "s'approche", "recule")}
@@ -30,70 +20,39 @@ ORDERS = {"en": {"hold": "waits", "move": "moves", "pivot": "turns", "idle": "ai
           "fr": {"hold": "attend", "move": "se déplace", "pivot": "se tourne", "idle": "vise"}}
 
 
-class Recorded(GameSession):
-    """A game session that also records frames and resolved shots."""
-
-    latest = None
-
-    def __init__(self, state, **options):
-        super().__init__(state, **options)
-        self.ids = [unit.unit_id for unit in state.units]
-        self.shots = []
-        self.recorder = ReplayRecorder(state, observers=self.ids, rules_revision=11)
-        self._capture(state, ())
-        Recorded.latest = self
-
-    def _capture(self, state, pivoted):
-        self.recorder.capture(state, tick=self.tick, outcome=self.outcome, pivoted_unit_ids=pivoted,
-                              reports=[self.report_for_unit(uid) for uid in self.ids])
-
-    def step(self, actions):
-        result = super().step(actions)
-        event = result.event
-        for uid, status in event.outcomes.items():
-            if status is InteractionStatus.HIT:
-                damage = result.state.specs[result.state.get_unit(uid).unit_type].damage
-                self.shots.append([event.tick, uid, event.actions[uid].target_id, damage])
-        self._capture(result.state, [
-            uid for uid, status in event.outcomes.items() if status is PivotStatus.PIVOTED])
-        return result
+def word(mode, choice, action, language):
+    """Name what a network chose, unless it follows its rule or shoots."""
+    if not choice or action.kind is ActionKind.ATTACK:
+        return None
+    if mode == "command":
+        return ORDERS[language]["hold" if choice == HOLD else action.kind.value]
+    return CHOICES[language][choice]
 
 
 def record(config, checkpoint, seed, opponent, side, language):
-    experiment = load(config)
-    experiment = replace(experiment, scenario=replace(experiment.scenario, native=False))
-    saved = torch.load(checkpoint, weights_only=True)["population"][0]
-    roster = Roster(experiment.architecture, 0, 0, experiment.scenario.specs)
-    roster.load_state_dict(saved["weights"])
-    if roster.fingerprint() != saved["fingerprint"]:
-        raise ValueError("The checkpoint does not match its fingerprint")
-    choices, follow, resolve = {}, Agent.maneuver_step, Commander.resolve
-
-    def spy_order(leader, order, inputs, *rest):
-        action = resolve(leader, order, inputs, *rest)
-        if order != RULE and action.kind is not ActionKind.ATTACK:
-            word = ORDERS[language]["hold" if order == HOLD else action.kind.value]
-            unit_id = str(inputs.report.own_unit.unit_id)
-            choices.setdefault(inputs.report.tick, {})[unit_id] = word
-        return action
-
-    def spy(agent, inputs, rng):
-        action = follow(agent, inputs, rng)
-        if agent.maneuver and action.kind is not ActionKind.ATTACK:
-            word = CHOICES[language][agent.maneuver]
-            choices.setdefault(inputs.report.tick, {})[str(agent.unit_id)] = word
-        return action
-
     if len(MANEUVERS) != len(CHOICES[language]):
         raise ValueError("Every maneuver needs a word")
-    with patch.object(matches, "GameSession", Recorded), torch.no_grad(), \
-            patch.object(Agent, "maneuver_step", spy), \
-            patch.object(Commander, "resolve", spy_order):
-        match = matches.play(experiment.scenario, Candidate(saved["version"], roster), "validation",
-                             Trial(seed, opponent), opponents(experiment)[opponent], side)
-    session = Recorded.latest
-    return match.score, {"replay": json.loads(session.recorder.to_json()), "shots": session.shots,
-                         "choices": choices, "trained": side, "lang": language}
+    experiment = load(config)
+    trained = trained_opponent(experiment, checkpoint)
+    other, units = opponents(experiment)[opponent], experiment.scenario.units
+    own = [unit.unit_id for unit in units if unit.team_id == side]
+    brains = [(trained if unit.team_id == side else other)(unit.unit_type) for unit in units]
+    game = Game(experiment.scenario.world, units, brains, seed=seed, side=side)
+    recorder = ReplayRecorder(game, observers=[unit.unit_id for unit in units])
+    choices, shots, mode = {}, [], experiment.architecture.execution_mode
+    while not game.over:
+        actions = game.decide()
+        for unit_id in own:
+            if unit_id in actions and (name := word(
+                    mode, game.choice(unit_id), actions[unit_id], language)):
+                choices.setdefault(game.tick, {})[str(unit_id)] = name
+        for unit_id in game.step(actions):
+            damage = experiment.scenario.specs[units[unit_id].unit_type].damage
+            shots.append([game.tick, unit_id, actions[unit_id].target_id, damage])
+        recorder.capture([i for i, a in actions.items() if a.kind is ActionKind.PIVOT])
+    score = game.score if side == 0 else -game.score
+    return score, {"replay": json.loads(recorder.to_json()), "shots": shots,
+                   "choices": choices, "trained": side, "lang": language}
 
 
 if __name__ == "__main__":

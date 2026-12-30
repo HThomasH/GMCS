@@ -223,31 +223,12 @@
         ctx.stroke();
       }
 
-      function drawGoal(unit, goal) {
-        if (!goal?.destination) return;
-        const [x, y] = center(unit.cell);
-        const [gx, gy] = center(goal.destination);
-        ctx.save();
-        ctx.strokeStyle = teamColors.get(unit.team);
-        ctx.lineWidth = Math.max(2, cell * .09);
-        ctx.setLineDash([cell * .35, cell * .18]);
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(gx, gy);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.arc(gx, gy, cell * .44, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      function drawUnit(unit, goal) {
+      function drawUnit(unit) {
         const [x, y] = center(unit.cell);
         const radius = cell * .34;
         ctx.fillStyle = teamColors.get(unit.team);
         ctx.strokeStyle = "#fff";
-        ctx.lineWidth = goal?.kind === "hold" ? 2.5 : 1;
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(x, y, radius, 0, Math.PI * 2);
         ctx.fill();
@@ -282,16 +263,10 @@
         ctx.restore();
       }
 
-      function unitDescription(unit, goal) {
+      function unitDescription(unit) {
         const [row, column] = unit.cell;
-        let text = `#${unit.id} · ${unit.type} · team ${unit.team} · (${row}, ${column})` +
+        return `#${unit.id} · ${unit.type} · team ${unit.team} · (${row}, ${column})` +
                    ` · ${unit.health}/${unit.max_health} HP`;
-        if (goal?.kind === "hold") text += " · HOLD";
-        if (goal?.destination) {
-          const [y, x] = goal.destination;
-          text += ` · GOTO (${x}, ${y})`;
-        }
-        return text;
       }
 
       function row(text) {
@@ -316,7 +291,6 @@
                                          && frame.observers[unit.id]);
         const enemies = unit => frame.units.filter(
           other => other.team !== unit.team && current(unit.id).includes(other.id));
-        const goalFor = id => (!layer || observer.value === id) ? frame.goals[id] : undefined;
         const limited = layer || team !== undefined;
         vision.disabled = !limited;
 
@@ -332,9 +306,8 @@
           }
         }
         if (layer) layer.memory.forEach(drawMemory);
-        units.forEach(unit => drawGoal(unit, goalFor(unit.id)));
         if (focus) enemies(focus).forEach(target => drawSighting(focus, target));
-        units.forEach(unit => drawUnit(unit, goalFor(unit.id)));
+        units.forEach(drawUnit);
         if (focus) {
           const [x, y] = center(focus.cell);
           ctx.strokeStyle = "#fff";
@@ -352,7 +325,7 @@
           : "In progress";
         element("status").textContent = [`Tick ${frame.tick}`, ...scores, result].join(" · ");
         const rows = units.map(unit => {
-          let description = unitDescription(unit, goalFor(unit.id));
+          let description = unitDescription(unit);
           if (frame.pivoted?.includes(unit.id) && (!layer || observer.value === unit.id)) {
             description += " · pivoted";
           }

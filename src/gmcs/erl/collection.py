@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from math import isfinite
@@ -11,10 +11,10 @@ import numpy as np
 
 from gmcs.erl.model import ActorCritic
 from gmcs.erl.ppo import Step, Trajectory
-from gmcs.policies import Policy as DecisionPolicy
 from gmcs.training import Observation, Task
 
-Policy = DecisionPolicy[Observation, np.random.Generator, int]
+# A policy sees only its own observation and the random stream it is given.
+Policy = Callable[[Observation, np.random.Generator], int]
 SPLITS = ("train", "validation", "test")
 
 

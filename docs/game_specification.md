@@ -1,6 +1,10 @@
 # Gameplay specification
 
-**Status — revision 9 by default, with opt-in revisions 10 and 11.** This document owns the semantics of the original
+**Status: the simulator plays revision 11.** Revision 11 is revision 9 with the changes listed under
+revisions 10 and 11. Earlier revisions, controller goals, replays of submitted actions and trusted
+scripts that attack outside the action mask belong to the former Python engine, in
+[commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768). Every action now follows the
+mask. This document owns the semantics of the original
 fictional grid game used in GMCS experiments. A gameplay decision becomes
 authoritative here before a rule, generator or policy relies on it.
 

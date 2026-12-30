@@ -79,8 +79,6 @@ def evaluate(config, run, output, *, counts, fixture_set=1, checkpoints=(), unse
         raise FileExistsError(output)
     protocol = json.loads((run / "manifest.json").read_text(encoding="utf-8"))["protocol"]
     experiment = load(config)
-    if not experiment.architecture.starts_from_rule:
-        raise ValueError("Expected a run that starts from a scripted policy")
     settings = replace(experiment.settings, seed=protocol["settings"]["seed"],
                        device=protocol["settings"]["device"])
     current = json.loads(json.dumps(_metadata(experiment)))
@@ -129,10 +127,6 @@ def evaluate(config, run, output, *, counts, fixture_set=1, checkpoints=(), unse
     for generation in checkpoints:
         candidate, digest = restore(generation)
         middle[str(generation)] = {**score(candidate), "checkpoint_sha256": digest}
-    if base and experiment.architecture.execution_mode not in (
-        "tactical_maneuvers", "command",
-    ):
-        raise ValueError("The base reference requires a tactical profile")
     reference = score(pure_base(experiment)) if base else None
     report = {
         "version": 1, "seed": settings.seed, "generations": settings.generations,

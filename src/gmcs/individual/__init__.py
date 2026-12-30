@@ -1,1 +1,1 @@
-"""Optional decentralized GMCS policies and a trusted ERL match adapter."""
+"""Networks that play GMCS, and their training in matches of the simulator."""

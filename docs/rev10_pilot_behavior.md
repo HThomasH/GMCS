@@ -1,5 +1,8 @@
 # Revision 10 pilot behavior audit
 
+> **History.** This experiment ran on the former Python engine. Its code, profiles and commands
+> are in [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768).
+
 ## Reproducible replay
 
 The strongest of the nine generation champions on the fixed validation

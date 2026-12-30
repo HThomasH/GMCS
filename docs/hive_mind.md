@@ -5,7 +5,8 @@ everything its units know and chooses every action of every unit at every tick.
 
 ## Two systems, one difference
 
-Both systems use `src/gmcs/individual/command.py`, configuration version 9.
+Both systems are played by [the simulator](architecture.md#the-simulator), with configuration
+version 9.
 
 | | Hive (`command: hive`) | Independent (`command: independent`) |
 | --- | --- | --- |

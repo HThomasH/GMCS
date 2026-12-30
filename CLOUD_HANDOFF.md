@@ -1,7 +1,7 @@
 # GMCS cloud handoff
 
-GMCS is a research simulator for comparing decentralized, centralized and
-hierarchical decision-making in a fictional grid-based strategy game.
+GMCS is a research project that compares autonomous units with a team led by one AI
+in a fictional grid-based strategy game.
 This guide is the entry point when continuing from a new computer or a new
 ChatGPT project. The [GitHub repository](https://github.com/HThomasH/GMCS)
 contains the source, tests, configuration and decision history. See the
@@ -53,13 +53,17 @@ through reinforcement learning, not through hand-made changes. The work so far:
    other three roots do not. Every opponent took part in training, so an unseen one is still to be
    tried. Root 60 is the current reference.
 
-Protocols and results of steps 3 to 5, and the compiled simulator that makes training about
-300 times faster, are in [one document](docs/individual_tactical_ppo.md).
+6. **Hive mind against independent units.** One AI knows what all its units know and chooses every
+   action. Both systems learn in a short pilot, which is too small to compare them. See
+   [the hive mind](docs/hive_mind.md).
+
+Protocols and results of steps 3 to 5 are in [one document](docs/individual_tactical_ppo.md).
+[The simulator](docs/architecture.md#the-simulator) is written in C and is the only version of the game.
 [Continuity](continuity.md) records the latest decisions and next steps.
 
 ## Run in a cloud terminal
 
-On Linux or macOS with Python 3.11 or newer, run the following in a
+On Linux or macOS with Python 3.11 or newer and a C compiler, run the following in a
 terminal.
 
 ```sh
@@ -74,9 +78,7 @@ python -m pytest
 
 In Colab, clone into the runtime, change to the checkout directory and
 install `.[learning]` with `%pip install -e '.[learning]'`. Store outputs
-on persistent storage before the runtime disconnects. The
-[individual learning guide](docs/individual.md) has the individual
-experiment commands. On Windows, use `python` for `python3` if that is
+on persistent storage before the runtime disconnects. On Windows, use `python` for `python3` if that is
 how your interpreter is installed.
 
 ## Get the data and replays
@@ -96,7 +98,8 @@ in a browser to see the student win. The seat-zero replay is a draw.
 The files contain the full match and require no server.
 
 Restore the exact source and configuration bytes before reusing a
-historical checkpoint or dataset. A checkout can differ from the
+historical checkpoint or dataset. The scripts of that experiment are in
+[commit `5bdcb9d`](https://github.com/HThomasH/GMCS/tree/5bdcb9d). A checkout can differ from the
 recorded bytes because of newer code or line endings.
 
 ```sh
@@ -120,7 +123,8 @@ reference for the original artifact.
 - [Continuity and decision history](continuity.md)
 - [Gameplay specification](docs/game_specification.md)
 - [Architecture and information boundaries](docs/architecture.md)
-- [Current training: protocols, results and compiled simulator](docs/individual_tactical_ppo.md)
+- [Current training: protocols and results](docs/individual_tactical_ppo.md)
+- [Hive mind against independent units](docs/hive_mind.md)
 - [Squad policy, the scripted base](docs/squad_policy.md)
 - [Revision 11 imitation audit and proposed budget](docs/rev11_imitation_audit.md)
 - [Imitation protocol, whose code was removed](docs/individual_imitation.md)

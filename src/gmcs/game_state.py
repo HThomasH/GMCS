@@ -1,7 +1,7 @@
-"""Authoritative game state and read access to units, teams and occupancy."""
+"""A valid arrangement of units on a map, with read access to units, teams and occupancy."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from types import MappingProxyType
 
 from gmcs.terrain import Cell, Passage, TerrainMap
@@ -46,9 +46,6 @@ class GameState:
     specs: Mapping[UnitType, UnitSpec]
     teams: tuple[TeamState, ...]
     units: tuple[UnitState, ...]
-    _episode_tick: tuple[object, int] | None = field(
-        default=None, init=False, repr=False, compare=False,
-    )
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "specs", MappingProxyType(dict(self.specs)))
@@ -57,7 +54,7 @@ class GameState:
         self.validate()
 
     def validate(self) -> None:
-        """Check the current state after edits and before publishing a snapshot."""
+        """Check the current state, for example after an edit."""
         if not isinstance(self.terrain, TerrainMap):
             raise StateValidationError("Game state requires a validated TerrainMap")
         validate_specs(self.specs)

@@ -1,6 +1,6 @@
 # Squad policy
 
-`gmcs.squad_policy.SquadPolicy` is a stronger scripted AI that stays easy to explain. It is the
+The squad policy (`Brain("squad")`) is a stronger scripted AI that stays easy to explain. It is the
 unchanged [tactical policy](tactical_policy.md) plus two movement rules:
 
 1. **A drone steps back while its gun reloads.** It moves away from the nearest visible
@@ -33,11 +33,8 @@ Scores on Les Trois Passes with revision 11. Each cell is 48 seeds from both sea
 The tactical policy's scores against the networks use seeds 20000 to 20047. All other scores use seeds
 40000 to 40047. The networks were trained to beat the tactical policy, not this one.
 
-```bash
-python scripts/evaluate_squad_policy.py --first-seed 40000 --output runs/squad/evaluation.json
-```
-
-Add `--networks ai44=PATH` and list `ai44` in `--opponents` to play a frozen network.
+The evaluation script, `scripts/evaluate_squad_policy.py`, was removed with the Python engine and
+stays in [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768).
 
 ## How the rules were chosen
 

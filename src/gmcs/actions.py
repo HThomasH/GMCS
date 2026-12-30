@@ -1,4 +1,4 @@
-"""Public action values shared by the engine and decision interfaces."""
+"""Public action values of one unit for one tick."""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -62,41 +62,3 @@ class Action:
     @classmethod
     def idle(cls) -> "Action":
         return cls(ActionKind.IDLE)
-
-
-@dataclass(frozen=True, slots=True)
-class ActionMask:
-    """Directions in compass order and attack flags aligned with current contact IDs."""
-
-    moves: tuple[bool, ...]
-    target_ids: tuple[int, ...]
-    attacks: tuple[bool, ...]
-    idle: bool
-    pivots: tuple[bool, ...] = ()
-
-    @property
-    def kinds(self) -> tuple[bool, ...]:
-        """MOVE, ATTACK, IDLE flags; append PIVOT when the revision enables it."""
-        flags = (any(self.moves), any(self.attacks), self.idle)
-        return (*flags, any(self.pivots)) if self.pivots else flags
-
-    @property
-    def directions(self) -> tuple[Direction, ...]:
-        return tuple(direction for direction, allowed in zip(Direction, self.moves) if allowed)
-
-    @property
-    def targets(self) -> tuple[int, ...]:
-        return tuple(unit_id for unit_id, allowed in zip(self.target_ids, self.attacks) if allowed)
-
-    def allows(self, action: Action) -> bool:
-        """Check whether the primary action is enabled."""
-        match action.kind:
-            case ActionKind.MOVE:
-                return action.direction in self.directions
-            case ActionKind.PIVOT:
-                return any(allowed and direction == action.direction
-                           for direction, allowed in zip(Direction, self.pivots))
-            case ActionKind.ATTACK:
-                return action.target_id in self.targets
-            case ActionKind.IDLE:
-                return self.idle

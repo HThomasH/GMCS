@@ -1,6 +1,9 @@
 # Revision 10 individual-policy pilot
 
-The [version 3 experiment](../configs/individual_rev10.yaml) uses Les Trois
+> **History.** This experiment ran on the former Python engine. Its code, profiles and commands
+> are in [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768).
+
+The [version 3 experiment](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual_rev10.yaml) uses Les Trois
 Passes for training, fitness, validation and test. Both teams deploy four
 tanks, two ships and two drones. The limit is 360 half-second ticks. The
 [revision 10 catalog](../configs/units_rev10.yaml) gives ships 200 HP. The

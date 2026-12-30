@@ -39,7 +39,7 @@ python prototypes/viewer3d/record.py CONFIG CHECKPOINT match.json --seed SEED --
 python prototypes/viewer3d/render.py match.json match.html
 ```
 
-`record.py` plays the match again with the Python engine. `--seed` is a trial seed from an
+`record.py` plays the match again. `--seed` is a trial seed from an
 evaluation file, and `--score` makes the command fail if the result differs from it.
 
 ## Publish the web site

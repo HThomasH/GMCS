@@ -1,8 +1,11 @@
 # Reward and loss audit
 
+> **History.** This experiment ran on the former Python engine. Its code, profiles and commands
+> are in [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768).
+
 This audit describes the current implementation and recorded diagnostics.
 It changes no rules, coefficients, settings or archived weights. Sources are
-[scoring](../src/gmcs/scoring.py), [reward](../src/gmcs/rewards.py),
+[scoring](https://github.com/HThomasH/GMCS/blob/bd62768/src/gmcs/scoring.py), [reward](https://github.com/HThomasH/GMCS/blob/bd62768/src/gmcs/rewards.py),
 [collection](../src/gmcs/individual/matches.py),
 [head batching](../src/gmcs/individual/training.py) and
 [PPO](../src/gmcs/erl/ppo.py).

@@ -26,7 +26,7 @@ print(state.population[0].version)
 ```
 
 Replace the task and reference mapping together. Each named reference
-implements `gmcs.policies.Policy[Observation, Generator, int]` and must use
+is a function of an observation and a generator that returns an action. It must use
 only its observation and the provided random stream. The neural policy
 offers the same interface through `model.choose`. Tasks and references
 must be deterministic given their inputs, safe for concurrent calls and

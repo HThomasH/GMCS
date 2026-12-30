@@ -1,7 +1,7 @@
 # Tactical reference policy
 
-The tactical policy is a scripted, autonomous policy for revision 10. Each
-unit gets its own instance, a private visit history and a current objective.
+The tactical policy (`Brain("tactical")`) is a scripted, autonomous policy written for
+revision 10. Each unit has a private visit history and a current objective.
 Its inputs are the authorized report, legal action mask, public static unit
 catalog and caller-owned random stream.
 
@@ -31,7 +31,9 @@ replanning limit are policy choices. They do not enter the game rules.
 
 ## Reproduce the comparison
 
-From the project directory in PowerShell, use a fresh output directory.
+The script was removed with the Python engine and stays in
+[commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768). There, from the
+project directory in PowerShell, use a fresh output directory.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/evaluate_tactical_policy.py --output runs/tactical-policy-next

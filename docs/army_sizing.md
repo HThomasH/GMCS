@@ -1,9 +1,12 @@
 # Exploratory army sizing on Les Trois Passes
 
+> **History.** This experiment ran on the former Python engine. Its code, profiles and commands
+> are in [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768).
+
 The [map](../configs/les_trois_passes.yaml) is approved. A force of four tanks,
 two ships and two drones per side with 120 ticks at 0.5 seconds per tick
 (maximum 60 seconds) was approved on 12 December 2026 after the diagnostics
-below. The fixed configuration uses [units_fixed.yaml](../configs/units_fixed.yaml)
+below. The fixed configuration uses [units_fixed.yaml](https://github.com/HThomasH/GMCS/blob/bd62768/configs/units_fixed.yaml)
 with unchanged unit statistics. Version 1 and game rules are unchanged.
 
 ## Protocol and records

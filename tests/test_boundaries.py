@@ -7,13 +7,7 @@ import unittest
 from pathlib import Path
 
 SOURCE_DIR = Path(__file__).resolve().parents[1] / "src"
-COMPONENTS = (
-    "observations",
-    "policies",
-    "training",
-    "erl",
-    "individual",
-)
+COMPONENTS = ("actions", "training", "erl", "individual")
 
 IMPORT_COMPONENT = """
 import copy  # CPython 3.11 probes for Jython support before the guard is installed.
@@ -25,8 +19,7 @@ sys.path.insert(0, source_dir)
 
 class BoundaryGuard:
     def find_spec(self, fullname, path=None, target=None):
-        if fullname in {"gmcs", component, "gmcs.actions", "gmcs.goals",
-                        "gmcs.observations", "gmcs.communication"}:
+        if fullname in {"gmcs", component}:
             return None
         if fullname.split(".", 1)[0] in sys.stdlib_module_names:
             return None
@@ -37,91 +30,32 @@ importlib.import_module(component)
 """
 
 
-def test_state_and_terrain_dependencies_point_inward() -> None:
+def test_base_dependencies_point_inward() -> None:
     allowed = {
+        "actions": set(),
+        "timing": set(),
+        "training": set(),
+        "provenance": set(),
+        "yaml_io": {"yaml"},
         "terrain": {"numpy"},
         "terrain_generation": {"numpy", "gmcs.terrain"},
         "units": {"gmcs.terrain"},
         "game_state": {"gmcs.terrain", "gmcs.units"},
         "initialization": {"gmcs.game_state", "gmcs.terrain", "gmcs.units"},
-        "state_io": {"gmcs.game_state", "gmcs.terrain", "gmcs.units"},
-        "timing": set(),
-        "game_rules": {"gmcs.units"},
-        "movement": {
-            "numpy", "gmcs.actions", "gmcs.game_state", "gmcs.terrain", "gmcs.timing",
-            "gmcs.units",
+        "config": {
+            "gmcs.terrain", "gmcs.terrain_generation", "gmcs.timing", "gmcs.units",
+            "gmcs.yaml_io",
         },
-        "perception": {"gmcs.game_state", "gmcs.terrain", "gmcs.units"},
-        "interactions": {
-            "gmcs.actions", "gmcs.game_state", "gmcs.perception", "gmcs.timing", "gmcs.units",
+        "experiments": {"numpy.random", "gmcs.config"},
+        "simulator": {
+            "numpy", "gmcs.actions", "gmcs.game_state", "gmcs.terrain", "gmcs.units",
         },
-        "scoring": {"gmcs.game_state", "gmcs.units"},
-        "outcomes": {"gmcs.game_state", "gmcs.scoring", "gmcs.units"},
-        "rewards": {"gmcs.game_state", "gmcs.scoring"},
-        "evaluation": {
-            "gmcs.engine", "gmcs.game_state", "gmcs.interactions", "gmcs.movement",
-            "gmcs.perception", "gmcs.scoring", "gmcs.units",
-        },
-        "engine": {
-            "numpy", "gmcs.actions", "gmcs.game_rules", "gmcs.game_state", "gmcs.interactions",
-            "gmcs.movement",
-            "gmcs.outcomes", "gmcs.terrain", "gmcs.timing", "gmcs.units",
-        },
-        "actions": set(),
-        "goals": set(),
-        "observations": {"gmcs.actions", "gmcs.goals"},
-        "memory": {"gmcs.observations"},
-        "information": {
-            "gmcs.actions", "gmcs.game_state", "gmcs.memory", "gmcs.observations",
-            "gmcs.perception", "gmcs.units",
-        },
-        "communication": {"gmcs.goals", "gmcs.observations"},
-        "action_masks": {
-            "gmcs.actions", "gmcs.game_rules", "gmcs.game_state", "gmcs.interactions",
-            "gmcs.movement", "gmcs.observations", "gmcs.units",
-        },
-        "policies": {"gmcs.actions", "gmcs.communication", "gmcs.goals", "gmcs.observations",
-                     "numpy.random"},
-        "session": {
-            "numpy", "gmcs.action_masks", "gmcs.actions", "gmcs.communication", "gmcs.engine",
-            "gmcs.game_state", "gmcs.information", "gmcs.observations", "gmcs.policies",
-            "gmcs.units",
-        },
-        "reference_policies": {
-            "gmcs.actions", "gmcs.communication", "gmcs.goals", "gmcs.policies",
-            "gmcs.reference_navigation", "gmcs.units", "numpy.random",
-        },
-        "reference_navigation": {
-            "gmcs.actions", "gmcs.goals", "gmcs.movement", "gmcs.observations",
-            "gmcs.policies", "gmcs.terrain", "gmcs.units",
-        },
-        "contact_policy": {
-            "numpy.random", "gmcs.actions", "gmcs.perception", "gmcs.policies",
-            "gmcs.reference_navigation", "gmcs.terrain", "gmcs.units",
-        },
-        "tactical_policy": {
-            "numpy.random", "gmcs.actions", "gmcs.contact_policy", "gmcs.goals",
-            "gmcs.movement", "gmcs.observations", "gmcs.perception", "gmcs.policies",
-            "gmcs.reference_navigation", "gmcs.terrain", "gmcs.units",
-        },
-        "squad_policy": {
-            "gmcs.actions", "gmcs.reference_navigation", "gmcs.tactical_policy", "gmcs.units",
-        },
-        "replay": {
-            "gmcs.actions", "gmcs.game_rules", "gmcs.game_state", "gmcs.goals",
-            "gmcs.observations", "gmcs.outcomes", "gmcs.scoring", "gmcs.terrain", "gmcs.units",
-        },
+        "replay": {"gmcs.actions", "gmcs.simulator", "gmcs.terrain", "gmcs.units"},
         "visualization": {"gmcs.replay"},
-        "runner": {
-            "numpy.random", "gmcs.actions", "gmcs.communication", "gmcs.config",
-            "gmcs.evaluation", "gmcs.experiments", "gmcs.game_state", "gmcs.initialization",
-            "gmcs.policies", "gmcs.provenance", "gmcs.reference_policies", "gmcs.scoring",
-            "gmcs.session", "gmcs.state_io", "gmcs.terrain_generation", "gmcs.units",
-        },
-        "provenance": set(),
-        "yaml_io": {"yaml"},
-        "training": set(),
+        "__main__": {"gmcs.config", "gmcs.experiments"},
+        "__init__": set(),
     }
+    assert {path.stem for path in (SOURCE_DIR / "gmcs").glob("*.py")} == set(allowed)
     for module, dependencies in allowed.items():
         source = (SOURCE_DIR / "gmcs" / f"{module}.py").read_text(encoding="utf-8")
         for node in ast.walk(ast.parse(source)):
@@ -140,7 +74,7 @@ def test_state_and_terrain_dependencies_point_inward() -> None:
 def test_learning_dependencies_are_optional_and_acyclic():
     package = SOURCE_DIR / "gmcs"
     # A module can depend only on earlier layers or the shared public contracts.
-    allowed = {"gmcs.training", "gmcs.policies", "gmcs.provenance", "gmcs.yaml_io"}
+    allowed = {"gmcs.training", "gmcs.provenance", "gmcs.yaml_io"}
     order = (
         "__init__", "config", "model", "ppo", "population", "evolution", "collection",
         "benchmark", "opponents", "fitness", "checkpoint", "trainer", "experiment", "__main__",
@@ -165,22 +99,17 @@ def test_learning_dependencies_are_optional_and_acyclic():
             allowed.add(f"gmcs.erl.{path.stem}")
 
 
-def test_individual_policies_cannot_import_match_or_session_internals():
-    package = SOURCE_DIR / "gmcs" / "individual"
-    allowed = {
-        "gmcs.actions", "gmcs.contact_policy", "gmcs.goals", "gmcs.observations", "gmcs.policies",
-        "gmcs.movement", "gmcs.reference_navigation", "gmcs.squad_policy", "gmcs.tactical_policy",
-        "gmcs.training",
-        "gmcs.erl.model", "gmcs.erl.ppo", "gmcs.individual.encoding", "gmcs.individual.maneuvers",
-        "gmcs.individual.command", "gmcs.terrain", "gmcs.units",
+def test_networks_only_describe_themselves_to_the_simulator():
+    """Networks never see a game. Only the simulator gives them their unit's view."""
+    path = SOURCE_DIR / "gmcs" / "individual" / "policy.py"
+    imports = {(node.module, alias.name)
+               for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+               if isinstance(node, ast.ImportFrom) and node.module.startswith("gmcs")
+               for alias in node.names}
+    assert imports == {
+        ("gmcs.erl.model", "ActorCritic"), ("gmcs.simulator", "Brain"),
+        ("gmcs.simulator", "shape"), ("gmcs.units", "UnitType"),
     }
-    for module in ("command", "encoding", "maneuvers", "policy"):
-        for node in ast.walk(ast.parse((package / f"{module}.py").read_text(encoding="utf-8"))):
-            if isinstance(node, ast.ImportFrom):
-                assert node.level == 0
-                assert not node.module.startswith("gmcs") or node.module in allowed
-            elif isinstance(node, ast.Import):
-                assert all(not a.name.startswith("gmcs") or a.name in allowed for a in node.names)
 
 
 class ComponentBoundaryTests(unittest.TestCase):

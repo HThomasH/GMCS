@@ -1,11 +1,14 @@
 # Stage 12 · Individual policies
 
+> **History.** This experiment ran on the former Python engine. Its code, profiles and commands
+> are in [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768).
+
 The [revision 10 pilot](individual_rev10.md) adds pivots and incoming fire
 sectors through a separate experiment and policy schema.
 
 The decentralized adapter runs the [Stage 11 population loop](erl.md) on
 complete GMCS episodes with [revision 9](game_specification.md) rules.
-The [diagnostic notebook](../notebooks/individual.ipynb) checks layout
+The [diagnostic notebook](https://github.com/HThomasH/GMCS/blob/bd62768/notebooks/individual.ipynb) checks layout
 separation, reloads six components and plots validation and test scores.
 No centralized controller is trained or implemented here.
 
@@ -39,18 +42,18 @@ the user also approved four tanks, two ships and two drones per side, with
 120 ticks at 0.5 seconds per tick, giving a maximum of 60 seconds. Unit
 statistics and game rules are unchanged.
 
-The [version 2 learning experiment](../configs/individual_fixed.yaml) sets
+The [version 2 learning experiment](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual_fixed.yaml) sets
 `training_map: les_trois_passes.yaml` and `game_config: fixed_game.yaml`.
 It uses that one fixed map for training rollouts and selection fitness.
 Validation and test remain procedural 32 x 32 maps, separated by terrain
 content hash and excluding the training map's hash. The existing version 1
-[experiment](../configs/individual.yaml) keeps its procedural split protocol.
+[experiment](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual.yaml) keeps its procedural split protocol.
 
-The fixed experiment references [units_fixed.yaml](../configs/units_fixed.yaml).
+The fixed experiment references [units_fixed.yaml](https://github.com/HThomasH/GMCS/blob/bd62768/configs/units_fixed.yaml).
 Its existing ERL budget remains provisional. Use a new output directory for
 these experiments. Do not resume old checkpoints with incompatible composition,
 network dimensions or duration. The approved campaign uses the separate
-[pilot configuration](../configs/individual_pilot.yaml). A one-generation
+[pilot configuration](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual_pilot.yaml). A one-generation
 check of the provisional configuration can be run separately.
 
 ```sh
@@ -78,7 +81,7 @@ only. No fixed-map learning improvement is demonstrated.
 
 The user approved this previously proposed 852-match protocol on 12 December
 2026. It is separate from the provisional ERL budgets in `individual_fixed.yaml`.
-The [pilot configuration](../configs/individual_pilot.yaml) selects
+The [pilot configuration](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual_pilot.yaml) selects
 `opponent_schedule: rule_mix_v1` with CPU and one collection worker.
 
 - Run three independent seeds 42, 43 and 44 for five generations each, with
@@ -257,8 +260,8 @@ The engine still resolves contention and post-movement interactions.
 
 ## Training protocol
 
-[Individual settings](../configs/individual.yaml) reference the existing
-[unit catalog](../configs/units.yaml) and a [version 2 scenario](../configs/individual_game.yaml).
+[Individual settings](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual.yaml) reference the existing
+[unit catalog](../configs/units.yaml) and a [version 2 scenario](https://github.com/HThomasH/GMCS/blob/bd62768/configs/individual_game.yaml).
 The game YAML supplies procedural terrain settings, time step and root seed.
 Version 2 additionally supplies its fixed training map as described above. The paired
 architecture pilot's modes and replicate list are unused. ERL budgets

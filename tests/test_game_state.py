@@ -1,4 +1,3 @@
-import json
 from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 
@@ -6,7 +5,6 @@ import pytest
 
 from gmcs.config import load_unit_setup
 from gmcs.initialization import initialize_game
-from gmcs.state_io import state_from_dict, state_to_dict
 from gmcs.terrain import TerrainMap
 from gmcs.terrain_generation import generate_map
 from gmcs.units import Lifecycle, StateValidationError, UnitType
@@ -130,47 +128,10 @@ def test_dynamic_edits_and_inspection_use_the_same_unit_records(state):
         ("lifecycle", Lifecycle.DESTROYED, "destroyed health"),
     ],
 )
-def test_state_validation_guards_snapshot_after_mutation(state, field, value, message):
+def test_validation_covers_edited_units(state, field, value, message):
     setattr(state.get_unit(0), field, value)
     with pytest.raises(StateValidationError, match=message):
-        state_to_dict(state)
-
-
-def test_json_round_trip_is_independent_and_preserves_dynamic_state(state):
-    state.get_unit(0).health = 15
-    state.get_unit(0).attack_cooldown = 2.25
-    state.get_unit(1).lifecycle = Lifecycle.DESTROYED
-    state.get_unit(1).health = 0
-    snapshot = state_to_dict(state)
-    restored = state_from_dict(json.loads(json.dumps(snapshot, allow_nan=False)))
-    assert restored == state
-    assert state_to_dict(restored) == snapshot
-    assert restored.get_unit(0) is not state.get_unit(0)
-    restored.get_unit(0).health = 3
-    snapshot["units"][0]["position"][0] = 999
-    assert state.get_unit(0).health == 15
-    assert restored.get_unit(0).position == state.get_unit(0).position
-
-
-def test_snapshot_preserves_authored_terrain_anchor(specs):
-    terrain = TerrainMap.from_ascii(HANDCRAFTED, start=(1, 2))
-    state = initialize_game(terrain, specs, {UnitType.DRONE: 1})
-    assert state_from_dict(state_to_dict(state)).terrain == terrain
-
-
-@pytest.mark.parametrize("version", [True, 2, None])
-def test_rejects_unsupported_snapshot_schema(state, version):
-    snapshot = state_to_dict(state)
-    snapshot["version"] = version
-    with pytest.raises(StateValidationError, match="version"):
-        state_from_dict(snapshot)
-
-
-def test_untrusted_snapshot_runs_game_validation(state):
-    snapshot = state_to_dict(state)
-    snapshot["units"][1]["position"] = snapshot["units"][0]["position"]
-    with pytest.raises(StateValidationError, match="overlap"):
-        state_from_dict(snapshot)
+        state.validate()
 
 
 def test_invalid_unit_setup_rejected(tmp_path):
