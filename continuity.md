@@ -804,3 +804,5 @@ stopped after two generations.
 - **Proposed, awaiting approval:** pilots at 16, 32 and 64 units.
 - On 30 December the user asked to move in the 3D viewer with ZQSD or its QWERTY equivalent, and found the yellow
   health bars strange. Done and published: the keys work by place on both keyboards, and bars keep the team's color.
+- The user then asked for a camera like Total War, turning with A and E (Q and E on QWERTY), and found the mountains
+  strange. Done and published: height moved to R and F, and mountains now have slopes, crests and eroded gullies.
