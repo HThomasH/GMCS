@@ -25,7 +25,8 @@ Drag to look around and scroll to zoom. Moving with the keyboard also leaves the
 | Move | AZERTY | QWERTY |
 | --- | --- | --- |
 | Forward, left, back, right | Z, Q, S, D | W, A, S, D |
-| Up, down | E, A | E, Q |
+| Turn left, right | A, E | Q, E |
+| Up, down | R, F | R, F |
 | Faster | Shift | Shift |
 
 The keys are read by their place on the keyboard, so no setting is needed. Health bars always have the color of their team.
@@ -35,7 +36,7 @@ The keys are read by their place on the keyboard, so no setting is needed. Healt
 - Positions, health, shots, damage, fields of view and AI choices come from the recorded match.
 - The rules advance in half-second steps. Within a step, shots are spread out and movement is
   smoothed so that the match plays as continuous action. Order between steps never changes.
-- Mountains and water follow the map's cells. Relief, trees, rocks, sky, camera and drone altitude
+- Mountains and water follow the map's cells. Relief, shaped by simulated erosion, trees, rocks, sky, camera and drone altitude
   are decoration. A tree never blocks a shot or a view.
 - Vehicle models are a visual choice. Both sides have identical statistics, and the real drone
   used as a model is unarmed.

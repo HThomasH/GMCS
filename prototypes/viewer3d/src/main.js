@@ -381,9 +381,10 @@ for (const key of ["vision", "grid", "tags", "choices", "slow", "sound"]) {
 }
 if (!data.choices) $("choices").parentElement.remove();
 $("choices-note").hidden = !data.choices;
-// Keys that move the free camera: right, up, forward. They are places on the keyboard, not
+// Keys that move the free camera: right, up, forward, turn. They are places on the keyboard, not
 // letters, so the same fingers work on QWERTY (WASD, Q and E) and AZERTY (ZQSD, A and E).
-const MOVES = {KeyW: [0, 0, 1], KeyS: [0, 0, -1], KeyA: [-1, 0, 0], KeyD: [1, 0, 0], KeyQ: [0, -1, 0], KeyE: [0, 1, 0]};
+const MOVES = {KeyW: [0, 0, 1, 0], KeyS: [0, 0, -1, 0], KeyA: [-1, 0, 0, 0], KeyD: [1, 0, 0, 0],
+  KeyQ: [0, 0, 0, -1], KeyE: [0, 0, 0, 1], KeyR: [0, 1, 0, 0], KeyF: [0, -1, 0, 0]};
 const held = new Set();
 function freeCamera() { if (state.camera !== "free") { state.camera = "free"; $("camera").value = "free"; } }
 addEventListener("keydown", event => {
@@ -435,23 +436,27 @@ const pace = time => state.slow && slow.some(t => time > t - 0.3 && time < t + 0
 
 let previous = performance.now(), slowFrames = 0, rate = 1;
 const goalTarget = new THREE.Vector3(), goalAt = new THREE.Vector3();
-const speed = new THREE.Vector3(), wish = new THREE.Vector3(), EDGE = data.replay.size / 2;
-// Move the camera and the point it looks at together, faster from high above.
+const speed = new THREE.Vector3(), wish = new THREE.Vector3(), EDGE = data.replay.size / 2 + 12;
+let turn = 0;
+// Move the camera and the point it looks at together, faster from high above. Turn on the spot.
 function travel(dt) {
   wish.set(0, 0, 0);
   for (const code of held) wish.add(point.fromArray(MOVES[code]));
   const far = camera.position.distanceTo(controls.target), angle = Math.atan2(controls.target.x - camera.position.x, camera.position.z - controls.target.z);
   wish.normalize().multiplyScalar((sprint ? 2.5 : 1) * Math.min(24, 1.5 + far * 0.9));
   speed.lerp(wish, 1 - Math.exp(-dt * 9));
+  let spin = 0;
+  for (const code of held) spin += MOVES[code][3];
+  turn += (spin * (sprint ? 2.2 : 1.1) - turn) * (1 - Math.exp(-dt * 9));
+  if (Math.abs(turn) > 0.002) controls.target.sub(camera.position).applyAxisAngle(UP, -turn * dt).add(camera.position);
   if (speed.length() < 0.01) return;
-  const {x, y, z} = controls.target, sin = Math.sin(angle), cos = Math.cos(angle);
-  const to = point.set(x + (speed.x * cos + speed.z * sin) * dt, y + speed.y * dt, z + (speed.x * sin - speed.z * cos) * dt);
-  to.set(Math.min(EDGE, Math.max(-EDGE, to.x)), Math.min(25, Math.max(0, to.y)), Math.min(EDGE, Math.max(-EDGE, to.z)));
-  camera.position.add(wish.copy(to).sub(controls.target));
-  controls.target.copy(to);
+  const at = camera.position, sin = Math.sin(angle), cos = Math.cos(angle), bound = v => Math.min(EDGE, Math.max(-EDGE, v));
+  point.set(bound(at.x + (speed.x * cos + speed.z * sin) * dt), Math.min(40, Math.max(0.1, at.y + speed.y * dt)), bound(at.z + (speed.x * sin - speed.z * cos) * dt)).sub(at);
+  at.add(point);
+  controls.target.add(point);
 }
 function moveCamera(dt, clock) {
-  if (state.camera !== "free") speed.set(0, 0, 0);
+  if (state.camera !== "free") { speed.set(0, 0, 0); turn = 0; }
   if (state.camera === "free") { controls.enabled = true; if (jumped) jumped = false; travel(dt); controls.update(); camera.position.y = Math.max(camera.position.y, world.height(camera.position.x, camera.position.z) + 0.1, 0.08); return; }
   const u = state.unit;
   if (state.camera === "chase" && u) {
@@ -518,7 +523,7 @@ function loop(now) {
 }
 setQuality(state.quality);
 jumped = true;
-window.viewer = {state, seek, play, setCamera, select, setQuality, match, camera, controls, render, director, effects, renderer};
+window.viewer = {world, state, seek, play, setCamera, select, setQuality, match, camera, controls, render, director, effects, renderer};
 if (location.hash !== "#test") requestAnimationFrame(loop);
 ready = true;
 $("start").disabled = false;
