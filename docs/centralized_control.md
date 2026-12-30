@@ -170,7 +170,8 @@ rule, written before the new runs.
 
 ## Next step: 16 units a team
 
-**Status:** the user approved the pilot on 30 December 2026, after the 8-unit result. The campaign below is not approved. The groups, maps, durations and network of the larger sizes are in
+**Status:** the user approved the pilot on 30 December 2026, after the 8-unit result. **The pilot failed its check the same day**, see
+[Pilot result](#pilot-result-at-16-units). The campaign below is not approved and should not start as it is. The groups, maps, durations and network of the larger sizes are in
 [From 8 to 64 units a team](scaling.md).
 
 **Question:** does the gap between the two systems grow with the size of the teams? An independent
@@ -200,6 +201,46 @@ fixtures from both seats for the first and last columns and 30 for the others, f
 
 The map alone or the number of units alone is enough to make all seven lose. They learned their exact
 setting. They still beat the pursuit policy at 16 units. They remain varied opponents, but weak ones.
+
+### Pilot result at 16 units
+
+Four runs of 240 generations, finished without error on 30 December 2026. The gain over the squad rules had to be above two
+standard errors for each network. **Only one network of four passes.** Scores over 100 scenarios from both seats:
+
+| Opponent | Squad rules | Centralized 911 | Centralized 912 | Independent 911 | Independent 912 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Squad | −0.003 | +0.083 | −0.072 | −0.041 | −0.028 |
+| Tactical | −0.026 | +0.057 | −0.077 | −0.073 | −0.064 |
+| Pursuit | +0.339 | +0.333 | +0.335 | +0.312 | +0.265 |
+| Network 45 | +0.212 | +0.225 | +0.174 | +0.158 | +0.118 |
+| Network 56 | +0.244 | +0.172 | +0.196 | +0.196 | +0.178 |
+| Network 57 | +0.235 | +0.211 | +0.163 | +0.186 | +0.188 |
+| Mean | +0.167 | +0.180 | +0.120 | +0.123 | +0.110 |
+| Gain over the squad rules | | **+0.013 ± 0.005** | −0.047 ± 0.004 | −0.044 ± 0.004 | −0.057 ± 0.005 |
+| Games that reach the limit | 12% | 11% | 15% | 13% | 10% |
+
+The gain during training, over 40 scenarios, and the same measure for the first four networks of each system in the 8-unit campaign, against
+the same six opponents (standard errors 0.004 to 0.015):
+
+| Generation | 0 | 60 | 120 | 180 | 240 | 480 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 units, centralized 911 | −0.028 | −0.054 | −0.064 | −0.058 | +0.013 | |
+| 16 units, centralized 912 | −0.028 | −0.031 | −0.033 | −0.084 | −0.047 | |
+| 16 units, independent 911 | −0.035 | −0.049 | −0.046 | −0.037 | −0.044 | |
+| 16 units, independent 912 | −0.035 | −0.047 | −0.083 | −0.074 | −0.057 | |
+| 8 units, centralized, mean of four | | −0.007 | +0.068 | | +0.142 | +0.237 |
+| 8 units, independent, mean of four | | +0.075 | +0.134 | | +0.178 | +0.205 |
+
+At 8 units, every network had passed at 240 generations. At 16, three networks are no better than at the start. The time limit is not
+the cause: 10% to 15% of the games reach it. The pilot does not show the cause. Three explanations are possible:
+
+- **Learning is only slower.** Twice as many units share one score. Centralized 911 improved in its last 60 generations.
+- **The horizon is too short.** With `gamma: 0.98`, a reward 100 ticks away counts for 13%, on a map that takes 114 ticks to cross.
+- **The opponents teach little.** The squad rules already beat the trained opponents, made for 8 units, by 0.21 to 0.24. At 8 units they lose to them.
+
+**Proposed second pilot, awaiting approval.** Continue the four runs to 720 generations, and train four new ones with the same seeds,
+`gamma: 0.986` and nothing else changed, also for 720. About two hours on four cores. The first group tests the first explanation, the difference
+between the groups the second. If all fail, the opponents come next.
 
 ### Proposed plan
 
