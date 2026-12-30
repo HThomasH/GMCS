@@ -117,6 +117,8 @@ tactical policy by 0.17. A gap below 0.05 would probably stay undecided.
 - Generations 600, 1,200 and 1,800 are also measured. If either system still gains more than 0.03
   between the last two measures, the result only holds for this training length.
 - Everything is measured on one map, with these teams and this menu of orders.
+- The 360-tick limit is short for trained networks. In 24 games between networks 56, 60 and 61, the winner
+  at 360 ticks differed from the winner at 3,000 ticks in 12% of the games.
 - The central commander receives its information instantly and without loss.
 
 ### Cost
@@ -131,6 +133,11 @@ with two networks per system, it answers "undecided".
 
 **Status:** prepared on 30 December 2026 at the user's request. Neither the pilot nor the campaign below
 is approved or launched. They wait for the result with 8 units.
+
+**Map, start and duration are being revised.** The table below is the first preparation, still used by the
+two profiles. [From 8 to 64 units a team](scaling.md) shows that it would hardly increase what
+centralized control knows beyond one unit, and proposes groups, a new map and 720 ticks. Do not launch
+these profiles as they are.
 
 **Question:** does the gap between the two systems grow with the size of the teams? An independent
 unit still knows its surroundings only, while the central commander knows what 16 units see. Learning is

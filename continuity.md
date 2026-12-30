@@ -778,3 +778,8 @@ stopped after two generations.
   setting. **Proposed, awaiting approval:** a pilot, then a campaign of about 15 hours, with a rule
   that decides whether the gap grows. See
   [the centralized control document](docs/centralized_control.md#next-step-16-units-a-team).
+- On 30 December the user asked whether density, composition and duration make tactical sense, and for a
+  first design of 32 and 64 units. **Decided by the user:** sizes are powers of two, up to 64, not 80.
+  **Proposed, awaiting approval:** [From 8 to 64 units a team](docs/scaling.md). Same density and same 4-2-2
+  groups, but several starting groups, maps with real passes and inlets, and limits of 360, 720, 1,080
+  and 1,440 ticks. The two `campaign16` profiles still hold the first version: do not launch them.

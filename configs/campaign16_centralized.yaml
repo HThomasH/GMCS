@@ -1,3 +1,4 @@
+# First version, to be revised before any launch: see docs/scaling.md.
 # Step to 16 units a team, described in docs/centralized_control.md. One network commands the
 # whole team. campaign16_independent.yaml differs only in its command field.
 version: 9

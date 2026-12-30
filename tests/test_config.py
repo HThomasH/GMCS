@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from gmcs.config import Mode, load_config
+from gmcs.config import Mode, load_config, load_map
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "configs" / "example.yaml"
 
@@ -85,3 +85,8 @@ def test_duplicate_keys_cannot_silently_change_a_valid_plan(tmp_path):
     path.write_text(source, encoding="utf-8")
     with pytest.raises(ValueError, match="Duplicate configuration key"):
         load_config(path)
+
+
+@pytest.mark.parametrize("units, size", ((16, 45), (32, 64), (64, 90)))
+def test_the_draft_maps_for_larger_teams_are_valid(units, size):
+    assert load_map(EXAMPLE.with_name(f"front_{units}.yaml")).size == size

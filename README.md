@@ -15,6 +15,7 @@ rules revision 11.
 | Scripted base, simple and easy to explain | [Tactical policy](docs/tactical_policy.md), then [squad policy](docs/squad_policy.md) with two more rules |
 | Training protocols and results | [Reinforcement learning on the tactical policy](docs/individual_tactical_ppo.md) |
 | One AI commanding the whole team, against independent units | [Centralized control](docs/centralized_control.md) |
+| Larger teams, from 8 to 64 units (proposal) | [From 8 to 64 units a team](docs/scaling.md) |
 | How the simulator works and is checked | [Architecture](docs/architecture.md#the-simulator) |
 | Decisions and next steps | [Continuity notes](continuity.md) |
 
