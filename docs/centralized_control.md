@@ -76,7 +76,8 @@ first four runs, then restarted from zero at the user's request with games of 72
 of the stopped runs was evaluated. Restarted from zero a second time the same day, with the user's
 approval, to use the [network with lists](scaling.md#a-network-for-any-number-of-units) that the larger sizes need. The three
 runs in progress had reached generations 1,071 to 1,375. Only their training scores were read, to
-compare the two networks. The rule below was fixed before any run and has not changed. No result yet.
+compare the two networks. The rule below was fixed before any run and has not changed. The sixteen runs finished on
+30 December without error. **Verdict: undecided**, see [Result](#result).
 
 **Question:** with the same training, is a team under centralized control stronger than independent units?
 
@@ -131,6 +132,41 @@ sixteen runs. Keeping one checkpoint in 60 avoids storing about 40 GB.
 
 The decision script was rehearsed on the four pilot networks with another fixture set (99). As expected
 with two networks per system, it answers "undecided".
+
+### Result
+
+Measured once on 30 December 2026 with commit `6ccc500`, fixture set 1. **The verdict is undecided**: the
+duel interval contains zero, by a small margin.
+
+| Measure | Mean | 95% interval |
+| --- | ---: | --- |
+| Duels, centralized against independent | +0.043 | -0.006 to +0.092 |
+| Score against outside opponents, centralized minus independent | +0.065 | +0.045 to +0.084 |
+
+The duels favor centralized control equally from both seats (+0.042 and +0.044). It wins 58.7% of the 12,800 games,
+draws 1.6% and loses 39.7%. This is a gap below 0.05, which the study was not sized to find.
+
+Against outside opponents, each of the eight centralized networks (0.248 to 0.285) scores more than each of the
+independent ones (0.184 to 0.223). This measure cannot give the verdict by itself: the rule only uses it as a safeguard.
+
+| Opponent | Centralized: score, wins | Independent: score, wins |
+| --- | ---: | ---: |
+| All seven outside opponents | +0.264, 91.5% | +0.200, 86.1% |
+| Squad rules | +0.272, 91.9% | +0.216, 91.7% |
+| Network 60, former reference | +0.217, 87.4% | +0.129, 75.4% |
+
+Mean score against outside opponents during training:
+
+| Generation | 600 | 1,200 | 1,800 | 2,400 |
+| --- | ---: | ---: | ---: | ---: |
+| Centralized | 0.192 | 0.236 | 0.254 | 0.264 |
+| Independent | 0.152 | 0.178 | 0.198 | 0.200 |
+
+Both systems gain less than 0.03 between the last two measures, so the reservation about training length does
+not apply. Win rates were counted afterwards, by playing the same games again. They describe the result and are not part of the rule.
+
+Adding networks now, after seeing a result close to the limit, would make a false verdict more likely. It would need a new
+rule, written before the new runs.
 
 ## Next step: 16 units a team
 

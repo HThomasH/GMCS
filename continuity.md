@@ -808,3 +808,8 @@ stopped after two generations.
   strange. Done and published: height moved to R and F, and mountains now have slopes, crests and eroded gullies.
 - The user then found that the viewer looked like an old console game and asked for HD textures. Done and published: 2K
   aerial photographs, fine grain near the camera, conifers, cut stones and dense grass. The site weighs 14 MB instead of 9.
+- **8-unit campaign finished on 30 December: undecided by the rule fixed in advance.** Duels +0.043 for centralized control,
+  interval -0.006 to +0.092. Outside opponents +0.065, interval +0.045 to +0.084. Both systems had nearly stopped improving. Tables are in
+  [the study](docs/centralized_control.md#result), raw files in `runs/compare8-lists/`. The comparison must not be run again.
+- **Proposed, awaiting approval:** the 16-unit pilot, the next step to see whether the gap grows with the size of the teams.
+- The user wants times given in French local time.
