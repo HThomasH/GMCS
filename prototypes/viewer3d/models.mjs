@@ -37,7 +37,7 @@ export const MODELS = {
     },
     pivots: {turret: [0.5, 0.4, 0.36], rotor0: [0.12, 0.6, 0.215], rotor1: [0.88, 0.6, 0.215], rotor2: [0.175, 0.6, 0.79], rotor3: [0.825, 0.6, 0.79]},
   },
-  fir: {id: "3f39aa54", turn: (x, y, z) => [x, y, z], height: 1, texture: 512},
-  pine: {id: "d45218a3", turn: (x, y, z) => [x, y, z], height: 1, texture: 512},
+  fir: {id: "3f39aa54", turn: (x, y, z) => [x, y, z], height: 1, texture: 1024},
+  pine: {id: "d45218a3", turn: (x, y, z) => [x, y, z], height: 1, texture: 1024},
   birch: {id: "aa842dff", turn: (x, y, z) => [x, y, z], height: 1, texture: 512},
 };

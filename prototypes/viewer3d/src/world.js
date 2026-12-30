@@ -158,7 +158,7 @@ export function createWorld(scene, replay, teams, assets) {
     uVision: {value: vision}, uSize: {value: n}, uGrid: {value: 0}, uTeam: {value: teams},
     uHeight: {value: heightMap}, uBurn: {value: burns}, uSky: {value: assets.images.sky}, uFocus: {value: new THREE.Vector3()},
   };
-  const photos = Object.fromEntries(["grass", "dirt", "rock", "sand", "macro"].flatMap(name => [
+  const photos = Object.fromEntries(["grass", "dirt", "rock", "sand", "meadow", "alpine"].flatMap(name => [
     [`t_${name}`, {value: assets.images[name]}], [`n_${name}`, {value: assets.images[`${name}-normal`]}]]).filter(([, v]) => v.value));
 
   const geometry = new THREE.PlaneGeometry(n, n, side - 1, side - 1).rotateX(-Math.PI / 2);
@@ -173,31 +173,52 @@ export function createWorld(scene, replay, teams, assets) {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
         varying vec3 vWorld; varying vec3 vUp;
-        uniform sampler2D uNoise, t_grass, t_dirt, t_rock, t_sand, t_macro, n_grass, n_dirt, n_rock, n_sand;
+        uniform sampler2D uNoise, t_grass, t_dirt, t_rock, t_sand, t_meadow, t_alpine, n_grass, n_dirt, n_rock, n_meadow, n_alpine;
         uniform float uTick; uniform vec4 uBurn[16];
         vec4 gWeight; float gRough;
         // Two scales of the same photograph hide its repetition.
         vec3 layer(sampler2D t, vec2 p) { return mix(texture2D(t, p).rgb, texture2D(t, p.yx * 0.29 + 0.4).rgb, 0.42); }
+        // Fine grain of a photograph, around 1, for what is close to the camera.
+        vec3 grain(sampler2D t, vec2 p, vec3 mean) { return texture2D(t, p).rgb / mean; }
+        // Project a photograph from three sides. Explicit derivatives allow it inside a branch.
+        vec3 dxW, dyW, side3;
+        vec3 tri(sampler2D t, float k) {
+          return textureGrad(t, vWorld.zy * k, dxW.zy * k, dyW.zy * k).rgb * side3.x + textureGrad(t, vWorld.xy * k, dxW.xy * k, dyW.xy * k).rgb * side3.z
+            + textureGrad(t, vWorld.xz * k, dxW.xz * k, dyW.xz * k).rgb * side3.y;
+        }
+        vec3 bump(sampler2D t, float k) {
+          vec3 x = textureGrad(t, vWorld.zy * k, dxW.zy * k, dyW.zy * k).xyz * 2.0 - 1.0, z = textureGrad(t, vWorld.xy * k, dxW.xy * k, dyW.xy * k).xyz * 2.0 - 1.0,
+            y = textureGrad(t, vWorld.xz * k, dxW.xz * k, dyW.xz * k).xyz * 2.0 - 1.0;
+          return vec3(0.0, x.y, x.x) * side3.x + vec3(z.x, z.y, 0.0) * side3.z + vec3(y.x, 0.0, -y.y) * side3.y;
+        }
         vec3 tilt(sampler2D t, vec2 p) { return texture2D(t, p).xyz * 2.0 - 1.0; }
         ${VISION_GLSL}`)
       .replace("#include <color_fragment>", `
         vec4 big = texture2D(uNoise, vWorld.xz * 0.045), mid = texture2D(uNoise, vWorld.xz * 0.31), tiny = texture2D(uNoise, vWorld.xz * 1.9);
         vec3 up = normalize(vUp), side = pow(abs(up), vec3(4.0)); side /= side.x + side.y + side.z;
+        dxW = dFdx(vWorld); dyW = dFdy(vWorld); side3 = side;
         float slope = 1.0 - up.y, h = vWorld.y + (mid.r - 0.5) * 0.1;
         vec2 q = vWorld.xz * 1.15;
-        vec3 macro = texture2D(t_macro, vWorld.xz * 0.11).rgb;
-        vec3 grass = layer(t_grass, q) * vec3(0.62, 0.60, 0.42) * (0.55 + 1.5 * dot(macro, vec3(0.6)));
-        grass = mix(grass, grass * vec3(1.12, 1.02, 0.78), smoothstep(0.4, 0.7, big.g));
-        vec3 dirt = layer(t_dirt, q * 0.9) * vec3(0.46, 0.50, 0.54);
+        float close = 1.0 - smoothstep(1.5, 7.0, length(vWorld - cameraPosition));
+        vec2 m = vWorld.xz * 0.37;
+        vec3 meadow = layer(t_meadow, m), grass = layer(t_grass, q * 1.7);
+        grass = mix(meadow * vec3(0.78, 0.86, 0.95), grass * vec3(0.62, 0.62, 0.42) * (0.5 + 1.7 * dot(meadow, vec3(0.6))), 0.45);
+        grass = mix(grass, grass * vec3(1.12, 1.02, 0.78), smoothstep(0.4, 0.7, big.g)) * mix(vec3(1.0), grain(t_grass, q * 5.3, vec3(0.288,0.245,0.116)), 0.75 * close);
+        vec3 dirt = layer(t_dirt, q * 1.4) * vec3(0.46, 0.50, 0.54) * mix(vec3(1.0), grain(t_dirt, q * 4.1, vec3(0.307,0.178,0.080)), 0.7 * close);
         vec3 sand = layer(t_sand, q * 0.6) * vec3(0.98, 0.88, 0.72);
-        vec3 rockA = layer(t_rock, vWorld.zy * 0.62), rockB = layer(t_rock, vWorld.xy * 0.62), rockC = layer(t_rock, vWorld.xz * 0.62);
-        vec3 rock = (rockA * side.x + rockB * side.z + rockC * side.y) * (0.5 + 0.85 * mid.a);
-        rock = mix(rock, vec3(dot(rock, vec3(0.33))), 0.55) * vec3(0.80, 0.80, 0.81);
-        rock *= mix(0.8, 1.08, smoothstep(0.35, 0.65, texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.05, vWorld.y * 0.9)).r));  // Strata.
         float kd = smoothstep(0.50, 0.60, mid.g * 0.55 + big.r * 0.45 + (dirt.r - grass.g) * 0.12);
         float ks = 1.0 - smoothstep(0.045, 0.13, h + (tiny.g - 0.5) * 0.05);
-        float kr = clamp(smoothstep(0.13, 0.25, slope + (mid.r - 0.5) * 0.14 + (tiny.r - 0.5) * 0.08) + smoothstep(1.1, 1.9, h + (mid.g - 0.5) * 0.9), 0.0, 1.0);
-        vec3 c = mix(mix(mix(grass, dirt, kd), sand, ks), rock, kr);
+        float kr = clamp(smoothstep(0.13, 0.25, slope + (mid.r - 0.5) * 0.14 + (tiny.r - 0.5) * 0.08) + smoothstep(0.8, 1.4, h + (mid.g - 0.5) * 0.9), 0.0, 1.0);
+        vec3 c = mix(mix(grass, dirt, kd), sand, ks);
+        if (kr > 0.01) {
+          vec3 chip = tri(t_rock, 3.7) / vec3(0.231,0.145,0.083), alp = tri(t_alpine, 0.45), rock = mix(tri(t_rock, 1.1), tri(t_rock, 0.32), 0.42) * (0.5 + 0.85 * mid.a);
+          rock = mix(rock, vec3(dot(rock, vec3(0.33))), 0.55) * vec3(0.80, 0.80, 0.81) * mix(vec3(1.0), chip, 0.6 + 0.3 * close);
+          rock *= mix(1.0, dot(alp, vec3(1.35)) + 0.25, 0.75);
+          rock *= mix(0.8, 1.08, smoothstep(0.35, 0.65, textureLod(uNoise, vec2((vWorld.x + vWorld.z) * 0.05, vWorld.y * 0.9), 0.0).r));  // Strata.
+          // Ledges and lower slopes: rock and moss seen from the air.
+          float ka = (1.0 - smoothstep(0.28, 0.46, slope + (mid.g - 0.5) * 0.25)) * (1.0 - smoothstep(0.9, 1.7, h + (mid.r - 0.5) * 0.8));
+          c = mix(c, mix(rock, alp * vec3(0.92, 0.95, 1.0) * mix(vec3(1.0), chip, 0.6 * close), ka), kr);
+        }
         gWeight = vec4((1.0 - kd) * (1.0 - ks) * (1.0 - kr), kd * (1.0 - ks) * (1.0 - kr), kr, ks * (1.0 - kr));
         float wet = 1.0 - smoothstep(-0.02, 0.055, h);
         c *= mix(1.0, 0.42, wet); gRough = mix(0.94, 0.35, wet);
@@ -210,10 +231,9 @@ export function createWorld(scene, replay, teams, assets) {
         }
         diffuseColor.rgb = c;`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        vec3 flatN = tilt(n_grass, q) * gWeight.x + tilt(n_dirt, q * 0.9) * gWeight.y + tilt(n_sand, q * 0.6) * gWeight.w;
-        vec3 rx = tilt(n_rock, vWorld.zy * 0.62), rz = tilt(n_rock, vWorld.xy * 0.62), ry = tilt(n_rock, vWorld.xz * 0.62);
-        vec3 bend = vec3(flatN.x, 0.0, -flatN.y) * 1.1
-          + (vec3(0.0, rx.y, rx.x) * side.x + vec3(rz.x, rz.y, 0.0) * side.z + vec3(ry.x, 0.0, -ry.y) * side.y) * gWeight.z * 1.7;
+        vec3 flatN = (tilt(n_grass, q * 1.7) + tilt(n_grass, q * 5.3) * close * 0.8 + tilt(n_meadow, m) * 0.7) * gWeight.x + (tilt(n_dirt, q * 1.4) + tilt(n_dirt, q * 4.1) * close * 0.7) * gWeight.y;
+        vec3 bend = vec3(flatN.x, 0.0, -flatN.y) * 1.1;
+        if (gWeight.z > 0.01) bend += (mix(bump(n_rock, 1.1), bump(n_alpine, 0.45), 0.5) + bump(n_rock, 3.7) * 0.5 * close) * gWeight.z * 2.3;
         normal = normalize(normal + (viewMatrix * vec4(bend, 0.0)).xyz);`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = gRough;")
       .replace("#include <opaque_fragment>", `outgoingLight = applyVision(outgoingLight, vWorld.xz);
@@ -328,7 +348,7 @@ function erode(heights, rocky, hold, crags, side, step) {
   for (let k = 0; k < heights.length; k++) heights[k] = before[k] + (heights[k] - before[k]) * rocky[k];
 }
 
-// Keep one leaf card in three and enlarge it. Keep only the largest pieces of wood.
+// Keep one leaf card in two and enlarge it. Keep only the largest pieces of wood.
 function thin(geometry, leaves) {
   const index = geometry.index.array, P = geometry.attributes.position, parent = Array.from({length: P.count}, (_, i) => i), first = new Map();
   const find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
@@ -339,7 +359,7 @@ function thin(geometry, leaves) {
   for (let i = 0; i < index.length; i += 3) { parent[find(index[i])] = find(index[i + 1]); parent[find(index[i + 1])] = find(index[i + 2]); }
   const pieces = new Map();
   for (let i = 0; i < index.length; i += 3) { const r = find(index[i]); if (!pieces.has(r)) pieces.set(r, []); pieces.get(r).push(index[i], index[i + 1], index[i + 2]); }
-  const all = [...pieces.values()], kept = leaves ? all.filter((_, i) => i % 3 === 0) : all.sort((a, b) => b.length - a.length).slice(0, 2);
+  const all = [...pieces.values()], kept = leaves ? all.filter((_, i) => i % 2 === 0) : all.sort((a, b) => b.length - a.length).slice(0, 2);
   const out = geometry.clone(), Q = out.attributes.position;
   if (leaves) for (const piece of kept) {
     const own = [...new Set(piece)], c = [0, 0, 0];
@@ -353,7 +373,7 @@ function thin(geometry, leaves) {
 function plant(scene, n, code, height, noiseAt, uniforms, assets) {
   const rng = random(11), half = n / 2, matrix = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const near = (r, c, kind) => [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([a, b]) => r + a >= 0 && c + b >= 0 && r + a < n && c + b < n && code(r + a, c + b) === kind);
-  const spots = {tree: [], bush: [], rock: [], grass: []};
+  const spots = {tree: [], bush: [], rock: []};
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
     if (code(r, c) === WATER) continue;
     const clump = noiseAt(c * 0.045, r * 0.045, 3), rocky = near(r, c, MOUNTAIN);
@@ -363,11 +383,10 @@ function plant(scene, n, code, height, noiseAt, uniforms, assets) {
         const a = rng() * Math.PI * 2, d = margin + rng() * (0.68 - margin);
         const x = c + 0.5 + Math.cos(a) * d - half, z = r + 0.5 + Math.sin(a) * d - half, y = height(x, z);
         const steep = Math.hypot(height(x + 0.12, z) - height(x - 0.12, z), height(x, z + 0.12) - height(x, z - 0.12)) / 0.24;
-        if (steep < (kind === "tree" ? 0.7 : 0.9) && y > 0.13 && y < (kind === "grass" ? 0.6 : 1.9)) spots[kind].push([x, y, z, low + rng() * (high - low)]);
+        if (steep < (kind === "tree" ? 0.7 : 0.9) && y > 0.13 && y < 1.9) spots[kind].push([x, y, z, low + rng() * (high - low)]);
       }
     };
     if (code(r, c) === LAND) {
-      put("grass", 46, 0.5, 1.1, 0.05);
       put("tree", clump > 0.54 ? 3 : rocky && rng() < 0.45 ? 1 : 0, 0.42, 0.78, 0.5);
       put("bush", rng() < 0.4 ? 2 : 0, 0.09, 0.2, 0.44);
       put("rock", rocky ? 5 : rng() < 0.3 ? 2 : 0, 0.2, 0.9, 0.42);
@@ -383,16 +402,7 @@ function plant(scene, n, code, height, noiseAt, uniforms, assets) {
     scene.add(mesh);
     return mesh;
   };
-  const crumple = (geometry, amount) => {
-    const p = geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const k = 1 + (noiseAt(p.getX(i) * 1.7 + p.getY(i), p.getZ(i) * 1.7 - p.getY(i), 1) - 0.5) * amount;
-      p.setXYZ(i, p.getX(i) * k, p.getY(i) * (1 + (k - 1) * 0.3), p.getZ(i) * k);
-    }
-    geometry.computeVertexNormals();
-    return geometry;
-  };
-  const sway = (material, strength) => {
+  const sway = (material, strength, clear = true) => {
     material.onBeforeCompile = shader => {
       shader.uniforms.uTime = uniforms.uTime;
       shader.uniforms.uFocus = uniforms.uFocus;
@@ -404,11 +414,11 @@ function plant(scene, n, code, height, noiseAt, uniforms, assets) {
           vec2 eye = cameraPosition.xz, line = uFocus.xz - eye, off = instanceMatrix[3].xz - eye;
           float along = clamp(dot(off, line) / max(dot(line, line), 1e-4), 0.0, 0.85);
           float low = step(cameraPosition.y, instanceMatrix[3].y + 1.0);
-          transformed *= mix(1.0, smoothstep(0.17, 0.34, length(off - line * along)), low);`);
+          transformed *= ${clear ? "mix(1.0, smoothstep(0.17, 0.34, length(off - line * along)), low)" : "1.0"};`);
       // Small mipmaps lose thin needles. Raise their opacity with the distance.
       if (material.alphaTest) shader.fragmentShader = shader.fragmentShader.replace("#include <alphatest_fragment>", `
-          vec2 du = dFdx(vMapUv) * 512.0, dv = dFdy(vMapUv) * 512.0;
-          diffuseColor.a *= 1.0 + 0.75 * max(0.0, 0.5 * log2(max(dot(du, du), dot(dv, dv))));
+          vec2 du = dFdx(vMapUv) * 1024.0, dv = dFdy(vMapUv) * 1024.0;
+          diffuseColor.a *= 1.0 + 0.28 * max(0.0, 0.5 * log2(max(dot(du, du), dot(dv, dv))));
           // Leaves next to the lens would hide the fight.
           if (vViewPosition.z < 0.34 + 0.16 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453)) discard;
           #include <alphatest_fragment>`);
@@ -433,7 +443,7 @@ function plant(scene, n, code, height, noiseAt, uniforms, assets) {
     model.traverse(node => {
       if (!node.isMesh) return;
       const leaves = node.material.alphaTest > 0, material = node.material.clone();
-      if (leaves) Object.assign(material, {side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: false, roughness: 0.9});
+      if (leaves) Object.assign(material, {side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.9});
       material.color.set(leaves ? {fir: 0x8d9a72, pine: 0x98a079, birch: 0x9a9c62}[name] : 0x9a8f86);
       sway(material, "0.012");
       const geometry = node.geometry.clone(), packed = geometry.attributes.position;
@@ -450,11 +460,12 @@ function plant(scene, n, code, height, noiseAt, uniforms, assets) {
     woods.push({parts, matrices, tints, list, always});
   };
   const last = new THREE.Vector3(1e9, 0, 0);
-  let reach = -1;
+  let reach = -1, sow = () => {};
   const update = (eye, distance) => {
     if (distance === reach && eye.distanceToSquared(last) < 0.09) return;
     last.copy(eye);
     reach = distance;
+    sow(eye, distance);
     for (const {parts, matrices, tints, list, always} of woods) for (const {near, far} of parts) {
       let a = 0, b = 0;
       list.forEach(([x, , z], i) => {
@@ -468,24 +479,78 @@ function plant(scene, n, code, height, noiseAt, uniforms, assets) {
       }
     }
   };
-  const kinds = {fir: [], pine: [], birch: []};
-  for (const spot of spots.tree) kinds[noiseAt(spot[0] * 0.09, spot[2] * 0.09, 0) > 0.52 ? (rng() < 0.75 ? "birch" : "pine") : rng() < 0.72 ? "fir" : "pine"].push(spot);
+  const kinds = {fir: [], pine: []};
+  for (const spot of spots.tree) kinds[rng() < (noiseAt(spot[0] * 0.09, spot[2] * 0.09, 0) > 0.52 ? 0.35 : 0.8) ? "fir" : "pine"].push(spot);
   for (const [name, list] of Object.entries(kinds)) wood(name, list, 0, false);
   wood("birch", spots.bush, 0.3, true);
-  const rocks = place(crumple(new THREE.IcosahedronGeometry(0.06, 2), 2.2),
-    new THREE.MeshStandardMaterial({color: 0xa9b4c6, roughness: 0.95, map: assets.images.rock, normalMap: assets.images["rock-normal"]}), spots.rock, 0.5);
-  rocks.castShadow = rocks.receiveShadow = true;
+  const stone = new THREE.MeshStandardMaterial({color: 0xc3ccd8, roughness: 0.95, map: assets.images.rock, normalMap: assets.images["rock-normal"], normalScale: new THREE.Vector2(1.4, 1.4)});
+  for (let k = 0; k < 4; k++) {
+    const rocks = place(boulder(rng, noiseAt), stone, spots.rock.filter((_, i) => i % 4 === k), 0.45);
+    rocks.castShadow = rocks.receiveShadow = true;
+  }
 
   const blades = [];
-  for (let i = 0; i < 11; i++) {
-    const w = 0.0015, h = 0.012 + rng() * 0.024, lean = (rng() - 0.5) * 0.02, g = new THREE.BufferGeometry();
+  for (let i = 0; i < 16; i++) {
+    const w = 0.0014 + rng() * 0.0010, h = 0.010 + rng() * 0.022, lean = (rng() - 0.5) * 0.022, g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute([-w, 0, 0, w, 0, 0, lean, h, lean], 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-    blades.push(g.rotateY(rng() * 6.28).translate((rng() - 0.5) * 0.09, 0, (rng() - 0.5) * 0.09));
+    blades.push(g.rotateY(rng() * 6.28).translate((rng() - 0.5) * 0.1, 0, (rng() - 0.5) * 0.1));
   }
-  const grass = place(merge(blades), sway(new THREE.MeshStandardMaterial({color: 0x4a5426, roughness: 1, side: THREE.DoubleSide}), "2.0"), spots.grass);
+  // Grass grows around the camera only. Farther away the photographs are enough.
+  const grass = new THREE.InstancedMesh(merge(blades), sway(new THREE.MeshStandardMaterial({color: 0x5d6230, roughness: 1, side: THREE.DoubleSide}), "2.0", false), 16000);
+  grass.setColorAt(0, new THREE.Color());
   grass.receiveShadow = true;
+  grass.frustumCulled = false;
+  scene.add(grass);
+  const cells = new Map(), shade = new THREE.Color();
+  // Tufts of one cell, made when the camera first comes near. None on bare earth, as in the ground shader.
+  const tufts = (r, c) => {
+    const key = r * n + c;
+    if (!cells.has(key)) {
+      const list = [], own = random(key + 77);
+      if (code(r, c) === LAND) for (let k = 0; k < 520; k++) {
+        const x = c + own() - half, z = r + own() - half, y = height(x, z), size = 0.55 + own() * 0.8, light = 0.6 + own() * 0.7, rank = own(), angle = own() * 6.28;
+        const bare = noiseAt(x * 0.31, z * 0.31, 1) * 0.55 + noiseAt(x * 0.045, z * 0.045, 0) * 0.45;
+        if (y < 0.13 || y > 0.7 || bare > 0.5 + own() * 0.08) continue;
+        q.setFromAxisAngle(up, angle);
+        list.push([x, z, new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.008, z), q, new THREE.Vector3(size, size, size)), light, rank]);
+      }
+      cells.set(key, list);
+    }
+    return cells.get(key);
+  };
+  sow = (eye, distance) => {
+    let k = 0;
+    const reach = eye.y > 6 ? 0 : Math.min(3.6, distance * 0.4), limit = Math.ceil(reach);
+    for (let i = -limit; i <= limit; i++) for (let j = -limit; j <= limit; j++) {
+      for (const [x, z, matrix, light, rank] of tufts(Math.floor(eye.z + half) + j, Math.floor(eye.x + half) + i)) {
+        // Thin out with the distance, so that no edge shows.
+        if (k < 16000 && Math.hypot(x - eye.x, z - eye.z) < reach * (0.3 + 0.7 * rank)) { grass.setMatrixAt(k, matrix); grass.setColorAt(k++, shade.setRGB(light * 1.05, light, light * 0.8)); }
+      }
+    }
+    grass.count = k;
+    grass.instanceMatrix.needsUpdate = grass.instanceColor.needsUpdate = true;
+  };
   return {update, grass};
+}
+
+// A block of stone: a ball cut by random planes, then roughened.
+function boulder(rng, noiseAt) {
+  const geometry = new THREE.IcosahedronGeometry(1, 9), p = geometry.attributes.position, v = new THREE.Vector3(), out = new THREE.Vector3();
+  const cuts = Array.from({length: 11}, () => [new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize(), 0.55 + rng() * 0.3]);
+  for (let i = 0; i < p.count; i++) {
+    out.copy(v.fromBufferAttribute(p, i));
+    for (const [n, d] of cuts) { const over = v.dot(n) - d; if (over > 0) v.addScaledVector(n, -over * 0.93); }
+    v.addScaledVector(out, (noiseAt(v.x * 0.35 + v.y * 0.2, v.z * 0.35 - v.y * 0.2, 0) - 0.5) * 0.16);
+    p.setXYZ(i, v.x * 0.06, v.y * 0.05, v.z * 0.06);
+  }
+  // Shared points give smooth shading, while the cuts stay sharp.
+  const sums = new Map(), key = i => [p.getX(i), p.getY(i), p.getZ(i)].map(x => x.toFixed(5)).join();
+  geometry.computeVertexNormals();
+  const N = geometry.attributes.normal;
+  for (let i = 0; i < p.count; i++) { const k = key(i); if (!sums.has(k)) sums.set(k, new THREE.Vector3()); sums.get(k).add(v.fromBufferAttribute(N, i)); }
+  for (let i = 0; i < p.count; i++) { v.copy(sums.get(key(i))).normalize(); N.setXYZ(i, v.x, v.y, v.z); }
+  return geometry;
 }
 
 export function merge(parts) {
