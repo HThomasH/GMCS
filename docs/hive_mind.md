@@ -66,9 +66,10 @@ against trained networks. All four also lost strength against the scripted polic
 Hive 901 was the only run at or above zero against all six opponents. With two seeds per system,
 this does not show that the hive is stronger.
 
-## Campaign (proposal, not launched)
+## Campaign
 
-**Status:** awaiting the user's approval. The rule below is fixed before any run.
+**Status:** approved by the user and launched on 30 December 2026. The rule below was fixed before any
+run. No result yet.
 
 **Question:** with the same training, is a team led by a hive stronger than independent units?
 

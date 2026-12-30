@@ -760,7 +760,9 @@ stopped after two generations.
   three archived runs (hive 901, independent 902, root 60), to the same network fingerprints.
   `bd62768` is the last commit with the Python engine.
 - On 30 December the user asked for the plan of the full hive against independent campaign.
-  **Proposed, not approved or launched:** eight networks per system, 2,400 generations, seeds 1001 to
-  1008, about four to six hours. The decision rule is in [the hive mind document](docs/hive_mind.md)
-  and in `scripts/compare_hive.py`. The user has still not reviewed the hive's menu of orders, which
-  includes "follow the squad rules" as its starting behavior.
+  **Approved and launched the same day:** eight networks per system, 2,400 generations, seeds 1001 to
+  1008, about four to six hours. Runs write to `runs/hive-campaign/` from a frozen copy of the source.
+  After a stop, run `runs/hive-campaign/launch.sh` again: it resumes. Progress is in `logs/status`.
+  When all sixteen are done, run `scripts/compare_hive.py` once with fixture set 1. The decision rule is in [the hive mind document](docs/hive_mind.md)
+  and in `scripts/compare_hive.py`. The user launched it after being told that the hive's menu of
+  orders includes "follow the squad rules" as its starting behavior.
