@@ -73,13 +73,16 @@ this does not show that centralized control is stronger.
 
 **Status:** launched on 30 December 2026, stopped the same day after about 1,000 generations of the
 first four runs, then restarted from zero at the user's request with games of 720 ticks (6 minutes) instead of 360. No network
-of the stopped runs was evaluated. The rule below was fixed before any run. No result yet.
+of the stopped runs was evaluated. Restarted from zero a second time the same day, with the user's
+approval, to use the [network with lists](scaling.md#a-network-for-any-number-of-units) that the larger sizes need. The three
+runs in progress had reached generations 1,071 to 1,375. Only their training scores were read, to
+compare the two networks. The rule below was fixed before any run and has not changed. No result yet.
 
 **Question:** with the same training, is a team under centralized control stronger than independent units?
 
 - **Training.** `configs/campaign8_centralized.yaml` and `configs/campaign8_independent.yaml` differ only
-  in `command`. They are the pilot profiles with 720 ticks instead of 360 and 2,400 generations instead of 240: 153,600 games per
-  network. The final network counts. No earlier version is picked.
+  in `command`. They are the pilot profiles with 720 ticks instead of 360, 2,400 generations instead of 240 and the network
+  with lists (`policy_schema: 3`): 153,600 games per network. The final network counts. No earlier version is picked.
 - **Networks.** Eight per system, seeds 1001 to 1008. Both systems share each seed, so each pair
   starts from the same weights and training scenarios.
 - **Duels.** Each centralized network plays each independent network on 100 scenarios from both seats, 12,800 games.
@@ -123,8 +126,8 @@ tactical policy by 0.17. A gap below 0.05 would probably stay undecided.
 
 ### Cost
 
-Four runs at a time on this machine, 1.1 to 2.2 seconds per generation in the pilot: about four to
-six hours for the sixteen runs. Keeping one checkpoint in 60 avoids storing about 40 GB.
+Four runs at a time on this machine, about 1.2 seconds per generation: about three hours for the
+sixteen runs. Keeping one checkpoint in 60 avoids storing about 40 GB.
 
 The decision script was rehearsed on the four pilot networks with another fixture set (99). As expected
 with two networks per system, it answers "undecided".
@@ -170,7 +173,7 @@ setting. They still beat the pursuit policy at 16 units. They remain varied oppo
 2. **Opponents.** If the pilot networks pass, add these four, two per system, to the frozen
    opponents of the campaign. This gives opponents that know the setting, without favoring one system.
 3. **Campaign.** Eight networks per system, seeds 1101 to 1108, 2,400 generations, about 11 hours. The 8-unit
-   side of the comparison needs networks with lists too, about 3 hours more.
+   campaign uses the same network.
 4. **Verdict.** The decision rule above, unchanged, with fixture set 1 and outside networks 58 to 61.
 5. **Growth of the gap.** Let `d8` and `d16` be the mean duel scores of the centralized networks, and
    `h8` and `h16` the half-widths of their 95% intervals. The gap grows if `d16 - d8` is above

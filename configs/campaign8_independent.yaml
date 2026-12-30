@@ -1,7 +1,7 @@
 # Campaign of docs/centralized_control.md. Control: the same network commands each unit alone.
 version: 9
 game_revision: 11
-policy_schema: 2
+policy_schema: 3
 execution_mode: command
 command: independent
 base_policy: squad

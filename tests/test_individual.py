@@ -494,7 +494,7 @@ def test_larger_campaigns_keep_the_density_the_mix_and_the_rules(monkeypatch, un
     assert second.composition == {kind: units // 8 * n for kind, n in first.composition.items()}
     assert second.specs == first.specs and len(second.groups) == units // 8
     assert replace(large.settings, rollout_episodes=32) == small.settings
-    assert replace(large.architecture, capacity=8, policy_schema=2) == small.architecture
+    assert replace(large.architecture, capacity=8) == small.architecture
     room = [s.terrain.size ** 2 / len(s.units) for s in (first, second)]
     assert room[1] == pytest.approx(room[0], rel=0.02)
     # Every unit of team 0 starts near a group, on both flanks.

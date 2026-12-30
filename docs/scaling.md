@@ -184,8 +184,8 @@ learning took more generations and nothing was gained overall (one seed). It was
 
 ## Before a campaign
 
-1. **Same network at every size.** The 8-unit campaign in progress uses the network with fixed places. To
-   compare sizes, 8 units must be trained again with lists. Otherwise size and network change together.
+1. **Same network at every size.** The 8-unit campaign was restarted with lists on 30 December 2026, with the user's
+   approval. Otherwise size and network would change together.
 2. **Pilots.** Two seeds per system at each size. They check the gain over the squad rules, the share of games that
    reach the limit, and how many generations are needed.
 3. **Learning horizon.** With `gamma: 0.98`, a reward 100 ticks away counts for 13%. Crossing 57 cells by tank

@@ -797,5 +797,8 @@ stopped after two generations.
   lists of units of any length (`policy_schema: 3`), and its learning step runs in C. Limits are 720, 1,020, 1,440 and
   2,040 ticks. Measures, times and open points are in [From 8 to 64 units a team](docs/scaling.md).
 - **Speed:** a campaign of 16 networks should take about 3 hours at 8 units, 11 at 16, 28 at 32 and three days at 64.
-- **Proposed, awaiting approval:** pilots at 16, 32 and 64 units, and a new 8-unit campaign with the network with
-  lists, so that all sizes use the same network. The running 8-unit campaign uses the older one.
+- **8-unit campaign restarted with the network with lists, approved by the user on 30 December.** Same seeds 1001 to
+  1008 and same rule. Runs are in `runs/campaign8-lists/`. After a stop, run `runs/campaign8-lists/launch.sh` again: it
+  resumes. When all sixteen runs are done, run `scripts/compare_systems.py` once with fixture set 1. This replaces the
+  runs of `runs/campaign8/`, which are kept, stopped and not evaluated.
+- **Proposed, awaiting approval:** pilots at 16, 32 and 64 units.

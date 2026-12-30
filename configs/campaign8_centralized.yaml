@@ -3,7 +3,7 @@
 # campaign8_independent.yaml differs only in its command field.
 version: 9
 game_revision: 11
-policy_schema: 2
+policy_schema: 3
 execution_mode: command
 command: centralized
 base_policy: squad
