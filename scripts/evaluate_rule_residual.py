@@ -20,7 +20,6 @@ from gmcs.erl.collection import Trial
 from gmcs.erl.opponents import Stream, derive
 from gmcs.erl.population import Candidate
 from gmcs.individual.experiment import _metadata, empty_roster, load, opponents, trained_opponent
-from gmcs.individual.maneuvers import MANEUVERS
 from gmcs.individual.matches import collect
 from gmcs.individual.training import summarize
 from gmcs.provenance import environment
@@ -70,7 +69,7 @@ def pure_base(experiment):
     roster = empty_roster(experiment, 0)
     with torch.no_grad():
         for model in roster.types.values():
-            model.execution.actor.bias[MANEUVERS.index("follow")] = 1000.0
+            model.execution.actor.bias[0] = 1000.0  # The first choice follows the rule.
     return Candidate("base", roster)
 
 
@@ -130,7 +129,9 @@ def evaluate(config, run, output, *, counts, fixture_set=1, checkpoints=(), unse
     for generation in checkpoints:
         candidate, digest = restore(generation)
         middle[str(generation)] = {**score(candidate), "checkpoint_sha256": digest}
-    if base and experiment.architecture.execution_mode != "tactical_maneuvers":
+    if base and experiment.architecture.execution_mode not in (
+        "tactical_maneuvers", "command",
+    ):
         raise ValueError("The base reference requires a tactical profile")
     reference = score(pure_base(experiment)) if base else None
     report = {

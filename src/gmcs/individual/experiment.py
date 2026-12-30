@@ -64,9 +64,9 @@ def load(path: Path) -> Experiment:
     data = load_yaml(path)
     if (
         not isinstance(data, dict) or type(data.get("version")) is not int
-        or data["version"] not in (1, 2, 3, 4, 5, 6, 8)
+        or data["version"] not in (1, 2, 3, 4, 5, 6, 8, 9)
     ):
-        raise ValueError("Expected individual experiment version from 1 to 6, or 8")
+        raise ValueError("Expected individual experiment version from 1 to 6, 8 or 9")
     version = data["version"]
     fields = {
         "version", "game_config", "unit_config", "max_steps", "goal_hidden",
@@ -80,9 +80,11 @@ def load(path: Path) -> Experiment:
         fields.add("execution_mode")
     if version >= 5:
         fields.add("rule_exploration")
-    if version >= 6:
+    if version in (6, 8):
         fields.add("maneuver_ticks")
-    if version == 8:
+    if version == 9:
+        fields.add("command")
+    if version >= 8:
         fields.update(("trained_opponents", "base_policy", "simulator"))
     optional = {"opponent_schedule"} if version == 2 else set()
     if fields - set(data) or set(data) - fields - optional:
@@ -90,7 +92,7 @@ def load(path: Path) -> Experiment:
     if version == 4 and (data["execution_mode"] != "goal_free" or data["train_goals"] is not False):
         raise ValueError("Version 4 requires goal_free execution and train_goals: false")
     if version >= 5:
-        mode = "rule_residual" if version == 5 else "tactical_maneuvers"
+        mode = {5: "rule_residual", 9: "command"}.get(version, "tactical_maneuvers")
         if data["execution_mode"] != mode or data["train_goals"] is not False:
             raise ValueError(
                 f"Version {version} requires {mode} execution and train_goals: false")
@@ -104,14 +106,16 @@ def load(path: Path) -> Experiment:
         or opponent_schedule not in (
             {3: ("contact_mix_v1",), 4: ("contact_mix_v1", "contact_mix_v2"),
              5: ("contact_mix_v1", "contact_mix_v2", "contact_mix_v3"),
-             6: ("tactical_mix_v1",), 8: ("varied_mix_v2", "varied_mix_v3")}[version]
+             6: ("tactical_mix_v1",), 8: ("varied_mix_v2", "varied_mix_v3"),
+             9: ("varied_mix_v3",)}[version]
         )
     ):
         raise ValueError(
             "Version 3 requires game revision 10, policy schema 2 and contact_mix_v1. "
             "Later versions also accept game revision 11 and contact_mix_v2. "
             "Version 5 also accepts contact_mix_v3. Version 6 requires tactical_mix_v1 "
-            "and version 8 requires varied_mix_v2 or varied_mix_v3."
+            "and version 8 requires varied_mix_v2 or varied_mix_v3. "
+            "Version 9 requires varied_mix_v3."
         )
     if type(data["max_steps"]) is not int or data["max_steps"] < 1:
         raise ValueError("max_steps must be a positive integer")
@@ -134,7 +138,7 @@ def load(path: Path) -> Experiment:
         map_path = path.parent / data["training_map"]
         training_map = _training_map(map_path, game.game.rows)
         inputs["training_map.yaml"] = map_path
-    trained = _trained_opponents(path, data["trained_opponents"]) if version == 8 else {}
+    trained = _trained_opponents(path, data["trained_opponents"]) if version >= 8 else {}
     inputs.update({f"opponent-{name}.pt": checkpoint for name, checkpoint in trained.items()})
     specs, composition = load_unit_setup(units_path)
     if not isinstance(data["erl"], dict):
@@ -169,13 +173,14 @@ def load(path: Path) -> Experiment:
         data.get("policy_schema", LEGACY_SCHEMA),
         data.get("execution_mode", "goal_conditioned"), data.get("rule_exploration", 0.0),
         data.get("maneuver_ticks", 0), data.get("base_policy", "tactical"),
+        data.get("command", ""),
     )
     if settings.gradient_candidates and not (
         (architecture.train_execution or architecture.train_goals)
         and any(composition.get(kind) for kind in architecture.train_types)
     ):
         raise ValueError("PPO requires at least one enabled head on a deployed type")
-    if version == 8 and data["simulator"] not in ("python", "native"):
+    if version >= 8 and data["simulator"] not in ("python", "native"):
         raise ValueError("simulator must be python or native")
     return Experiment(
         settings, architecture,
@@ -209,13 +214,17 @@ def _trained_opponents(config: Path, entries) -> dict[str, Path]:
 def trained_opponent(experiment, path: Path):
     """Freeze the champion of a checkpoint as an opponent.
 
-    It keeps the scripted base it was trained on. Other settings come from this profile.
+    It keeps its scripted base and its command. A network of another kind keeps all its settings.
+    Other settings come from this profile.
     """
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     saved = checkpoint["population"][0]
-    base = checkpoint["protocol"]["architecture"].get("base_policy", "tactical")
-    roster = Roster(replace(experiment.architecture, base_policy=base), 0, 0,
-                    experiment.scenario.specs)
+    architecture = checkpoint["protocol"]["architecture"]
+    spec = replace(experiment.architecture, command=architecture.get("command", ""),
+                   base_policy=architecture.get("base_policy", "tactical")) if (
+        architecture.get("execution_mode") == experiment.architecture.execution_mode
+    ) else Architecture(**{**architecture, "train_types": tuple(architecture["train_types"])})
+    roster = Roster(spec, 0, 0, experiment.scenario.specs)
     roster.load_state_dict(saved["weights"])
     if roster.fingerprint() != saved["fingerprint"]:
         raise ValueError(f"Damaged checkpoint: {path}")
@@ -238,6 +247,8 @@ def _metadata(experiment):
         del architecture["maneuver_ticks"]
     if spec.base_policy == "tactical":
         del architecture["base_policy"]
+    if not spec.command:
+        del architecture["command"]
     if spec.policy_schema == LEGACY_SCHEMA:
         del architecture["policy_schema"]
     metadata = {
@@ -259,7 +270,7 @@ def _metadata(experiment):
         }
     if experiment.opponent_schedule is not None:
         metadata["opponent_schedule"] = experiment.opponent_schedule
-    if experiment.version == 8:
+    if experiment.version >= 8:
         metadata["simulator"] = "native" if experiment.scenario.native else "python"
     if experiment.version >= 3:
         metadata["terrain_protocol"] = "fixed_all_splits"
@@ -275,7 +286,7 @@ def _settings(experiment, device, seed):
 def opponents(experiment):
     """Return the fixed opponents named by the experiment: scripted, then frozen networks."""
     scenario = experiment.scenario
-    if experiment.architecture.execution_mode != "tactical_maneuvers":
+    if experiment.architecture.execution_mode not in ("tactical_maneuvers", "command"):
         return fixed_pool(references(scenario.rules_revision))
     return fixed_pool({
         **tactical_references(scenario.specs, experiment.architecture.base_policy),
@@ -358,6 +369,7 @@ def run(config: Path, output: Path, *, resume=False, until=None, device=None, se
                 **({"rule_exploration": spec.rule_exploration} if spec.starts_from_rule else {}),
                 **({"maneuver_ticks": spec.maneuver_ticks} if spec.maneuver_ticks else {}),
                 **({"base_policy": spec.base_policy} if spec.base_policy != "tactical" else {}),
+                **({"command": spec.command} if spec.command else {}),
                 "fingerprint": head.fingerprint(), "weights": head.state_dict(),
             }, temporary)
             temporary.replace(path)

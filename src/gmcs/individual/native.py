@@ -1,8 +1,9 @@
 """Play matches with native.c, a compiled replica of the fixed-map revision 11 game.
 
-The replica repeats the Python session, scripted policies and tactical_maneuvers networks
-in the same order with the same random streams. It covers only what those profiles use
-and raises ValueError for anything else. tests/test_native.py compares both simulators.
+The replica repeats the Python session, scripted policies, tactical_maneuvers networks
+and command networks in the same order with the same random streams. It covers only what
+those profiles use and raises ValueError for anything else. tests/test_native.py compares
+both simulators.
 """
 
 import ctypes
@@ -23,10 +24,11 @@ from gmcs.actions import ActionKind
 from gmcs.contact_policy import ContactPursuitPolicy
 from gmcs.erl.collection import SPLITS
 from gmcs.erl.ppo import ArrayTrajectory
+from gmcs.individual.command import command_width, order_count
 from gmcs.individual.encoding import PIVOT_SCHEMA, width
 from gmcs.individual.maneuvers import MANEUVERS
 from gmcs.individual.matches import Match
-from gmcs.individual.policy import Agent, ResidualActorCritic
+from gmcs.individual.policy import Agent, Commanded, ResidualActorCritic
 from gmcs.information import InformationProjector
 from gmcs.initialization import initialize_game
 from gmcs.reference_navigation import _objective_region, staging_goal
@@ -38,8 +40,8 @@ SOURCE = Path(__file__).with_name("native.c")
 FLAGS = ("-O3", "-march=native", "-ffp-contract=off", "-shared", "-fPIC")
 _SIZE, _CELLS, _UNITS, _HIDDEN, _WIDTH = 64, 64 * 64, 32, 256, 1024
 _KINDS = tuple(UnitType)
-_CHOICES = len(MANEUVERS)
-_PURSUIT, _TACTICAL, _SQUAD, _NETWORK = range(4)
+_CHOICES, _ORDERS = len(MANEUVERS), 48
+_PURSUIT, _TACTICAL, _SQUAD, _NETWORK, _INDEPENDENT, _HIVE = range(6)
 _ACTIONS = (ActionKind.IDLE, ActionKind.MOVE, ActionKind.ATTACK, ActionKind.PIVOT)
 _int, _double, _pointer = ctypes.c_int, ctypes.c_double, ctypes.c_void_p
 
@@ -53,17 +55,19 @@ _Spec = _struct("_Spec", *((name, _double) for name in (
 _Moves = _struct("_Moves", ("count", _int), ("cell", _int * 8), ("dir", _int * 8),
                  ("length", _double * 8))
 _World = _struct(
-    "_World", ("size", _int), ("max_steps", _int), ("capacity", _int), ("hidden", _int),
-    ("maneuver_ticks", _int), ("dt", _double), ("cells", ctypes.c_uint8 * _CELLS),
+    "_World", ("size", _int), ("max_steps", _int), ("capacity", _int),
+    ("dt", _double), ("cells", ctypes.c_uint8 * _CELLS),
     ("spec", _Spec * 3), ("dist", _double * _SIZE * _SIZE),
     ("bearing", _double * (2 * _SIZE) * (2 * _SIZE)), ("sine", _double * 8),
-    ("cosine", _double * 8), ("prior", _double * 2 * (_CHOICES + 1)), ("starts", _int * 2),
+    ("cosine", _double * 8), ("starts", _int * 2),
     ("staging", _int * 2 * 3), ("moves", _Moves * _CELLS * 3), ("radius", _int * 3),
+    ("nearest", _int * _CELLS * 3),
     ("sees", _pointer * 3), ("fires", _pointer * 3),
 )
 _Setup = _struct(
-    "_Setup", *((name, _int) for name in ("type", "team", "cell", "region", "policy", "base")),
-    ("rng", ctypes.c_uint64 * 4), ("net", _pointer * 6),
+    "_Setup", *((name, _int) for name in (
+        "type", "team", "cell", "region", "policy", "base", "hidden", "ticks")),
+    ("rng", ctypes.c_uint64 * 4), ("net", _pointer * 6), ("prior", _pointer),
 )
 _Result = _struct(
     "_Result", ("score", _double), *((name, _int) for name in (
@@ -99,18 +103,12 @@ def library():
 
 
 class World:
-    """Static tables of one scenario and network shape, shared by every match."""
+    """Static tables of one scenario, shared by every match."""
 
-    def __init__(self, scenario, spec):
+    def __init__(self, scenario, capacity):
         terrain = scenario.training_map
         if scenario.rules_revision != 11 or terrain is None or terrain.size > _SIZE:
             raise ValueError("The native simulator requires revision 11 and a fixed map")
-        if (spec.execution_mode != "tactical_maneuvers" or spec.policy_schema != PIVOT_SCHEMA
-                or spec.execution_hidden > _HIDDEN
-                or width(spec.capacity, PIVOT_SCHEMA) + 3 > _WIDTH):
-            raise ValueError("The native simulator plays only tactical_maneuvers networks")
-        self.architecture = spec
-        self.width = width(spec.capacity, PIVOT_SCHEMA) + 3
         self.max_steps = scenario.max_steps
         self.layout = sha256(terrain.cells.tobytes()).hexdigest()
         self.state = initialize_game(terrain, scenario.specs, scenario.composition)
@@ -123,8 +121,7 @@ class World:
         reports = projector.capture(self.state, 0)
         self.regions = [_objective_region(reports[u.unit_id]) for u in units]
         data = self.data = _World()
-        data.size, data.max_steps, data.capacity = size, scenario.max_steps, spec.capacity
-        data.hidden, data.maneuver_ticks = spec.execution_hidden, spec.maneuver_ticks
+        data.size, data.max_steps, data.capacity = size, scenario.max_steps, capacity
         data.dt = float(scenario.config.game.time_step)
         data.cells[:size * size] = terrain.cells.ravel().tolist()
         for i, kind in enumerate(_KINDS):
@@ -143,10 +140,6 @@ class World:
                 data.bearing[r + _SIZE][c + _SIZE] = degrees(atan2(c, -r))
         for i in range(8):
             data.sine[i], data.cosine[i] = sin(radians(45 * i)), cos(radians(45 * i))
-        for legal in range(1, _CHOICES + 1):
-            uniform = spec.rule_exploration / legal
-            data.prior[legal][0] = log(uniform)
-            data.prior[legal][1] = log(uniform + (1 - spec.rule_exploration))
         for i, (row, col) in enumerate(terrain.starts):
             data.starts[i] = row * size + col
         for unit, region in zip(units, self.regions, strict=True):
@@ -163,16 +156,15 @@ class World:
 
 @lru_cache(maxsize=8)
 def _world(key):
-    return World(key.scenario, key.architecture)
+    return World(key.scenario, key.capacity)
 
 
 class _Key:
-    """Cache tables by scenario identity and by the network settings they contain."""
+    """Cache tables by scenario identity and roster size."""
 
-    def __init__(self, scenario, architecture):
-        self.scenario, self.architecture = scenario, architecture
-        self.value = (id(scenario), architecture.capacity, architecture.execution_hidden,
-                      architecture.maneuver_ticks, architecture.rule_exploration)
+    def __init__(self, scenario, capacity):
+        self.scenario, self.capacity = scenario, capacity
+        self.value = (id(scenario), capacity)
 
     def __hash__(self):
         return hash(self.value)
@@ -181,39 +173,61 @@ class _Key:
         return self.value == other.value
 
 
+def _shape(model):
+    """The number of inputs and choices of a network, without its prior."""
+    if model.execution_mode == "command":
+        return command_width(model.capacity), order_count(model.capacity)
+    return width(model.capacity, PIVOT_SCHEMA) + 3, _CHOICES
+
+
+def _prior(model):
+    """Initial log probabilities by number of legal choices, for the first and the others."""
+    exploration, rows = model.rule_exploration, [(0.0, 0.0)]
+    for legal in range(1, _shape(model)[1] + 1):
+        uniform = exploration / legal
+        rows.append((log(uniform), log(uniform + (1 - exploration))))
+    return np.array(rows)
+
+
 class _Networks:
     """Contiguous copies of the weights, kept alive during one collection."""
 
     def __init__(self, world):
         self.world, self.arrays = world, {}
 
-    def pointers(self, model):
+    def install(self, setup, model):
+        """Point one unit to its network and settings."""
         if id(model) not in self.arrays:
-            head, spec = model.execution, self.world.architecture
-            if (type(head) is not ResidualActorCritic or model.capacity != spec.capacity
-                    or model.maneuver_ticks != spec.maneuver_ticks
-                    or model.rule_exploration != spec.rule_exploration
-                    or tuple(head.encoder.weight.shape) != (spec.execution_hidden,
-                                                            self.world.width)):
-                raise ValueError("All native networks must share the same shape and settings")
+            head = model.execution
+            inputs, choices = _shape(model) if model.policy_schema == PIVOT_SCHEMA else (0, 0)
+            hidden = head.encoder.out_features
+            if (type(head) is not ResidualActorCritic
+                    or model.capacity != self.world.data.capacity
+                    or hidden > _HIDDEN or inputs > _WIDTH or choices > _ORDERS
+                    or (head.encoder.in_features, head.actor.out_features) != (inputs, choices)):
+                raise ValueError("The native simulator cannot play this network")
             weights = [head.encoder.weight.T, head.encoder.bias, head.actor.weight,
                        head.actor.bias, head.critic.weight, head.critic.bias]
             # Threads can race here. Keep the first copy, whose addresses may be in use.
             self.arrays.setdefault(id(model), (model, [
                 w.detach().cpu().contiguous().numpy().astype(np.float32, copy=True)
-                for w in weights]))
-        return [array.ctypes.data for array in self.arrays[id(model)][1]]
+                for w in weights], _prior(model)))
+        _, weights, prior = self.arrays[id(model)]
+        setup.net[:] = [array.ctypes.data for array in weights]
+        setup.prior = prior.ctypes.data
+        setup.hidden, setup.ticks = len(weights[1]), model.maneuver_ticks
 
 
-def _describe(policy, networks):
-    """Translate a policy object into its native controller, base policy and weights."""
+def _describe(policy):
+    """Translate a policy object into its native controller and base policy."""
     if type(policy) is ContactPursuitPolicy and policy.respond_to_cue:
-        return _PURSUIT, 0, ()
+        return _PURSUIT, 0
     if type(policy) in (TacticalPolicy, SquadPolicy):
-        return (_SQUAD if type(policy) is SquadPolicy else _TACTICAL), 0, ()
+        return (_SQUAD if type(policy) is SquadPolicy else _TACTICAL), 0
     if type(policy) is Agent and policy.model.execution_mode == "tactical_maneuvers":
-        base, _, _ = _describe(policy.rule, networks)
-        return _NETWORK, base, networks.pointers(policy.model)
+        return _NETWORK, _describe(policy.rule)[0]
+    if type(policy) is Commanded:
+        return (_HIVE if policy.pooled else _INDEPENDENT), _describe(policy.rule)[0]
     raise ValueError(f"The native simulator cannot play {type(policy).__name__}")
 
 
@@ -231,19 +245,21 @@ def play(world, networks, candidate, split, trial, opponent, side, fingerprints)
         policy = (candidate.model.agent if own else opponent)(unit.unit_type.value, unit.unit_id)
         setup.type, setup.team = _KINDS.index(unit.unit_type), team
         setup.cell, setup.region = unit.position[0] * size + unit.position[1], region
-        setup.policy, setup.base, weights = _describe(policy, networks)
-        setup.net[:len(weights)] = weights
+        setup.policy, setup.base = _describe(policy)
+        if setup.policy >= _NETWORK:
+            networks.install(setup, policy.model)
         setup.rng[:] = _random_state(np.random.SeedSequence(
             trial.seed, spawn_key=(1 if own else 2, slots[team])))
         slots[team] += 1
     rewards, result, out = np.empty(steps), _Result(), None
     if fingerprints is not None:
         rows = len(units) * steps
+        inputs, choices = _shape(next(iter(candidate.model.types.values())))
         arrays = {
-            "x": np.empty((rows, world.width), np.float32),
-            "prior": np.empty((rows, _CHOICES), np.float32),
+            "x": np.empty((rows, inputs), np.float32),
+            "prior": np.empty((rows, choices), np.float32),
             "log_prob": np.empty(rows, np.float32), "value": np.empty(rows, np.float32),
-            "legal": np.empty((rows, _CHOICES), np.uint8), "action": np.empty(rows, np.uint8),
+            "legal": np.empty((rows, choices), np.uint8), "action": np.empty(rows, np.uint8),
             "reward": np.empty(rows),
         }
         out = _Out(*(array.ctypes.data for array in arrays.values()))
@@ -310,8 +326,7 @@ def collect(scenario, candidate, split, trials, pool, workers, *, training=False
     """Run both sides of each fixture, like gmcs.individual.matches.collect."""
     if split not in SPLITS or (training and split != "train"):
         raise ValueError("Only training matches can produce experience")
-    architecture = candidate.model.spec
-    world = _world(_Key(scenario, architecture))
+    world = _world(_Key(scenario, candidate.model.spec.capacity))
     networks = _Networks(world)
     fingerprints = {
         kind: model.execution.fingerprint() for kind, model in candidate.model.types.items()
@@ -319,7 +334,7 @@ def collect(scenario, candidate, split, trials, pool, workers, *, training=False
     } if training else None
     jobs = [(trial, side) for trial in trials for side in (0, 1)]
     for model in candidate.model.types.values():
-        networks.pointers(model)
+        networks.install(_Setup(), model)
 
     def run(job):
         trial, side = job

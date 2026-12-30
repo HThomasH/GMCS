@@ -46,8 +46,9 @@ on the left imports the one on the right. The package initializer has no imports
 | `rewards` | `Reward(previous, action, successor) -> signal` is the strategy contract. `ScoreDeltaReward` computes the default per-team signal. | → game_state, scoring |
 | `training` | Defines masked observations, two-player episodes and task factories. | Standard library |
 | `erl` | Optional integrated evolutionary reinforcement learning runner. | → training, policies, yaml_io, provenance, NumPy, PyTorch, standard library |
-| `individual.encoding`, `individual.policy` | Encode a detached observation and sample a goal and a legal action, or a maneuver around a scripted base policy. | → actions, contact_policy, goals, individual.maneuvers, observations, policies, squad_policy, tactical_policy, training, erl.model, erl.ppo, NumPy, PyTorch |
-| `individual.native` | Plays matches with `native.c`, a compiled replica of the session, scripted policies and maneuver networks. Selected by `simulator: native`. | → actions, contact_policy, erl.collection, erl.ppo, individual.encoding, individual.maneuvers, individual.matches, individual.policy, information, initialization, reference_navigation, squad_policy, tactical_policy, units, NumPy, PyTorch |
+| `individual.encoding`, `individual.policy` | Encode a detached observation and sample a goal and a legal action, or a maneuver around a scripted base policy. | → actions, contact_policy, goals, individual.command, individual.maneuvers, observations, policies, squad_policy, tactical_policy, training, erl.model, erl.ppo, NumPy, PyTorch |
+| `individual.native` | Plays matches with `native.c`, a compiled replica of the session, scripted policies and maneuver networks. Selected by `simulator: native`. | → actions, contact_policy, erl.collection, erl.ppo, individual.encoding, individual.maneuvers, individual.matches, individual.policy, information, initialization, reference_navigation, squad_policy, tactical_policy, units, individual.command, NumPy, PyTorch |
+| `individual.command` | Decides every action of the units under one commander, from their reports and masks only. The match host builds a hive's commander from its own team through `GameSession.decide_controller`. | → actions, goals, observations, policies, reference_navigation, tactical_policy, training, units |
 | `individual.maneuvers` | Turns a network's short movement choice into one legal step, using the unit's report. | → actions, policies, reference_navigation |
 | `individual.matches` | Trusted host for side-paired game sessions, reference opponents, terrain protocols, contact metrics and trajectory collection. | → individual.encoding, individual.policy, actions, config, contact_policy, initialization, interactions, session, terrain, terrain_generation, units, reference_policies, rewards, scoring, tactical_policy, erl |
 | `individual.opponents` | Build quota-controlled paired pilot opponent schedules. | → erl.collection, erl.opponents, NumPy |
@@ -430,3 +431,7 @@ legal step. Version 8 also accepts frozen networks as opponents and `simulator: 
 `individual.native` then plays training matches in C and returns the same trajectories as
 `individual.matches`. The Python modules stay the reference: a rule change must be made in both,
 and `tests/test_native.py` compares them. See [the profile](individual_tactical_ppo.md).
+
+Profile version 9 uses `command`. One network chooses each unit's action at every tick, for the
+whole team (`hive`) or for one unit at a time (`independent`). The hive's commander holds only the
+detached reports and masks of its own team. See [the hive mind](hive_mind.md).

@@ -9,6 +9,7 @@ from math import fsum, isclose
 import numpy as np
 
 from gmcs.actions import Action, ActionKind
+from gmcs.communication import Controller
 from gmcs.config import Config
 from gmcs.contact_policy import ContactPursuitPolicy
 from gmcs.erl.collection import SPLITS, Trial
@@ -16,9 +17,10 @@ from gmcs.erl.population import Candidate
 from gmcs.erl.ppo import Trajectory
 from gmcs.game_rules import PIVOT_REVISIONS, validate_rules_revision
 from gmcs.individual.encoding import LEGACY_SCHEMA, PIVOT_SCHEMA
-from gmcs.individual.policy import BASES, Agent
+from gmcs.individual.policy import BASES, Agent, Commanded, command, commander
 from gmcs.initialization import initialize_game
 from gmcs.interactions import InteractionStatus
+from gmcs.policies import UnitDecisionInput
 from gmcs.reference_policies import random_legal_policies, rule_based_policies, stationary_policies
 from gmcs.rewards import ScoreDeltaReward
 from gmcs.scoring import EpisodeScoring
@@ -192,11 +194,7 @@ def play(
     scoring = EpisodeScoring.from_initial_state(state)
     initial_score = scoring.scores(state)[side]
     reward = ScoreDeltaReward(scoring)
-    session = GameSession(
-        state, seed=trial.seed, time_step=scenario.config.game.time_step,
-        max_steps=scenario.max_steps, rules_revision=scenario.rules_revision,
-    )
-    agents: dict[int, Agent] = {}
+    agents: dict[int, Agent | Commanded] = {}
     policies, streams = {}, {}
     samples = defaultdict(list)
     lived = Counter()
@@ -217,6 +215,29 @@ def play(
         slots[unit.team_id] += 1
         seed = np.random.SeedSequence(trial.seed, spawn_key=(1 if own else 2, slot))
         streams[uid] = np.random.Generator(np.random.PCG64(seed))
+    hives = {}
+    for team in (0, 1):
+        units = [policies[unit.unit_id] for unit in state.units if unit.team_id == team]
+        if any(isinstance(unit, Commanded) and unit.pooled for unit in units):
+            hives[team] = commander(units), units
+    session = GameSession(
+        state, seed=trial.seed, time_step=scenario.config.game.time_step,
+        max_steps=scenario.max_steps, rules_revision=scenario.rules_revision,
+        controllers=[Controller(team, team) for team in hives],
+        assignments={unit.unit_id: unit.team_id for unit in state.units if unit.team_id in hives},
+    )
+
+    def lead(team, units, leader):
+        """Give a hive the reports and masks of its own team only."""
+        def decide(report, _):
+            active = [r for r in report.unit_reports if r.own_unit.lifecycle == "active"]
+            fallen = tuple(r for r in report.unit_reports if r.own_unit.lifecycle != "active")
+            views = {r.own_unit.unit_id: UnitDecisionInput(
+                r, session.action_mask(r.own_unit.unit_id)) for r in active}
+            return command(leader, units, views, fallen, streams)
+
+        return session.decide_controller(team, decide, streams[units[0].unit_id])
+
     if training:
         for kind, model in candidate.model.types.items():
             for name, head in model.named_children():
@@ -225,14 +246,17 @@ def play(
 
     while session.outcome is None:
         actions = {}
+        for team, (leader, units) in hives.items():
+            actions.update(lead(team, units, leader))
         reports = {}
         for unit in state.units:
             if unit.lifecycle != Lifecycle.ACTIVE:
                 continue
             uid = unit.unit_id
-            actions[uid] = session.decide_unit_action(
-                uid, {unit.unit_type: policies[uid]}, streams[uid],
-            )
+            if unit.team_id not in hives:
+                actions[uid] = session.decide_unit_action(
+                    uid, {unit.unit_type: policies[uid]}, streams[uid],
+                )
             if uid in agents:
                 counts[actions[uid].kind.value] += 1
                 if metrics is not None:

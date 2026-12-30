@@ -17,8 +17,9 @@ The sections before it are the history of earlier experiments. Their "next" step
 - State, observations, policies, rewards, learning and rendering have separate
   owners: see [architecture](docs/architecture.md). Each policy receives its
   authorized detached report. The host alone owns authoritative state.
-- No learned centralized controller is implemented or trained. Scripted
-  controller interfaces and baselines do not establish an architecture comparison.
+- A learned centralized controller exists (`individual.command`), without a full
+  training campaign yet. Scripted controllers and baselines do not establish an
+  architecture comparison.
 - Preserve the current rules and experiment protocol unless a change is explicitly
   approved and documented. Existing working-tree changes and untracked files
   represent substantial ongoing work. Preserve them. Generated runs and
@@ -718,14 +719,14 @@ stopped after two generations.
   within 0.02. Roots 58, 59 and 61 each fail one criterion or more. All opponents were training
   opponents, so generalization is not shown. Root 60 is the reference AI.
 - On 30 December the user restated the goal of the project: compare autonomous units with a system
-  led by a general, an AI that receives the reports of all its units and gives them orders. They
-  asked to build it, train it and check whether it is stronger than independent units. This is the
-  hierarchical mode of `docs/architecture.md`, which so far has only scripted controllers.
-  **Proposal awaiting validation:** the general commands frozen root 60 units and learns by PPO.
-  Every eight ticks it gives each unit one order: free, hold, go to an enemy known to the team,
-  join an ally, or withdraw. It starts by leaving units free. Shots stay with the units and their
-  own masks. Control: root 60 trained further without a general, with the same number of games,
-  opponents and paired seeds. The main result is general against control, four roots each.
+  led by a general, to build and train it, and to check whether it is stronger than independent
+  units. They then rejected a general that gives orders to frozen root 60 units.
+  **Approved:** the general is a hive mind. One AI receives everything its units know and controls
+  every unit at every instant. Units need no ability of their own. This is the direct centralized
+  mode of `docs/architecture.md`. It needs no gameplay rule change.
+  **Design chosen by the implementer, not yet reviewed by the user:** `individual.command`, described
+  in [the hive mind document](docs/hive_mind.md). The control is the same network commanding each
+  unit alone. A full campaign still needs the user's approval.
   In six recorded matches, a unit saw no enemy in 46% of the moments when
   its team saw one (tanks 67%, ships 49%, drones 17%), so shared reports can matter.
 - The user asked for a realistic 3D match viewer for non-technical judges, with real vehicle

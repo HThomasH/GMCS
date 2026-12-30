@@ -1,6 +1,7 @@
 """Separate parameter storage, local goal selection and goal-conditioned execution."""
 
 from dataclasses import dataclass
+from functools import partial
 from hashlib import sha256
 from math import log
 from random import Random
@@ -13,6 +14,7 @@ from gmcs.contact_policy import ContactPursuitPolicy
 from gmcs.erl.model import ActorCritic
 from gmcs.erl.ppo import Step
 from gmcs.goals import Goal
+from gmcs.individual.command import Commander, command_width, order_count
 from gmcs.individual.encoding import (
     KINDS,
     LEGACY_SCHEMA,
@@ -47,12 +49,14 @@ class Architecture:
     rule_exploration: float = 0.0
     # Longest time a tactical_maneuvers choice lasts.
     maneuver_ticks: int = 0
-    # Scripted policy a tactical_maneuvers network follows by default.
+    # Scripted policy a tactical_maneuvers or command network follows by default.
     base_policy: str = "tactical"
+    # Units one command network decides for: its whole team (hive) or one (independent).
+    command: str = ""
 
     def __post_init__(self):
         if self.execution_mode not in (
-            "goal_conditioned", "goal_free", "rule_residual", "tactical_maneuvers",
+            "goal_conditioned", "goal_free", "rule_residual", "tactical_maneuvers", "command",
         ):
             raise ValueError("Unknown execution mode")
         if self.execution_mode != "goal_conditioned" and self.train_goals:
@@ -67,9 +71,14 @@ class Architecture:
         ):
             raise ValueError("maneuver_ticks must be positive and requires tactical_maneuvers")
         if self.base_policy not in BASES or (
-            self.base_policy != "tactical" and self.execution_mode != "tactical_maneuvers"
+            self.base_policy != "tactical"
+            and self.execution_mode not in ("tactical_maneuvers", "command")
         ):
-            raise ValueError("base_policy must be tactical, or squad with tactical_maneuvers")
+            raise ValueError("base_policy must be tactical, or squad with maneuvers or commands")
+        if self.command not in (
+            ("hive", "independent") if self.execution_mode == "command" else ("",)
+        ):
+            raise ValueError("command must be hive or independent and requires command execution")
         for size in (self.capacity, self.goal_hidden, self.execution_hidden):
             if type(size) is not int or size < 1:
                 raise ValueError("Policy dimensions must be positive integers")
@@ -86,7 +95,7 @@ class Architecture:
 
     @property
     def starts_from_rule(self) -> bool:
-        return self.execution_mode in ("rule_residual", "tactical_maneuvers")
+        return self.execution_mode in ("rule_residual", "tactical_maneuvers", "command")
 
 
 class ResidualActorCritic(ActorCritic):
@@ -146,12 +155,15 @@ class UnitModel(nn.Module):
         self.rule_exploration = spec.rule_exploration
         self.maneuver_ticks = spec.maneuver_ticks
         self.base_policy = spec.base_policy
+        self.command = spec.command
         inputs = width(spec.capacity, self.policy_schema)
+        execution = (inputs + 3, len(MANEUVERS) if spec.execution_mode == "tactical_maneuvers"
+                     else execution_width(spec.capacity, self.policy_schema))
+        if spec.execution_mode == "command":
+            execution = command_width(spec.capacity), order_count(spec.capacity)
         for name, enabled, inputs, outputs, hidden in (
             ("goal", spec.train_goals, inputs, 11 + spec.capacity, spec.goal_hidden),
-            ("execution", spec.train_execution, inputs + 3,
-             len(MANEUVERS) if spec.execution_mode == "tactical_maneuvers"
-             else execution_width(spec.capacity, self.policy_schema), spec.execution_hidden),
+            ("execution", spec.train_execution, *execution, spec.execution_hidden),
         ):
             train = enabled and kind in spec.train_types
             seed, shared_seed = rng.getrandbits(63), frozen.getrandbits(63)
@@ -169,7 +181,7 @@ class Roster(nn.Module):
 
     def __init__(self, spec: Architecture, seed: int, frozen_seed: int, catalog=None):
         super().__init__()
-        if spec.execution_mode == "tactical_maneuvers" and catalog is None:
+        if spec.execution_mode in ("tactical_maneuvers", "command") and catalog is None:
             raise ValueError("The tactical policy requires the public unit catalog")
         self.catalog = None if catalog is None else dict(catalog)
         rng, frozen = Random(seed), Random(frozen_seed)
@@ -185,7 +197,9 @@ class Roster(nn.Module):
                 digest.update(head.fingerprint().encode())
         return digest.hexdigest()
 
-    def agent(self, kind: str, unit_id: int) -> "Agent":
+    def agent(self, kind: str, unit_id: int) -> "Agent | Commanded":
+        if self.execution_mode == "command":
+            return Commanded(self, kind, unit_id)
         return Agent(self.types[kind], unit_id, self.catalog)
 
 
@@ -279,3 +293,45 @@ class Agent:
         if self.model.execution_mode == "tactical_maneuvers":
             return self.maneuver_step(decision, rng)
         return self.execute(decision, rng)
+
+
+class Commanded:
+    """One unit of a command network. It has no behavior of its own.
+
+    The match host pools the units of a hive under one commander. An independent
+    unit keeps a commander that only ever receives its own report.
+    """
+
+    def __init__(self, roster: Roster, kind: str, unit_id: int):
+        self.roster, self.model, self.unit_id = roster, roster.types[kind], unit_id
+        self.rule = BASES[roster.spec.base_policy](roster.catalog)
+        self.last: dict[str, Step] = {}
+        self.commander = None if self.pooled else commander([self])
+
+    @property
+    def pooled(self) -> bool:
+        return self.model.command == "hive"
+
+    def decide(self, inputs: UnitDecisionInput, rng: Generator, *, autonomous: bool) -> Action:
+        if self.commander is None or not autonomous or inputs.report.goal is not None:
+            raise ValueError("A hive decides for its whole team at once")
+        return command(self.commander, [self], {self.unit_id: inputs}, (), {self.unit_id: rng})[
+            self.unit_id]
+
+
+def commander(units: list[Commanded]) -> Commander:
+    """Put units of one network under the same command for one episode."""
+    roster = units[0].roster
+    if any(unit.roster is not roster for unit in units):
+        raise ValueError("A commander uses a single network")
+    networks = {kind: partial(sample, model.execution) for kind, model in roster.types.items()}
+    return Commander(networks, {unit.unit_id: unit.rule for unit in units},
+                     roster.spec.rule_exploration, roster.spec.capacity)
+
+
+def command(leader: Commander, units: list[Commanded], views, fallen, streams):
+    """Decide for every active unit and keep each recorded choice for training."""
+    actions, steps = leader.decide(views, fallen, streams)
+    for unit in units:
+        unit.last = {"execution": steps[unit.unit_id]} if unit.unit_id in steps else {}
+    return actions

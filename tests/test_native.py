@@ -49,14 +49,7 @@ def both(experiment, candidate, trials, pool, **options):
             collect(replace(scenario, native=True), candidate, "train", trials, pool, 2, **options))
 
 
-@pytest.mark.parametrize(("opponent", "seed"), (
-    ("squad", 101), ("tactical", 102), ("pursuit", 103), ("network", 104),
-))
-def test_matches_are_identical(setting, opponent, seed):
-    experiment, pool = setting
-    candidate = roster(experiment, "squad", seed)
-    python, native = both(experiment, candidate, [Trial(seed, f"fixed/{opponent}")], pool,
-                          training=True)
+def compare(python, native):
     assert len(python) == len(native) == 2
     for expected, match in zip(python, native, strict=True):
         for name in ("opponent", "side", "layout", "score", "rewards", "actions", "metrics"):
@@ -72,6 +65,41 @@ def test_matches_are_identical(setting, opponent, seed):
             assert (arrays.features == features).all()
             np.testing.assert_allclose(arrays.log_probs, [s.log_prob for s in steps], atol=1e-5)
             np.testing.assert_allclose(arrays.values, [s.value for s in steps], atol=1e-5)
+
+
+@pytest.mark.parametrize(("opponent", "seed"), (
+    ("squad", 101), ("tactical", 102), ("pursuit", 103), ("network", 104),
+))
+def test_matches_are_identical(setting, opponent, seed):
+    experiment, pool = setting
+    candidate = roster(experiment, "squad", seed)
+    python, native = both(experiment, candidate, [Trial(seed, f"fixed/{opponent}")], pool,
+                          training=True)
+    compare(python, native)
+
+
+@pytest.fixture(scope="module")
+def leaders(setting):
+    """A hive and independent units, both with random weights, so that they try every order."""
+    experiment, pool = setting
+    result = {}
+    for command in ("hive", "independent"):
+        architecture = replace(
+            experiment.architecture, execution_mode="command", command=command,
+            maneuver_ticks=0, base_policy="squad", rule_exploration=0.3)
+        result[command] = roster(replace(experiment, architecture=architecture), "squad", 11, 0.2)
+    return result, {**pool, **{f"fixed/{k}": v.model.agent for k, v in result.items()}}
+
+
+@pytest.mark.parametrize(("command", "opponent", "seed"), (
+    ("hive", "squad", 201), ("hive", "independent", 202), ("hive", "hive", 203),
+    ("independent", "network", 204), ("independent", "hive", 205),
+))
+def test_command_matches_are_identical(setting, leaders, command, opponent, seed):
+    experiment, _ = setting
+    candidates, pool = leaders
+    compare(*both(experiment, candidates[command], [Trial(seed, f"fixed/{opponent}")], pool,
+                  training=True))
 
 
 def test_array_trajectories_give_the_same_update(setting):

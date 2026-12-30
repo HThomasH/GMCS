@@ -172,8 +172,9 @@ def test_individual_policies_cannot_import_match_or_session_internals():
         "gmcs.movement", "gmcs.reference_navigation", "gmcs.squad_policy", "gmcs.tactical_policy",
         "gmcs.training",
         "gmcs.erl.model", "gmcs.erl.ppo", "gmcs.individual.encoding", "gmcs.individual.maneuvers",
+        "gmcs.individual.command", "gmcs.terrain", "gmcs.units",
     }
-    for module in ("encoding", "maneuvers", "policy"):
+    for module in ("command", "encoding", "maneuvers", "policy"):
         for node in ast.walk(ast.parse((package / f"{module}.py").read_text(encoding="utf-8"))):
             if isinstance(node, ast.ImportFrom):
                 assert node.level == 0
