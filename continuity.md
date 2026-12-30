@@ -717,6 +717,17 @@ stopped after two generations.
   20 and 21. It beats its base (+0.19), all ten networks, and stays level with it against pursuit
   within 0.02. Roots 58, 59 and 61 each fail one criterion or more. All opponents were training
   opponents, so generalization is not shown. Root 60 is the reference AI.
+- On 30 December the user restated the goal of the project: compare autonomous units with a system
+  led by a general, an AI that receives the reports of all its units and gives them orders. They
+  asked to build it, train it and check whether it is stronger than independent units. This is the
+  hierarchical mode of `docs/architecture.md`, which so far has only scripted controllers.
+  **Proposal awaiting validation:** the general commands frozen root 60 units and learns by PPO.
+  Every eight ticks it gives each unit one order: free, hold, go to an enemy known to the team,
+  join an ally, or withdraw. It starts by leaving units free. Shots stay with the units and their
+  own masks. Control: root 60 trained further without a general, with the same number of games,
+  opponents and paired seeds. The main result is general against control, four roots each.
+  In six recorded matches, a unit saw no enemy in 46% of the moments when
+  its team saw one (tanks 67%, ships 49%, drones 17%), so shared reports can matter.
 - The user asked for a realistic 3D match viewer for non-technical judges, with real vehicle
   models, real-time action and few slow motions. The prototype is in `prototypes/viewer3d/`. Its
   assets and pages are outside source control and were sent to the user. The 2D viewer stays.
