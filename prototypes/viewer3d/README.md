@@ -18,6 +18,18 @@ The director knows the whole match, so it plans the edit before the first pictur
 
 When two fights far apart peak together, it shows the more important one.
 
+## Free camera
+
+Drag to look around and scroll to zoom. Moving with the keyboard also leaves the automatic camera.
+
+| Move | AZERTY | QWERTY |
+| --- | --- | --- |
+| Forward, left, back, right | Z, Q, S, D | W, A, S, D |
+| Up, down | E, A | E, Q |
+| Faster | Shift | Shift |
+
+The keys are read by their place on the keyboard, so no setting is needed. Health bars always have the color of their team.
+
 ## What is real and what is decoration
 
 - Positions, health, shots, damage, fields of view and AI choices come from the recorded match.
