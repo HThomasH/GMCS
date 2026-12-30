@@ -22,7 +22,7 @@
 enum { TANK, SHIP, DRONE };
 enum { IDLE, MOVE, ATTACK, PIVOT };
 enum { EXPLORE, ENGAGE, SEARCH, CUE };
-enum { PURSUIT, TACTICAL, SQUAD, NETWORK, INDEPENDENT, HIVE };
+enum { PURSUIT, TACTICAL, SQUAD, NETWORK, INDEPENDENT, CENTRALIZED };
 enum { RULE, HOLD, TOWARD }; /* then one entry per enemy, move and turn */
 enum { FOLLOW, WAIT, ADVANCE, REGROUP, APPROACH, RETREAT };
 
@@ -938,7 +938,7 @@ static Act command(Game *g, const View *views, const int *played, const Setup *s
     const View *v = &views[id];
     const Unit *u = &g->unit[id];
     Mind *mind = &g->mind[id];
-    int capacity = setup->capacity, pooled = setup->policy == HIVE, s = w->size, turn = u->region ? 0 : 4, sign = turn ? -1 : 1;
+    int capacity = setup->capacity, pooled = setup->policy == CENTRALIZED, s = w->size, turn = u->region ? 0 : 4, sign = turn ? -1 : 1;
     int row = u->cell / s, col = u->cell % s, k = 0;
     double size = s, ordered[UNITS] = {0};
     Known enemies[UNITS], allies[UNITS];

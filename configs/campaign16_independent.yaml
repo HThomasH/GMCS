@@ -51,7 +51,7 @@ trained_opponents:
   ai57:
     checkpoint: ../runs/squad-ppo-long/ia-entrainees/seed-57-generation-2400.pt
     sha256: 08a6d8d7f258cf31775b13c728400fb28a9ad82d44c5453ca571917efb8ad0a5
-max_steps: 506
+max_steps: 1020
 goal_hidden: 24
 train_goals: false
 train_execution: true

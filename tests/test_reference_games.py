@@ -27,7 +27,7 @@ KINDS, CAPACITY, HIDDEN = tuple(UnitType), 8, 16
 NETWORKS = {
     "maneuvers": ("tactical_maneuvers", "squad", "tactical_maneuvers", 0.05, 8),
     "maneuvers-tactical": ("tactical_maneuvers", "tactical", "tactical_maneuvers", 0.05, 8),
-    "hive": ("hive", "squad", "command", 0.3, 0),
+    "centralized": ("centralized", "squad", "command", 0.3, 0),
     "independent": ("independent", "squad", "command", 0.3, 0),
 }
 

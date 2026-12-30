@@ -1,9 +1,11 @@
-# Campaign of docs/centralized_control.md. Control: the same network commands each unit alone.
+# Campaign of docs/centralized_control.md. One network commands the whole team
+# from the reports of all its units.
+# campaign8_independent.yaml differs only in its command field.
 version: 9
 game_revision: 11
 policy_schema: 2
 execution_mode: command
-command: independent
+command: centralized
 base_policy: squad
 simulator: native
 rule_exploration: 0.05
@@ -49,7 +51,7 @@ trained_opponents:
   ai57:
     checkpoint: ../runs/squad-ppo-long/ia-entrainees/seed-57-generation-2400.pt
     sha256: 08a6d8d7f258cf31775b13c728400fb28a9ad82d44c5453ca571917efb8ad0a5
-max_steps: 360
+max_steps: 720
 goal_hidden: 24
 train_goals: false
 train_execution: true

@@ -1,7 +1,7 @@
-"""Decide whether hives or independent teams are stronger.
+"""Decide whether centralized control or independent units are stronger.
 
-The rule is in docs/centralized_control.md. Hives are the networks under centralized control.
-Every hive plays every independent network, then both kinds play the same outside opponents.
+The rule is in docs/centralized_control.md. Every centralized network plays every independent
+network, then both kinds play the same outside opponents.
 This script never trains and never selects a network.
 """
 
@@ -34,12 +34,13 @@ def interval(center, error, freedom):
 def decide(duels, panel):
     """Apply the rule. Networks are the sample, since games of one network are not independent.
 
-    `duels[h][i]` holds the mean score of hive h against independent network i, from each seat.
-    `panel[k]` is the mean score of hive k minus independent network k, on the same games.
+    `duels[h][i]` holds the mean score of centralized network h against independent network i,
+    from each seat. `panel[k]` is the mean score of centralized network k minus independent
+    network k, on the same games.
     """
     count = len(panel)
     if count < 2 or len(duels) != count or any(len(row) != count for row in duels):
-        raise ValueError("Expected the same number of hives and independent networks, two or more")
+        raise ValueError("Expected the same number of networks for both systems, two or more")
     means = [[fmean(cell) for cell in row] for row in duels]
     rows, columns = [fmean(row) for row in means], [fmean(col) for col in zip(*means)]
     duel, outside = fmean(rows), fmean(panel)
@@ -48,7 +49,7 @@ def decide(duels, panel):
     outside_range = interval(outside, sqrt(variance(panel) / count), count - 1)
     verdict = "undecided"
     if duel_range[0] > 0 and min(seats) > 0 and outside_range[1] >= 0:
-        verdict = "hive"
+        verdict = "centralized"
     elif duel_range[1] < 0 and max(seats) < 0 and outside_range[0] <= 0:
         verdict = "independent"
     return {"verdict": verdict, "duels": duel, "duels_95": duel_range, "duels_by_seat": seats,
@@ -72,39 +73,39 @@ def play(config, network, others, fixture_set, games):
     return result
 
 
-def compare(config, hives, independents, unseen, *, fixture_set, games, workers):
+def compare(config, centralized, independent, unseen, *, fixture_set, games, workers):
     outside = {**dict.fromkeys(SCRIPTED), **unseen}
-    rivals = {f"independent-{i}": path for i, path in enumerate(independents)}
+    rivals = {f"independent-{i}": path for i, path in enumerate(independent)}
     known = {sha256(path.read_bytes()).hexdigest() for path in load(config).inputs.values()}
     if any(sha256(path.read_bytes()).hexdigest() in known for path in unseen.values()):
         raise ValueError("An outside network was already used in training")
-    jobs = [(config, path, {**rivals, **outside}, fixture_set, games) for path in hives]
-    jobs += [(config, path, outside, fixture_set, games) for path in independents]
+    jobs = [(config, path, {**rivals, **outside}, fixture_set, games) for path in centralized]
+    jobs += [(config, path, outside, fixture_set, games) for path in independent]
     if workers == 1:
         results = [play(*job) for job in jobs]
     else:
         with ProcessPoolExecutor(workers) as pool:
             results = list(pool.map(play, *zip(*jobs)))
-    first, second = results[:len(hives)], results[len(hives):]
+    first, second = results[:len(centralized)], results[len(centralized):]
     duels = [[row[name] for name in rivals] for row in first]
     scores = [[fmean(fmean(row[name]) for name in outside) for row in rows]
               for rows in (first, second)]
     return {
         **decide(duels, [a - b for a, b in zip(*scores, strict=True)]),
         "fixture_set": fixture_set, "scenarios": games, "duel_scores": duels,
-        "outside_scores": {"hive": [{n: row[n] for n in outside} for row in first],
+        "outside_scores": {"centralized": [{n: row[n] for n in outside} for row in first],
                            "independent": second},
         "sha256": {str(path): sha256(path.read_bytes()).hexdigest()
-                   for path in (*hives, *independents, *unseen.values())},
+                   for path in (*centralized, *independent, *unseen.values())},
     }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", type=Path)
-    parser.add_argument("--hives", nargs="+", type=Path, required=True)
-    parser.add_argument("--independents", nargs="+", type=Path, required=True,
-                        help="Same number and order of training seeds as the hives")
+    parser.add_argument("--centralized", nargs="+", type=Path, required=True)
+    parser.add_argument("--independent", nargs="+", type=Path, required=True,
+                        help="Same number and order of training seeds as the centralized networks")
     parser.add_argument("--unseen", nargs="*", default=[], metavar="NAME=CHECKPOINT")
     parser.add_argument("--fixture-set", type=int, required=True)
     parser.add_argument("--games", type=int, default=100, help="Scenarios per pair of teams")
@@ -114,7 +115,7 @@ def main():
     if args.output.exists():
         raise FileExistsError(args.output)
     unseen = {name: Path(path) for name, path in (item.split("=", 1) for item in args.unseen)}
-    report = compare(args.config, args.hives, args.independents, unseen,
+    report = compare(args.config, args.centralized, args.independent, unseen,
                      fixture_set=args.fixture_set, games=args.games, workers=args.workers)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

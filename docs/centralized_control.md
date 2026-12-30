@@ -4,15 +4,14 @@ The project compares autonomous units with a team led by one AI. This is
 centralized control: that AI receives everything its units know and chooses every action of every unit
 at every tick. There is no third, hierarchical system.
 
-The code, the profile names and the results still use the earlier name, `hive`. They will be renamed
-once the current campaign is finished, because its networks are saved with that name.
+Its first name was `hive`. Networks saved under that name still load.
 
 ## Two systems, one difference
 
 Both systems are played by [the simulator](architecture.md#the-simulator), with configuration
 version 9.
 
-| | Centralized (`command: hive`) | Independent (`command: independent`) |
+| | Centralized (`command: centralized`) | Independent (`command: independent`) |
 | --- | --- | --- |
 | Who decides | One commander for the team | One commander per unit |
 | Known enemies | Seen by any unit of the team | Seen by the unit itself |
@@ -43,7 +42,7 @@ is rewarded for itself.
 
 ## Pilot
 
-Fixed before the runs. `configs/hive_pilot.yaml` and `configs/hive_pilot_independent.yaml`, seeds 901
+Fixed before the runs. `configs/pilot8_centralized.yaml` and `configs/pilot8_independent.yaml`, seeds 901
 and 902, 240 generations of 32 games. Development evaluation on fixture set 1 of these seeds, with
 200 fixtures from both seats against the squad, tactical and pursuit policies and against networks
 45, 56 and 57. The pilot only checks that learning works, meaning a gain over the squad rules beyond
@@ -72,13 +71,14 @@ this does not show that centralized control is stronger.
 
 ## Campaign
 
-**Status:** approved by the user and launched on 30 December 2026. The rule below was fixed before any
-run. No result yet.
+**Status:** launched on 30 December 2026, stopped the same day after about 1,000 generations of the
+first four runs, then restarted from zero at the user's request with games of 720 ticks (6 minutes) instead of 360. No network
+of the stopped runs was evaluated. The rule below was fixed before any run. No result yet.
 
 **Question:** with the same training, is a team under centralized control stronger than independent units?
 
-- **Training.** `configs/hive_campaign.yaml` and `configs/hive_campaign_independent.yaml` differ only
-  in `command`. They are the pilot profiles with 2,400 generations instead of 240: 153,600 games per
+- **Training.** `configs/campaign8_centralized.yaml` and `configs/campaign8_independent.yaml` differ only
+  in `command`. They are the pilot profiles with 720 ticks instead of 360 and 2,400 generations instead of 240: 153,600 games per
   network. The final network counts. No earlier version is picked.
 - **Networks.** Eight per system, seeds 1001 to 1008. Both systems share each seed, so each pair
   starts from the same weights and training scenarios.
@@ -87,7 +87,7 @@ run. No result yet.
   and pursuit policies and networks 58 to 61, which take no part in this training. Network 60 is
   the current reference.
 
-Fixture set 1 of evaluation seed 1000 is used, by `scripts/compare_hive.py`.
+Fixture set 1 of evaluation seed 1000 is used, by `scripts/compare_systems.py`.
 
 ### Decision rule
 
@@ -117,8 +117,8 @@ tactical policy by 0.17. A gap below 0.05 would probably stay undecided.
 - Generations 600, 1,200 and 1,800 are also measured. If either system still gains more than 0.03
   between the last two measures, the result only holds for this training length.
 - Everything is measured on one map, with these teams and this menu of orders.
-- The 360-tick limit is short for trained networks. In 24 games between networks 56, 60 and 61, the winner
-  at 360 ticks differed from the winner at 3,000 ticks in 12% of the games.
+- Games can still be cut by the clock. In 24 games between networks 56, 60 and 61, the winner differed from
+  the winner at 3,000 ticks in 12% of the games at 360 ticks and in 4% at 720 ticks.
 - The central commander receives its information instantly and without loss.
 
 ### Cost

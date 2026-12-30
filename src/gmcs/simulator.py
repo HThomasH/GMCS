@@ -29,7 +29,7 @@ FLAGS = ("-O3", "-march=native", "-ffp-contract=off", "-shared", "-fPIC")
 RULES_REVISION = 11
 # Controllers of one unit, in the order of the C enumeration.
 SCRIPTED = ("pursuit", "tactical", "squad")
-CONTROLLERS = (*SCRIPTED, "tactical_maneuvers", "independent", "hive")
+CONTROLLERS = (*SCRIPTED, "tactical_maneuvers", "independent", "centralized")
 # Choices of a tactical_maneuvers network.
 MANEUVERS = ("follow", "wait", "advance", "regroup", "approach", "retreat")
 # Choices of a command network: follow the squad rules, hold, engage one known enemy per

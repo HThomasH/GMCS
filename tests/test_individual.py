@@ -43,7 +43,7 @@ def script(name):
     return module
 
 
-evaluation, comparison = script("evaluate_rule_residual"), script("compare_hive")
+evaluation, comparison = script("evaluate_rule_residual"), script("compare_systems")
 torch.set_num_threads(1)
 
 
@@ -88,7 +88,7 @@ def varied(folder, frozen, name="varied.yaml", **changes):
 
 
 def commanded(folder, frozen, command, **changes):
-    return write_config(folder / f"{command}.yaml", CONFIGS / "hive_pilot.yaml", **{
+    return write_config(folder / f"{command}.yaml", CONFIGS / "pilot8_centralized.yaml", **{
         "command": command, "trained_opponents": {"past": entry(frozen[0])}, **changes,
         "erl": {"rollout_episodes": 8, **changes.get("erl", {})},
     })
@@ -138,7 +138,7 @@ def test_choices_collect_every_reward_until_the_next_one(experiment):
             assert total == pytest.approx(match.score)
 
 
-@pytest.mark.parametrize("command", ("hive", "independent"))
+@pytest.mark.parametrize("command", ("centralized", "independent"))
 def test_a_commanded_unit_chooses_at_every_tick(tmp_path, frozen, command):
     experiment = load(commanded(tmp_path, frozen, command, max_steps=60))
     candidate = initial(experiment.settings, experiment.architecture).population[0]
@@ -233,7 +233,7 @@ def test_each_block_mixes_every_family(tmp_path, frozen):
         varied_mix_v2(settings, pool, Stream.ROLLOUT, 1, 8)
 
 
-@pytest.mark.parametrize("kind", ("tactical", "squad", "hive", "independent"))
+@pytest.mark.parametrize("kind", ("tactical", "squad", "centralized", "independent"))
 def test_runs_resume_identically_and_can_become_opponents(tmp_path, frozen, kind):
     budget = {"erl": {"generations": 2}}
     if kind == "tactical":
@@ -252,7 +252,8 @@ def test_runs_resume_identically_and_can_become_opponents(tmp_path, frozen, kind
     experiment = load(config)
     brain = trained_opponent(experiment, tmp_path / "a" / "generation-2.pt")(UnitType.SHIP)
     assert brain.base == ("tactical" if kind == "tactical" else "squad")
-    assert brain.controller == (kind if kind in ("hive", "independent") else "tactical_maneuvers")
+    commands = ("centralized", "independent")
+    assert brain.controller == (kind if kind in commands else "tactical_maneuvers")
     # Exported networks can be reloaded one by one, into the same settings only.
     target = Roster(experiment.architecture, 1, 2).types["tank"]
     restore_head(tmp_path / "a" / "tank-execution.pt", target, "execution")
@@ -369,24 +370,26 @@ def test_long_profile_only_changes_the_number_of_generations(experiment):
 
 
 @pytest.mark.parametrize("profile", (
-    ("hive_pilot", "hive_pilot_independent"), ("hive_campaign", "hive_campaign_independent"),
+    ("pilot8_centralized", "pilot8_independent"),
+    ("campaign8_centralized", "campaign8_independent"),
     ("campaign16_centralized", "campaign16_independent"),
 ))
-def test_a_hive_profile_and_its_control_differ_only_in_command(monkeypatch, profile):
+def test_a_centralized_profile_and_its_control_differ_only_in_command(monkeypatch, profile):
     # The frozen opponents are generated files outside source control.
     monkeypatch.setattr("gmcs.individual.experiment._trained_opponents", lambda *_: {})
-    hive, alone = (load(CONFIGS / f"{name}.yaml") for name in profile)
-    assert (hive.architecture.command, alone.architecture.command) == ("hive", "independent")
-    assert replace(hive.architecture, command="independent") == alone.architecture
-    assert hive.settings == alone.settings
-    networks = [Roster(e.architecture, 3, 4) for e in (hive, alone)]
+    central, alone = (load(CONFIGS / f"{name}.yaml") for name in profile)
+    commands = central.architecture.command, alone.architecture.command
+    assert commands == ("centralized", "independent")
+    assert replace(central.architecture, command="independent") == alone.architecture
+    assert central.settings == alone.settings
+    networks = [Roster(e.architecture, 3, 4) for e in (central, alone)]
     assert networks[0].fingerprint() == networks[1].fingerprint()
 
 
 def test_the_step_to_16_units_keeps_the_density_and_the_training(monkeypatch):
     monkeypatch.setattr("gmcs.individual.experiment._trained_opponents", lambda *_: {})
     small, large = (load(CONFIGS / f"{name}.yaml")
-                    for name in ("hive_campaign", "campaign16_centralized"))
+                    for name in ("campaign8_centralized", "campaign16_centralized"))
     first, second = small.scenario, large.scenario
     assert second.composition == {kind: 2 * n for kind, n in first.composition.items()}
     assert second.specs == first.specs and large.settings == small.settings
@@ -399,13 +402,14 @@ def test_the_step_to_16_units_keeps_the_density_and_the_training(monkeypatch):
     assert ratio == pytest.approx(second.terrain.size / first.terrain.size, rel=0.01)
 
 
-@pytest.mark.parametrize("command", ("", "hive", "independent"))
+@pytest.mark.parametrize("command", ("", "centralized", "independent"))
 def test_a_network_for_8_units_can_oppose_a_team_of_16(tmp_path, frozen, command):
     path = frozen[0]
     if command:
         run(commanded(tmp_path, frozen, command), tmp_path / "small", seed=1)
         path = tmp_path / "small" / "generation-1.pt"
-    large = load(commanded(tmp_path, frozen, "hive", trained_opponents={"small": entry(path)},
+    trained = {"small": entry(path)}
+    large = load(commanded(tmp_path, frozen, "centralized", trained_opponents=trained,
                            game_config=str(CONFIGS / "fixed_game_45.yaml"), max_steps=60,
                            unit_config=str(CONFIGS / "units_rev10_16.yaml"),
                            training_map=str(CONFIGS / "les_trois_passes_45.yaml")))
@@ -417,12 +421,24 @@ def test_a_network_for_8_units_can_oppose_a_team_of_16(tmp_path, frozen, command
     assert len(matches) == 2 and all(len(m.trajectories) == 16 for m in matches)
 
 
+def test_networks_saved_under_the_first_name_of_centralized_control_still_play(tmp_path, frozen):
+    config = commanded(tmp_path, frozen, "centralized")
+    run(config, tmp_path / "run", seed=1)
+    path = tmp_path / "run" / "generation-1.pt"
+    checkpoint = torch.load(path, weights_only=True)
+    assert checkpoint["protocol"]["architecture"]["command"] == "centralized"
+    checkpoint["protocol"]["architecture"]["command"] = "hive"
+    torch.save(checkpoint, tmp_path / "old.pt")
+    brain = trained_opponent(load(config), tmp_path / "old.pt")(UnitType.TANK)
+    assert brain.controller == "centralized"
+
+
 def test_the_comparison_rule_needs_a_gap_larger_than_the_spread_between_networks():
-    # Worked example: three hives win their duels by 0.10, 0.12 and 0.14 on average, from both
-    # seats, and are level on outside opponents.
+    # Worked example: three centralized networks win their duels by 0.10, 0.12 and 0.14 on average,
+    # from both seats, and are level on outside opponents.
     duels = [[[gain, gain]] * 3 for gain in (0.10, 0.12, 0.14)]
     result = comparison.decide(duels, [0.01, 0.0, -0.01])
-    assert result["verdict"] == "hive" and result["duels"] == pytest.approx(0.12)
+    assert result["verdict"] == "centralized" and result["duels"] == pytest.approx(0.12)
     error = 0.02 / 3 ** 0.5
     assert result["duels_95"] == pytest.approx([0.12 - 4.303 * error, 0.12 + 4.303 * error])
     lost = [[[-a, -b] for a, b in row] for row in duels]
@@ -437,16 +453,17 @@ def test_the_comparison_rule_needs_a_gap_larger_than_the_spread_between_networks
         comparison.decide(duels[:2], [0.0, 0.0, 0.0])
 
 
-def test_trained_hives_and_independent_teams_can_be_compared(tmp_path, frozen):
+def test_trained_centralized_and_independent_teams_can_be_compared(tmp_path, frozen):
     networks = []
-    for command in ("hive", "independent"):
+    for command in ("centralized", "independent"):
         config = commanded(tmp_path, frozen, command)
         for seed in (1, 2):
             run(config, tmp_path / f"{command}-{seed}", seed=seed)
             networks.append(tmp_path / f"{command}-{seed}" / "generation-1.pt")
     options = {"fixture_set": 1, "games": 2, "workers": 1}
     report = comparison.compare(config, networks[:2], networks[2:], {"new": frozen[1]}, **options)
-    assert set(report["outside_scores"]["hive"][0]) == {"squad", "tactical", "pursuit", "new"}
+    scores = report["outside_scores"]["centralized"][0]
+    assert set(scores) == {"squad", "tactical", "pursuit", "new"}
     assert [len(row) for row in report["duel_scores"]] == [2, 2]
     with pytest.raises(ValueError, match="already used"):
         comparison.compare(config, networks[:2], networks[2:], {"new": frozen[0]}, **options)

@@ -1,10 +1,10 @@
 # Pilot. One network commands the whole team from the reports of all its units.
-# hive_pilot_independent.yaml differs only in its command field.
+# pilot8_independent.yaml differs only in its command field.
 version: 9
 game_revision: 11
 policy_schema: 2
 execution_mode: command
-command: hive
+command: centralized
 base_policy: squad
 # Matches are played in C. Needs a C compiler.
 simulator: native

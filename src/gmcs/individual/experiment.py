@@ -151,7 +151,9 @@ def trained_opponent(experiment, path: Path):
     """
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     saved = checkpoint["population"][0]
-    architecture = checkpoint["protocol"]["architecture"]
+    architecture = dict(checkpoint["protocol"]["architecture"])
+    if architecture.get("command") == "hive":  # The first name of centralized control.
+        architecture["command"] = "centralized"
     spec = replace(experiment.architecture, capacity=architecture["capacity"],
                    command=architecture.get("command", ""),
                    base_policy=architecture.get("base_policy", "tactical")) if (

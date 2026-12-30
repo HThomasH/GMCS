@@ -783,3 +783,12 @@ stopped after two generations.
   **Proposed, awaiting approval:** [From 8 to 64 units a team](docs/scaling.md). Same density and same 4-2-2
   groups, but several starting groups, maps with real passes and inlets, and limits of 360, 720, 1,080
   and 1,440 ticks. The two `campaign16` profiles still hold the first version: do not launch them.
+- On 30 December the user approved the starting groups and the rest of the scaling proposal, except the maps: they
+  want more mountain chains, which commit units to an area for longer, and like the archipelago look.
+  They asked to lengthen the 8-unit games and restart that training, to do the missing work for 32
+  and 64 units, then to speed up training, because a week is too long.
+- **8-unit campaign restarted from zero** with 720 ticks: `configs/campaign8_centralized.yaml` and
+  `campaign8_independent.yaml`, same seeds 1001 to 1008, in `runs/campaign8/`. After a stop, run
+  `runs/campaign8/launch.sh` again: it resumes. When all sixteen runs are done, run
+  `scripts/compare_systems.py` once with fixture set 1. The stopped runs stay in `runs/hive-campaign/`.
+- `hive` is renamed `centralized` in the code, profiles and scripts. Networks saved as `hive` still load.

@@ -34,7 +34,8 @@ class Architecture:
     maneuver_ticks: int = 0
     # Scripted policy the networks follow at first.
     base_policy: str = "tactical"
-    # Units one command network decides for: its whole team (hive) or one (independent).
+    # Units one command network decides for: its whole team (centralized) or one
+    # (independent).
     command: str = ""
 
     def __post_init__(self):
@@ -53,9 +54,10 @@ class Architecture:
         if self.base_policy not in ("tactical", "squad"):
             raise ValueError("base_policy must be tactical or squad")
         if self.command not in (
-            ("hive", "independent") if self.execution_mode == "command" else ("",)
+            ("centralized", "independent") if self.execution_mode == "command" else ("",)
         ):
-            raise ValueError("command must be hive or independent and requires command execution")
+            raise ValueError("command must be centralized or independent and requires "
+                             "command execution")
         for size in (self.capacity, self.goal_hidden, self.execution_hidden):
             if type(size) is not int or size < 1:
                 raise ValueError("Policy dimensions must be positive integers")

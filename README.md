@@ -62,7 +62,7 @@ python -m gmcs.individual configs/individual_rev11_tactical_ppo_long.yaml --seed
 ```
 
 Use `--until 1` to stop after the first generation, and the original command with `--resume` to
-continue. Profiles with a `trained_opponents` section, such as `configs/hive_pilot.yaml`, need the
+continue. Profiles with a `trained_opponents` section, such as `configs/pilot8_centralized.yaml`, need the
 frozen networks listed there. Those checkpoints are not in the repository.
 
 Earlier experiments keep their own documents. Their code was removed with the Python engine and

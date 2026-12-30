@@ -83,8 +83,9 @@ the map and leave room for this: 360, 720, 1,080 and 1,440 ticks, or 3, 6, 9 and
 battle. Networks could still use the clock to protect a lead, so the pilots must report the share of games that
 reach the limit.
 
-With 8 units, 360 ticks is already short for trained networks: in these 24 games the winner would change in 12%. The
-running campaign keeps its limit, fixed before the runs. This is a limit of its result.
+With 8 units, 360 ticks is short for trained networks: in these 24 games the winner would change in 12%. The
+user then asked to lengthen the games with 8 units too. The 8-unit campaign now uses 720 ticks. Larger maps scale
+this limit with their side: 1,020, 1,440 and 2,040 ticks.
 
 ## Proposed design
 

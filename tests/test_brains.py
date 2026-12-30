@@ -105,22 +105,22 @@ def test_a_maneuver_that_needs_an_enemy_is_not_available_without_one():
     assert game.choice(0) != MANEUVERS.index("retreat")
 
 
-@pytest.mark.parametrize("command", ("hive", "independent"))
+@pytest.mark.parametrize("command", ("centralized", "independent"))
 def test_an_order_to_follow_the_rule_gives_the_squad_action(command):
     scene = own(DRONE, attack_cooldown=1), enemy((8, 6))
     assert decide(stubborn(command, RULE), *scene) == decide("squad", *scene)
     assert decide(stubborn(command, HOLD), own(), enemy((8, 6))) == Action.idle()
 
 
-def test_only_a_hive_sends_a_unit_toward_an_enemy_seen_by_another():
+def test_only_centralized_control_sends_a_unit_toward_an_enemy_seen_by_another():
     # The tank looks away. Its drone sees the enemy to the south.
     scene = own(heading=0), enemy((13, 8)), unit(2, 0, (9, 9), DRONE)
     orders = {}
-    for command in ("hive", "independent"):
+    for command in ("centralized", "independent"):
         game = play(*scene, terrain=PLAIN, brains=[stubborn(command, ENGAGE)] * 3)
         assert game.look(0).contacts == ()
         orders[command] = game.decide()[0], game.choice(0)
-    assert orders["hive"] == (Action.move(S), ENGAGE)
+    assert orders["centralized"] == (Action.move(S), ENGAGE)
     # Without a known enemy, the order does not exist.
     assert orders["independent"][1] != ENGAGE
 
@@ -128,12 +128,12 @@ def test_only_a_hive_sends_a_unit_toward_an_enemy_seen_by_another():
 def test_a_shared_sighting_never_allows_a_shot():
     # The enemy is in range of the tank, behind its back. Only the drone sees it.
     scene = own(heading=0), enemy((10, 8)), unit(2, 0, (9, 9), DRONE)
-    game = play(*scene, terrain=PLAIN, brains=[stubborn("hive", ENGAGE)] * 3)
+    game = play(*scene, terrain=PLAIN, brains=[stubborn("centralized", ENGAGE)] * 3)
     actions = game.decide()
     assert actions[0].kind is not ActionKind.ATTACK and actions[2] == Action.attack(1)
 
 
-@pytest.mark.parametrize("controller", ("tactical_maneuvers", "hive", "independent"))
+@pytest.mark.parametrize("controller", ("tactical_maneuvers", "centralized", "independent"))
 def test_a_network_for_smaller_teams_reads_the_nearest_enemies(controller):
     # A network for 2 units meets 3 enemies. The one farthest from its drone comes first in ID
     # order. Its choices must not depend on it, but they depend on the others.
@@ -160,5 +160,5 @@ def test_ordered_directions_are_seen_from_the_side_of_the_unit(cell, ahead):
     first_move, first_turn = ENGAGE + CAPACITY, ENGAGE + CAPACITY + 8
     scene = own(cell=cell, heading=0), enemy((8, 8), health=1, heading=0)
     east = list(Direction).index(E)
-    assert decide(stubborn("hive", first_move + east), *scene) == Action.move(ahead)
-    assert decide(stubborn("hive", first_turn + east), *scene) == Action.pivot(ahead)
+    assert decide(stubborn("centralized", first_move + east), *scene) == Action.move(ahead)
+    assert decide(stubborn("centralized", first_turn + east), *scene) == Action.pivot(ahead)
