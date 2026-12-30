@@ -16,6 +16,7 @@ from gmcs.engine import PivotStatus
 from gmcs.erl.collection import Trial
 from gmcs.erl.population import Candidate
 from gmcs.individual import matches
+from gmcs.individual.command import HOLD, RULE, Commander
 from gmcs.individual.experiment import load, opponents
 from gmcs.individual.maneuvers import MANEUVERS
 from gmcs.individual.policy import Agent, Roster
@@ -25,6 +26,8 @@ from gmcs.session import GameSession
 
 CHOICES = {"en": ("base", "waits", "advances", "regroups", "closes in", "steps back"),
            "fr": ("suit", "attend", "avance", "se regroupe", "s'approche", "recule")}
+ORDERS = {"en": {"hold": "waits", "move": "moves", "pivot": "turns", "idle": "aims"},
+          "fr": {"hold": "attend", "move": "se déplace", "pivot": "se tourne", "idle": "vise"}}
 
 
 class Recorded(GameSession):
@@ -64,7 +67,15 @@ def record(config, checkpoint, seed, opponent, side, language):
     roster.load_state_dict(saved["weights"])
     if roster.fingerprint() != saved["fingerprint"]:
         raise ValueError("The checkpoint does not match its fingerprint")
-    choices, follow = {}, Agent.maneuver_step
+    choices, follow, resolve = {}, Agent.maneuver_step, Commander.resolve
+
+    def spy_order(leader, order, inputs, *rest):
+        action = resolve(leader, order, inputs, *rest)
+        if order != RULE and action.kind is not ActionKind.ATTACK:
+            word = ORDERS[language]["hold" if order == HOLD else action.kind.value]
+            unit_id = str(inputs.report.own_unit.unit_id)
+            choices.setdefault(inputs.report.tick, {})[unit_id] = word
+        return action
 
     def spy(agent, inputs, rng):
         action = follow(agent, inputs, rng)
@@ -76,7 +87,8 @@ def record(config, checkpoint, seed, opponent, side, language):
     if len(MANEUVERS) != len(CHOICES[language]):
         raise ValueError("Every maneuver needs a word")
     with patch.object(matches, "GameSession", Recorded), torch.no_grad(), \
-            patch.object(Agent, "maneuver_step", spy):
+            patch.object(Agent, "maneuver_step", spy), \
+            patch.object(Commander, "resolve", spy_order):
         match = matches.play(experiment.scenario, Candidate(saved["version"], roster), "validation",
                              Trial(seed, opponent), opponents(experiment)[opponent], side)
     session = Recorded.latest
