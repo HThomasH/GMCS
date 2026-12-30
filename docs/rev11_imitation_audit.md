@@ -1,5 +1,8 @@
 # Revision 11 imitation-only audit
 
+> The imitation code, profiles and scripts were removed on 30 December 2026. Commit `5bdcb9d`
+> is the last one that contains them. The results below stay valid.
+
 ## Setup and artifacts
 
 The audit used the revision 11 goal-free profile on Les Trois Passes with

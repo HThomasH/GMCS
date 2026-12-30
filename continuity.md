@@ -727,6 +727,10 @@ stopped after two generations.
   **Design chosen by the implementer, not yet reviewed by the user:** `individual.command`, described
   in [the hive mind document](docs/hive_mind.md). The control is the same network commanding each
   unit alone. A full campaign still needs the user's approval.
+- On 30 December the user approved removing what was left of the imitation experiment: its module,
+  three scripts, two profiles (version 4), the warm start option and its tests. Commit `5bdcb9d` is
+  the last one with them. The result documents stay. `scripts/restore_experiment_source.py` stays
+  too, because it restores any archived run.
   In six recorded matches, a unit saw no enemy in 46% of the moments when
   its team saw one (tanks 67%, ships 49%, drones 17%), so shared reports can matter.
 - The user asked for a realistic 3D match viewer for non-technical judges, with real vehicle

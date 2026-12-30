@@ -75,7 +75,7 @@ python -m pytest
 In Colab, clone into the runtime, change to the checkout directory and
 install `.[learning]` with `%pip install -e '.[learning]'`. Store outputs
 on persistent storage before the runtime disconnects. The
-[imitation guide](docs/individual_imitation.md) has the individual
+[individual learning guide](docs/individual.md) has the individual
 experiment commands. On Windows, use `python` for `python3` if that is
 how your interpreter is installed.
 
@@ -94,15 +94,6 @@ in the reports.
 Open `runs/individual-rev11-imitation-audit/seed-42/pair-1-student-side-1.html`
 in a browser to see the student win. The seat-zero replay is a draw.
 The files contain the full match and require no server.
-
-You can regenerate the seed-42 imitation comparison directly from the
-repository with these commands. This repeats the completed supervised
-audit and its validation games.
-
-```sh
-python scripts/rev11_imitation_prepare.py 42 --output runs/cloud-reproduction
-python scripts/rev11_imitation_evaluate.py 42 --output runs/cloud-reproduction
-```
 
 Restore the exact source and configuration bytes before reusing a
 historical checkpoint or dataset. A checkout can differ from the
@@ -132,7 +123,7 @@ reference for the original artifact.
 - [Current training: protocols, results and compiled simulator](docs/individual_tactical_ppo.md)
 - [Squad policy, the scripted base](docs/squad_policy.md)
 - [Revision 11 imitation audit and proposed budget](docs/rev11_imitation_audit.md)
-- [Imitation configuration and commands](docs/individual_imitation.md)
+- [Imitation protocol, whose code was removed](docs/individual_imitation.md)
 - [Rule-initialized learning and pilot protocol](docs/individual_rule_residual.md)
 - [Revision 10 behavior audit](docs/rev10_pilot_behavior.md)
 - [Repository working instructions](AGENTS.md)

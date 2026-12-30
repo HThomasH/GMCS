@@ -1,5 +1,8 @@
 # Action imitation before individual ERL
 
+> The imitation code, profiles and scripts were removed on 30 December 2026. Commit `5bdcb9d`
+> is the last one that contains them. The results below stay valid.
+
 **Status:** the revision 11 imitation-only comparison is complete, see [its audit](rev11_imitation_audit.md).
 The training pilot described here was not launched. The current direction is
 [PPO from a scripted policy](individual_tactical_ppo.md).

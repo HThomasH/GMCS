@@ -23,8 +23,6 @@ from gmcs.provenance import archive_source, environment
 from gmcs.terrain import TerrainMap
 from gmcs.yaml_io import load_yaml
 
-WARM_FORMAT = "gmcs-action-imitation-v1"
-
 
 @dataclass(frozen=True)
 class Experiment:
@@ -64,9 +62,9 @@ def load(path: Path) -> Experiment:
     data = load_yaml(path)
     if (
         not isinstance(data, dict) or type(data.get("version")) is not int
-        or data["version"] not in (1, 2, 3, 4, 5, 6, 8, 9)
+        or data["version"] not in (1, 2, 3, 5, 6, 8, 9)
     ):
-        raise ValueError("Expected individual experiment version from 1 to 6, 8 or 9")
+        raise ValueError("Expected individual experiment version 1, 2, 3, 5, 6, 8 or 9")
     version = data["version"]
     fields = {
         "version", "game_config", "unit_config", "max_steps", "goal_hidden",
@@ -76,10 +74,8 @@ def load(path: Path) -> Experiment:
         fields.add("training_map")
     if version >= 3:
         fields.update(("game_revision", "policy_schema", "opponent_schedule"))
-    if version >= 4:
-        fields.add("execution_mode")
     if version >= 5:
-        fields.add("rule_exploration")
+        fields.update(("execution_mode", "rule_exploration"))
     if version in (6, 8):
         fields.add("maneuver_ticks")
     if version == 9:
@@ -89,8 +85,6 @@ def load(path: Path) -> Experiment:
     optional = {"opponent_schedule"} if version == 2 else set()
     if fields - set(data) or set(data) - fields - optional:
         raise ValueError(f"Expected individual experiment fields {sorted(fields)}")
-    if version == 4 and (data["execution_mode"] != "goal_free" or data["train_goals"] is not False):
-        raise ValueError("Version 4 requires goal_free execution and train_goals: false")
     if version >= 5:
         mode = {5: "rule_residual", 9: "command"}.get(version, "tactical_maneuvers")
         if data["execution_mode"] != mode or data["train_goals"] is not False:
@@ -104,7 +98,7 @@ def load(path: Path) -> Experiment:
         or data["game_revision"] not in ((10,) if version == 3 else PIVOT_REVISIONS)
         or type(data["policy_schema"]) is not int or data["policy_schema"] != PIVOT_SCHEMA
         or opponent_schedule not in (
-            {3: ("contact_mix_v1",), 4: ("contact_mix_v1", "contact_mix_v2"),
+            {3: ("contact_mix_v1",),
              5: ("contact_mix_v1", "contact_mix_v2", "contact_mix_v3"),
              6: ("tactical_mix_v1",), 8: ("varied_mix_v2", "varied_mix_v3"),
              9: ("varied_mix_v3",)}[version]
@@ -334,23 +328,16 @@ def evaluate_only(config: Path, output: Path, *, device=None, seed=None):
     return report
 
 
-def run(config: Path, output: Path, *, resume=False, until=None, device=None, seed=None,
-        warm_start: Path | None = None):
+def run(config: Path, output: Path, *, resume=False, until=None, device=None, seed=None):
     experiment = load(config)
     settings = _settings(experiment, device, seed)
     spec = experiment.architecture
     metadata = _metadata(experiment)
-    inputs = dict(experiment.inputs)
-    initializer = partial(initial, settings, spec, experiment.scenario.specs)
-    if warm_start is not None:
-        metadata["warm_start_sha256"] = sha256(warm_start.read_bytes()).hexdigest()
-        inputs["post-imitation.pt"] = warm_start
-        initializer = partial(warm_population, experiment, settings, warm_start)
     state = run_loop(
         output, settings, opponents(experiment),
         resume=resume, until=until,
-        metadata=metadata, inputs=inputs,
-        initial=initializer,
+        metadata=metadata, inputs=experiment.inputs,
+        initial=partial(initial, settings, spec, experiment.scenario.specs),
         restore_state=partial(load_state, factory=partial(empty_roster, experiment, settings.seed)),
         step=partial(advance, settings, experiment.scenario,
                      opponent_schedule=experiment.opponent_schedule),
@@ -373,23 +360,6 @@ def run(config: Path, output: Path, *, resume=False, until=None, device=None, se
                 "fingerprint": head.fingerprint(), "weights": head.state_dict(),
             }, temporary)
             temporary.replace(path)
-    return state
-
-
-def warm_population(experiment, settings, path):
-    """Restore an action-only warm start before the first PPO generation."""
-    if experiment.version != 4 or experiment.architecture.execution_mode != "goal_free":
-        raise ValueError("Warm starts require a version 4 goal-free profile")
-    protocol = torch.load(path, map_location="cpu", weights_only=True)["protocol"]
-    if (protocol.get("format") != WARM_FORMAT
-            or protocol.get("experiment") != _metadata(experiment)
-            or protocol.get("settings") != asdict(settings)
-            or protocol.get("ppo_optimizer_steps") != 0):
-        raise ValueError("Incompatible post-imitation checkpoint")
-    state = load_state(path, protocol, settings,
-                       lambda: Roster(experiment.architecture, 0, settings.seed))
-    if state.generation != 0 or state.history:
-        raise ValueError("Expected a separate pre-PPO imitation checkpoint")
     return state
 
 

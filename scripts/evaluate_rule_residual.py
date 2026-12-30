@@ -26,7 +26,7 @@ from gmcs.provenance import environment
 
 
 def fixtures(seed, counts, fixture_set=1):
-    """Derive one numbered set. Set zero belongs to imitation demonstrations."""
+    """Derive one numbered set. Set zero is reserved."""
     if type(fixture_set) is not int or fixture_set < 1:
         raise ValueError("Fixture sets are numbered from one")
     names = [f"fixed/{name}" for name, count in counts.items() for _ in range(count)]

@@ -97,6 +97,14 @@ def test_untrained_policy_matches_the_rule_plus_exploration(experiment, tank):
             assert float(value) == 0
 
 
+def test_goal_free_features_and_raw_masks(tank):
+    _, inputs = tank
+    observation, _ = execution_input(inputs, 8, 2, goal_free=True)
+    assert observation.features[-3:] == (0.0, 0.0, 0.0)
+    assert observation.mask[1:9] == inputs.mask.moves and any(inputs.mask.moves)
+    assert observation.mask[-8:] == inputs.mask.pivots
+
+
 def test_worked_example_single_legal_shot(tank):
     # Three legal actions, one shot and 5% exploration: 0.95 + 0.05 / 3 on the shot.
     _, inputs = tank

@@ -62,6 +62,8 @@ def test_fixed_map_pilot_and_distinct_paired_seeds():
     assert {t.opponent for t in rollout[:2]} == set(fixed)
     assert all(t.opponent.startswith("current/") for t in rollout[2:])
     assert len({t.seed for t in (*rollout, *fitness, *validation, *test)}) == 20
+    evaluation = held_out(42, fixed, Stream.DEMONSTRATION, 4)
+    assert len({t.seed for t in (*rollout, *fitness, *validation, *test, *evaluation)}) == 24
     assert {t.opponent for t in validation} == {t.opponent for t in test} == set(fixed)
 
 
