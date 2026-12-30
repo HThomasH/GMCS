@@ -368,16 +368,53 @@ def test_long_profile_only_changes_the_number_of_generations(experiment):
     assert long.opponent_schedule == experiment.opponent_schedule
 
 
-@pytest.mark.parametrize("profile", ("hive_pilot", "hive_campaign"))
+@pytest.mark.parametrize("profile", (
+    ("hive_pilot", "hive_pilot_independent"), ("hive_campaign", "hive_campaign_independent"),
+    ("campaign16_centralized", "campaign16_independent"),
+))
 def test_a_hive_profile_and_its_control_differ_only_in_command(monkeypatch, profile):
     # The frozen opponents are generated files outside source control.
     monkeypatch.setattr("gmcs.individual.experiment._trained_opponents", lambda *_: {})
-    hive, alone = (load(CONFIGS / f"{profile}{name}.yaml") for name in ("", "_independent"))
+    hive, alone = (load(CONFIGS / f"{name}.yaml") for name in profile)
     assert (hive.architecture.command, alone.architecture.command) == ("hive", "independent")
     assert replace(hive.architecture, command="independent") == alone.architecture
     assert hive.settings == alone.settings
     networks = [Roster(e.architecture, 3, 4) for e in (hive, alone)]
     assert networks[0].fingerprint() == networks[1].fingerprint()
+
+
+def test_the_step_to_16_units_keeps_the_density_and_the_training(monkeypatch):
+    monkeypatch.setattr("gmcs.individual.experiment._trained_opponents", lambda *_: {})
+    small, large = (load(CONFIGS / f"{name}.yaml")
+                    for name in ("hive_campaign", "campaign16_centralized"))
+    first, second = small.scenario, large.scenario
+    assert second.composition == {kind: 2 * n for kind, n in first.composition.items()}
+    assert second.specs == first.specs and large.settings == small.settings
+    assert replace(large.architecture, capacity=8) == small.architecture
+    source = ((np.arange(45) + 0.5) * 32 / 45).astype(int)
+    assert (second.terrain.cells == first.terrain.cells[np.ix_(source, source)]).all()
+    room = [s.terrain.size ** 2 / len(s.units) for s in (first, second)]
+    assert room[1] == pytest.approx(room[0], rel=0.02)
+    ratio = second.max_steps / first.max_steps
+    assert ratio == pytest.approx(second.terrain.size / first.terrain.size, rel=0.01)
+
+
+@pytest.mark.parametrize("command", ("", "hive", "independent"))
+def test_a_network_for_8_units_can_oppose_a_team_of_16(tmp_path, frozen, command):
+    path = frozen[0]
+    if command:
+        run(commanded(tmp_path, frozen, command), tmp_path / "small", seed=1)
+        path = tmp_path / "small" / "generation-1.pt"
+    large = load(commanded(tmp_path, frozen, "hive", trained_opponents={"small": entry(path)},
+                           game_config=str(CONFIGS / "fixed_game_45.yaml"), max_steps=60,
+                           unit_config=str(CONFIGS / "units_rev10_16.yaml"),
+                           training_map=str(CONFIGS / "les_trois_passes_45.yaml")))
+    pool = opponents(large)
+    assert pool["fixed/small"](UnitType.TANK).capacity == 8
+    candidate = initial(large.settings, large.architecture).population[0]
+    trials = [Trial(5, "fixed/small")]
+    matches = collect(large.scenario, candidate, "train", trials, pool, 1, training=True)
+    assert len(matches) == 2 and all(len(m.trajectories) == 16 for m in matches)
 
 
 def test_the_comparison_rule_needs_a_gap_larger_than_the_spread_between_networks():

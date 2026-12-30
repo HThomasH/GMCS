@@ -157,7 +157,8 @@ print(game.tick, game.outcome, game.score)
 ```
 
 `initialize_game` places team 0 and mirrors it for team 1. Pass `positions`, a mapping from
-`UnitType` to cells, to choose team 0's cells. `capacity` is the largest number of units per team.
+`UnitType` to cells, to choose team 0's cells. `capacity` is the largest number of units per team. A network
+keeps the team size it was trained for, and reads the nearest units in a larger team.
 
 You can replace any action before `step`, for example `actions[0] = Action.move("n")`,
 `Action.attack(unit_id)`, `Action.pivot("e")` or `Action.idle()`. A unit without an action

@@ -54,11 +54,11 @@ typedef struct {
 typedef struct { const float *w1, *b1, *w2, *b2, *w3, *b3; } Net; /* w1 is input-major */
 
 typedef struct {
-    int type, team, cell, region, policy, base, hidden, ticks;
+    int type, team, cell, region, policy, base, hidden, ticks, capacity;
     uint64_t state_hi, state_lo, inc_hi, inc_lo; /* PCG64 */
     Net net;
     const double *prior; /* by number of legal choices: other, first */
-} Setup;
+} Setup; /* capacity is the largest team the unit's network can list */
 
 typedef struct {
     double score;
@@ -736,11 +736,24 @@ static Act pursuit(Game *g, const View *v, Rng *rng) {
     return (Act){MOVE, m->dir[below(rng, m->count)]};
 }
 
-static void encode(const Game *g, const View *v, float *x) {
+static void encode(const Game *g, const View *v, int capacity, float *x) {
     const World *w = g->w;
     const Unit *u = &g->unit[v->id];
     int s = w->size, row = u->cell / s, col = u->cell % s, k = 0, counts[TYPES] = {0}, slots = 0;
     double size = s;
+    /* A network made for smaller teams keeps the enemies last seen nearest to the unit. */
+    int near[UNITS], keep[UNITS] = {0}, known = 0;
+    double far[UNITS];
+    for (int i = 0; i < g->count; i++) {
+        const Sighting *seen = &g->memory[v->id][i];
+        if (g->unit[i].team == u->team || seen->tick < 0) continue;
+        double gap = gap_of(w, seen->cell, u->cell);
+        int at = known++;
+        for (; at && far[at - 1] > gap; at--) { far[at] = far[at - 1]; near[at] = near[at - 1]; }
+        far[at] = gap;
+        near[at] = i;
+    }
+    for (int i = 0; i < known && i < capacity; i++) keep[near[i]] = 1;
 #define PUT(value) x[k++] = (float)(value)
     for (int i = 0; i < g->count; i++) counts[g->unit[i].type] += g->unit[i].team != u->team;
     PUT(row / size); PUT(col / size); PUT(u->health / w->spec[u->type].health);
@@ -764,6 +777,7 @@ static void encode(const Game *g, const View *v, float *x) {
         double age = g->tick - seen->tick;
         int legal = t < v->targets && v->target[t] == i;
         t += legal;
+        if (!keep[i]) continue;
         slots++;
         PUT(1); PUT(age == 0); PUT(age / (1 + age));
         PUT((seen->cell / s - row) / size); PUT((seen->cell % s - col) / size);
@@ -771,7 +785,7 @@ static void encode(const Game *g, const View *v, float *x) {
         for (int t2 = 0; t2 < TYPES; t2++) PUT(g->unit[i].type == t2);
         PUT(legal);
     }
-    for (int i = 0; i < 10 * (w->capacity - slots); i++) PUT(0);
+    for (int i = 0; i < 10 * (capacity - slots); i++) PUT(0);
     PUT(u->cue < 0);
     for (int d = 0; d < 8; d++) PUT(u->cue == d);
     PUT(0); PUT(0); PUT(0);
@@ -838,9 +852,9 @@ static Act network(Game *g, const View *v, const Setup *setup, Rng *rng, const O
     uint8_t legal[CHOICES] = {1, 1, 1, (uint8_t)ally, (uint8_t)enemy, (uint8_t)enemy};
     *sampled = 0;
     if (g->tick >= mind->maneuver_end || enemy != mind->saw_enemy || !legal[mind->maneuver]) {
-        int width = 10 + 56 + 10 * w->capacity + 9 + 3, count = 3 + ally + 2 * enemy;
+        int width = 10 + 56 + 10 * setup->capacity + 9 + 3, count = 3 + ally + 2 * enemy;
         float features[WIDTH], prior[CHOICES], log_prob, value;
-        encode(g, v, features);
+        encode(g, v, setup->capacity, features);
         for (int a = 0; a < CHOICES; a++) prior[a] = legal[a] ? (float)setup->prior[2 * count + (a == 0)] : 0;
         mind->maneuver = choose(setup, CHOICES, features, width, legal, prior, rng, &log_prob, &value);
         mind->maneuver_end = g->tick + setup->ticks;
@@ -924,7 +938,7 @@ static Act command(Game *g, const View *views, const int *played, const Setup *s
     const View *v = &views[id];
     const Unit *u = &g->unit[id];
     Mind *mind = &g->mind[id];
-    int pooled = setup->policy == HIVE, s = w->size, turn = u->region ? 0 : 4, sign = turn ? -1 : 1;
+    int capacity = setup->capacity, pooled = setup->policy == HIVE, s = w->size, turn = u->region ? 0 : 4, sign = turn ? -1 : 1;
     int row = u->cell / s, col = u->cell % s, k = 0;
     double size = s, ordered[UNITS] = {0};
     Known enemies[UNITS], allies[UNITS];
@@ -937,15 +951,18 @@ static Act command(Game *g, const View *views, const int *played, const Setup *s
         if (pooled && i < id && acts[i].kind == ATTACK) ordered[acts[i].arg] += w->spec[o->type].damage;
     }
 
-    int open[8] = {0}, choices = TOWARD + w->capacity + 16, count = 0;
+    /* The lists run from nearest to farthest. A network for smaller teams reads their start. */
+    if (enemy_count > capacity) enemy_count = capacity;
+    if (ally_count > capacity - 1) ally_count = capacity - 1;
+    int open[8] = {0}, choices = TOWARD + capacity + 16, count = 0;
     const Moves *m = &w->moves[u->type][u->cell];
     for (int i = 0; i < m->count; i++) open[m->dir[i]] = v->can_move;
     uint8_t legal[ORDERS] = {1, 1};
-    for (int i = 0; i < w->capacity; i++) legal[TOWARD + i] = i < enemy_count;
+    for (int i = 0; i < capacity; i++) legal[TOWARD + i] = i < enemy_count;
     for (int d = 0; d < 8; d++) {
         int real = (d + turn) % 8;
-        legal[TOWARD + w->capacity + d] = (uint8_t)open[real];
-        legal[TOWARD + w->capacity + 8 + d] = u->type != DRONE && real != u->heading;
+        legal[TOWARD + capacity + d] = (uint8_t)open[real];
+        legal[TOWARD + capacity + 8 + d] = u->type != DRONE && real != u->heading;
     }
     for (int a = 0; a < choices; a++) count += legal[a];
 
@@ -955,7 +972,7 @@ static Act command(Game *g, const View *views, const int *played, const Setup *s
     PUT(u->health / w->spec[u->type].health);
     PUT(w->sine[(u->heading + turn) % 8]); PUT(w->cosine[(u->heading + turn) % 8]);
     PUT(u->attack_cooldown); PUT(u->move_cooldown); PUT(g->tick / 256.0);
-    PUT((double)enemy_count / w->capacity); PUT((double)ally_count / w->capacity);
+    PUT((double)enemy_count / capacity); PUT((double)ally_count / capacity);
     PUT(u->cue < 0);
     for (int d = 0; d < 8; d++) PUT(u->cue >= 0 && (u->cue + turn) % 8 == d);
     for (int d = 0; d < 8; d++) PUT(open[(d + turn) % 8]);
@@ -974,7 +991,7 @@ static Act command(Game *g, const View *views, const int *played, const Setup *s
         PUT(looks_at(w, w->fires, type, seen->cell, seen->heading, u->cell));
         PUT(ordered[e->id] / w->spec[type].health);
     }
-    for (int i = 0; i < 16 * (w->capacity - enemy_count); i++) PUT(0);
+    for (int i = 0; i < 16 * (capacity - enemy_count); i++) PUT(0);
     for (int i = 0; i < ally_count; i++) {
         const Unit *o = &g->unit[allies[i].id];
         int decided = pooled && allies[i].id < id, d = -1;
@@ -985,7 +1002,7 @@ static Act command(Game *g, const View *views, const int *played, const Setup *s
         for (int t = 0; t < TYPES; t++) PUT(o->type == t);
         PUT(act.kind == ATTACK); PUT(d < 0 ? 0 : DR[d]); PUT(d < 0 ? 0 : DC[d]);
     }
-    for (int i = 0; i < 11 * (w->capacity - 1 - ally_count); i++) PUT(0);
+    for (int i = 0; i < 11 * (capacity - 1 - ally_count); i++) PUT(0);
 #undef PUT
     for (int a = 0; a < choices; a++)
         prior[a] = legal[a] ? (float)setup->prior[2 * count + (a == RULE)] : 0;
@@ -994,7 +1011,7 @@ static Act command(Game *g, const View *views, const int *played, const Setup *s
     if (out) record(out, slot, k, choices, x, prior, legal, order, log_prob, value);
 
     Act act = scripted(g, v, setup->base, rng);
-    int direction = order - TOWARD - w->capacity;
+    int direction = order - TOWARD - capacity;
     if (order == HOLD) act = (Act){IDLE, 0};
     else if (order != RULE && direction < 0) act = engage(g, v, &enemies[order - TOWARD]);
     else if (order != RULE)

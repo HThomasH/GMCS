@@ -146,13 +146,14 @@ def _trained_opponents(config: Path, entries) -> dict[str, Path]:
 def trained_opponent(experiment, path: Path):
     """Freeze the champion of a checkpoint as an opponent.
 
-    It keeps its scripted base and its command. A network of another kind keeps all its settings.
-    Other settings come from this profile.
+    It keeps its scripted base, its command and the team size it was trained for. A network of
+    another kind keeps all its settings. Other settings come from this profile.
     """
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     saved = checkpoint["population"][0]
     architecture = checkpoint["protocol"]["architecture"]
-    spec = replace(experiment.architecture, command=architecture.get("command", ""),
+    spec = replace(experiment.architecture, capacity=architecture["capacity"],
+                   command=architecture.get("command", ""),
                    base_policy=architecture.get("base_policy", "tactical")) if (
         architecture.get("execution_mode") == experiment.architecture.execution_mode
     ) else Architecture(**{**architecture, "train_types": tuple(architecture["train_types"])})

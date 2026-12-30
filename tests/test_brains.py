@@ -1,7 +1,7 @@
 """Worked examples of the scripted policies, maneuvers and orders."""
 
 import pytest
-from scenes import CAPACITY, DRONE, PLAIN, SHIP, TANK, play, stubborn, unit
+from scenes import CAPACITY, DRONE, PLAIN, SHIP, TANK, play, random_network, stubborn, unit
 
 from gmcs.actions import Action, ActionKind, Direction
 from gmcs.simulator import ENGAGE, HOLD, MANEUVERS, RULE, Brain
@@ -131,6 +131,27 @@ def test_a_shared_sighting_never_allows_a_shot():
     game = play(*scene, terrain=PLAIN, brains=[stubborn("hive", ENGAGE)] * 3)
     actions = game.decide()
     assert actions[0].kind is not ActionKind.ATTACK and actions[2] == Action.attack(1)
+
+
+@pytest.mark.parametrize("controller", ("tactical_maneuvers", "hive", "independent"))
+def test_a_network_for_smaller_teams_reads_the_nearest_enemies(controller):
+    # A network for 2 units meets 3 enemies. The one farthest from its drone comes first in ID
+    # order. Its choices must not depend on it, but they depend on the others.
+    far, near, nearest = (8, 3), (8, 5), (8, 6)
+
+    def choices(*cells):
+        found = []
+        for seed in range(30):
+            brain = random_network(controller, capacity=2, seed=seed)
+            assert brain.capacity == 2
+            game = play(own(DRONE), *(enemy(cell, i) for i, cell in enumerate(cells, start=1)),
+                        terrain=PLAIN, brains=[brain] * (1 + len(cells)))
+            game.decide()
+            found.append(game.choice(0))
+        return found
+
+    assert choices(far, near, nearest) == choices(near, nearest)
+    assert choices(far, near, nearest) != choices(far, nearest)
 
 
 @pytest.mark.parametrize("cell, ahead", (((3, 3), E), ((12, 12), W)))

@@ -53,3 +53,16 @@ def stubborn(controller, choice, base="squad"):
         (inputs, 1), (1,), (choices, 1), (1, 1), (1,))]
     return Brain(controller, base, mode, (*zeros[:3], bias, *zeros[3:]), 0.05,
                  8 if maneuvers else 0)
+
+
+def random_network(controller, capacity, seed):
+    """A network with random weights. It ignores the number of enemy units of each type."""
+    maneuvers = controller == "tactical_maneuvers"
+    mode = "tactical_maneuvers" if maneuvers else "command"
+    inputs, choices = shape(mode, capacity)
+    rng = np.random.default_rng(seed)
+    weights = [rng.normal(size=size).astype(np.float32) for size in (
+        (inputs, 8), (8,), (choices, 8), (choices,), (1, 8), (1,))]
+    if maneuvers:
+        weights[0][7:10] = 0
+    return Brain(controller, "squad", mode, tuple(weights), 0.05, 8 if maneuvers else 0)

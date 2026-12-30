@@ -771,3 +771,10 @@ stopped after two generations.
   only: centralized control and independent units. The mode is gone from plans and example profiles.
   The texts are renamed. **To do after the campaign:** rename `hive` in the code, profiles and
   scripts, keeping saved networks loadable.
+- On 30 December the user asked to prepare the step to 16 units a team while the 8-unit campaign runs.
+  Done: the enlarged map, the unit setup and the two `campaign16` profiles. Networks trained for 8
+  units can now play in larger teams. At 8 units, seven archived networks score exactly as before.
+  At 16 units these networks lose to the squad rules they used to beat, because they only know their
+  setting. **Proposed, awaiting approval:** a pilot, then a campaign of about 15 hours, with a rule
+  that decides whether the gap grows. See
+  [the centralized control document](docs/centralized_control.md#next-step-16-units-a-team).

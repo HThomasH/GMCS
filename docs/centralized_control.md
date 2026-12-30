@@ -126,3 +126,62 @@ six hours for the sixteen runs. Keeping one checkpoint in 60 avoids storing abou
 
 The decision script was rehearsed on the four pilot networks with another fixture set (99). As expected
 with two networks per system, it answers "undecided".
+
+## Next step: 16 units a team
+
+**Status:** prepared on 30 December 2026 at the user's request. Neither the pilot nor the campaign below
+is approved or launched. They wait for the result with 8 units.
+
+**Question:** does the gap between the two systems grow with the size of the teams? An independent
+unit still knows its surroundings only, while the central commander knows what 16 units see. Learning is
+harder for both systems, because twice as many units share one score.
+
+| | 8 units | 16 units |
+| --- | ---: | ---: |
+| Tanks, ships, drones per team | 4, 2, 2 | 8, 4, 4 |
+| Map | Les Trois Passes, 32 × 32 | The same island enlarged to 45 × 45 |
+| Cells per unit | 64 | 63 |
+| Longest game | 360 ticks | 506 ticks, for the longer distances |
+
+Unit statistics, game rules, orders, network, reward and number of games do not change. The profiles
+are `configs/campaign16_centralized.yaml` and `configs/campaign16_independent.yaml`. They differ only
+in `command`. A network has one entry per possible enemy and ally, so networks start from zero
+again at each size.
+
+### Opponents trained with 8 units
+
+A network made for 8 units can play in a larger team. It reads the nearest 8 enemies and 7
+allies and ignores the others. Example: a unit that knows 11 enemies gives its network the 8 nearest.
+
+These networks are much weaker outside their own setting. Mean score against the squad rules, 60
+fixtures from both seats for the first and last columns and 30 for the others, fixture set 98 (standard errors 0.007 to 0.024):
+
+| Network | 8 units, 32 × 32 | 8 units, 45 × 45 | 16 units, 32 × 32 | 16 units, 45 × 45 |
+| --- | ---: | ---: | ---: | ---: |
+| 45 | +0.04 | −0.10 | −0.25 | −0.20 |
+| 53 | +0.11 | −0.10 | −0.13 | −0.16 |
+| 56 | +0.32 | −0.04 | −0.15 | −0.12 |
+| 58 | +0.14 | −0.18 | −0.23 | −0.24 |
+| 59 | +0.27 | −0.07 | −0.16 | −0.20 |
+| 60 | +0.19 | −0.09 | −0.12 | −0.18 |
+| 61 | +0.30 | −0.17 | −0.19 | −0.20 |
+
+The map alone or the number of units alone is enough to make all seven lose. They learned their exact
+setting. They still beat the pursuit policy at 16 units. They remain varied opponents, but weak ones.
+
+### Proposed plan
+
+1. **Pilot.** Seeds 911 and 912 per system, the profiles above stopped at 240 generations, about 30
+   minutes on four cores. As with 8 units, it only checks a gain over the squad rules beyond two standard errors.
+2. **Opponents.** If the pilot networks pass, add these four, two per system, to the frozen
+   opponents of the campaign. This gives opponents that know the setting, without favoring one system.
+3. **Campaign.** Eight networks per system, seeds 1101 to 1108, 2,400 generations, about 15 hours. A
+   generation took 2.9 to 3.6 times as long as with 8 units, measured over 8 generations.
+4. **Verdict.** The decision rule above, unchanged, with fixture set 1 and outside networks 58 to 61.
+5. **Growth of the gap.** Let `d8` and `d16` be the mean duel scores of the centralized networks, and
+   `h8` and `h16` the half-widths of their 95% intervals. The gap grows if `d16 - d8` is above
+   `sqrt(h8² + h16²)`, shrinks if it is below the opposite value, and is undecided otherwise. Example: 0.05 ± 0.04
+   then 0.13 ± 0.05 gives 0.08 against 0.064, so the gap grows.
+
+Any change to this plan is written here before the campaign starts. The simulator accepts 16 units a
+team and maps of 64 × 64 at most, so 32 and 80 units need further work.

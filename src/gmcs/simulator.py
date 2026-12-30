@@ -62,7 +62,7 @@ _World = _struct(
 )
 _Setup = _struct(
     "_Setup", *((name, _int) for name in (
-        "type", "team", "cell", "region", "policy", "base", "hidden", "ticks")),
+        "type", "team", "cell", "region", "policy", "base", "hidden", "ticks", "capacity")),
     ("rng", ctypes.c_uint64 * 4), ("net", _pointer * 6), ("prior", _pointer),
 )
 _Result = _struct(
@@ -151,6 +151,12 @@ class Brain:
             rows.append((log(uniform), log(uniform + (1 - self.exploration))))
         object.__setattr__(self, "prior", np.array(rows))
 
+    @property
+    def capacity(self) -> int:
+        """The largest team this network can list. In a larger one it reads the nearest units."""
+        first, second = shape(self.mode, 1)[0], shape(self.mode, 2)[0]
+        return max(1, 1 + (len(self.weights[0]) - first) // (second - first))
+
 
 def objective(terrain: TerrainMap, origin: Cell) -> int:
     """The start on the far side of a deployment cell, which its unit advances to."""
@@ -238,8 +244,8 @@ class World:
             setup.policy = CONTROLLERS.index(brain.controller)
             setup.base = SCRIPTED.index(brain.base)
             if brain.controller not in SCRIPTED:
-                inputs, choices = shape(brain.mode, self.capacity)
-                hidden = brain.weights[1].size
+                hidden, capacity = brain.weights[1].size, brain.capacity
+                inputs, choices = shape(brain.mode, capacity)
                 if (hidden > _HIDDEN or inputs > _WIDTH or choices > _ORDERS
                         or [w.shape for w in brain.weights] != [
                             (inputs, hidden), (hidden,), (choices, hidden), (choices,),
@@ -247,7 +253,7 @@ class World:
                     raise ValueError("The simulator cannot play a network of this shape")
                 setup.net[:] = [array.ctypes.data for array in brain.weights]
                 setup.prior = brain.prior.ctypes.data
-                setup.hidden, setup.ticks = hidden, brain.ticks
+                setup.hidden, setup.ticks, setup.capacity = hidden, brain.ticks, capacity
             stream = np.random.SeedSequence(seed, spawn_key=(1 if team == side else 2, slots[team]))
             setup.rng[:] = _random_state(stream)
             slots[team] += 1
