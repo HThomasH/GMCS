@@ -19,7 +19,8 @@ All are published on Sketchfab under [CC BY 4.0](https://creativecommons.org/lic
 ## Images
 
 From [Poly Haven](https://polyhaven.com), CC0: `table_mountain_1_puresky` (sky), `forrest_ground_01`,
-`dry_ground_rocks`, `rock_face_03`, `aerial_beach_01` and `aerial_grass_rock` (ground).
+`dry_ground_rocks`, `rock_face_03` and `aerial_beach_01` (ground, 1K), `aerial_grass_rock` and
+`aerial_rocks_02` (ground and mountains, reduced from 8K to 2K).
 
 ## Code
 

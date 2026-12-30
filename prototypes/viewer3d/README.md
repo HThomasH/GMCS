@@ -72,13 +72,13 @@ at the repository root. That file also sets the security headers and lets browse
 
 ## Assets
 
-`assets/` is not in the repository. Unpack `viewer3d-assets.zip`, sent to the user, in this folder. To
-rebuild it instead, download the sources listed in
+`assets/` is not in the repository. The published files are in `site/static/`: copy the `.glb` files to
+`assets/models/` and the `.webp` files to `assets/images/`, without the hash in their names. To rebuild them instead, download the sources listed in
 [CREDITS.md](CREDITS.md), name each model `FIRST_8_CHARACTERS_OF_ITS_ID.glb`, then run in this folder:
 
 ```bash
 node prepare.mjs MODEL_DIR assets/models
-node images.mjs SKY_JPEG TEXTURE_DIR assets/images
+node images.mjs SKY_JPEG TEXTURE_DIR AERIAL_DIR assets/images
 ```
 
 ## Source

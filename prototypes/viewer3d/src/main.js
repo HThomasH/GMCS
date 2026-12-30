@@ -488,7 +488,7 @@ function render(clock, dt) {
   for (const d of match.deaths) { const a = time - d.time; if (a > 0 && a < 2) shake += (1 - a / 2) ** 3 * 0.9 / Math.max(3, camera.position.distanceTo(match.position(d.unit, d.time, point))); }
   camera.updateMatrixWorld();
   world.uniforms.uFocus.value.copy(controls.target);
-  world.plants.update(camera.position, {low: 0, medium: 3, high: 5, ultra: 9}[state.quality]);
+  world.plants.update(camera.position, {low: 0, medium: 5, high: 9, ultra: 14}[state.quality]);
   updateVision(tick);
   updateUnits(time, clock);
   updateDamage(time);
