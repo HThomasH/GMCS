@@ -1,4 +1,4 @@
-# Step to 16 units a team, described in docs/scaling.md. Not approved for a launch.
+# Step to 16 units a team, described in docs/scaling.md. Only the pilot is approved: stop at 240 generations.
 # One network commands the whole team from the reports of all its units.
 # campaign16_independent.yaml differs only in its command field.
 version: 9

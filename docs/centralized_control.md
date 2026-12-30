@@ -170,8 +170,7 @@ rule, written before the new runs.
 
 ## Next step: 16 units a team
 
-**Status:** ready since 30 December 2026. Neither the pilot nor the campaign below is approved or
-launched. The groups, maps, durations and network of the larger sizes are in
+**Status:** the user approved the pilot on 30 December 2026, after the 8-unit result. The campaign below is not approved. The groups, maps, durations and network of the larger sizes are in
 [From 8 to 64 units a team](scaling.md).
 
 **Question:** does the gap between the two systems grow with the size of the teams? An independent
@@ -206,6 +205,9 @@ setting. They still beat the pursuit policy at 16 units. They remain varied oppo
 
 1. **Pilot.** Seeds 911 and 912 per system, the profiles above stopped at 240 generations, about 20
    minutes on four cores. As with 8 units, it only checks a gain over the squad rules beyond two standard errors.
+   Fixed before the runs: each network and the squad rules play 100 scenarios from both seats, fixture set 1, against the
+   squad, tactical and pursuit policies and networks 45, 56 and 57. The gain is the mean difference over the six opponents on the
+   same games. The share of games that reach the limit is also reported.
 2. **Opponents.** If the pilot networks pass, add these four, two per system, to the frozen
    opponents of the campaign. This gives opponents that know the setting, without favoring one system.
 3. **Campaign.** Eight networks per system, seeds 1101 to 1108, 2,400 generations, about 11 hours. The 8-unit

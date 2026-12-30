@@ -813,3 +813,6 @@ stopped after two generations.
   [the study](docs/centralized_control.md#result), raw files in `runs/compare8-lists/`. The comparison must not be run again.
 - **Proposed, awaiting approval:** the 16-unit pilot, the next step to see whether the gap grows with the size of the teams.
 - The user wants times given in French local time.
+- **16-unit pilot approved by the user on 30 December.** Seeds 911 and 912 per system, 240 generations, `gamma: 0.98`. Runs are in
+  `runs/pilot16/`, with `launch.sh` to start or resume. The plan is in [the study](docs/centralized_control.md#next-step-16-units-a-team).
+  The 16-unit campaign still needs the user's approval.
