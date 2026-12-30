@@ -82,6 +82,7 @@ for (const unit of match.units) {
   unit.tag.innerHTML = `<em></em><span>${label(unit)}</span><i><s></s></i>`;
   $("tags").append(unit.tag);
   [unit.choice, , unit.bar] = [unit.tag.querySelector("em"), 0, unit.tag.querySelector("s")];
+  unit.bar.style.background = CSS[unit.team];
 }
 const effects = createEffects(scene, world, match, TEAM);
 const director = createDirector(match, world, END), sound = createSound(match);
@@ -225,7 +226,7 @@ function updateUnits(time, clock) {
       unit.tag.style.transform = `translate(${unit.screen[0].toFixed(1)}px,${unit.screen[1].toFixed(1)}px) translate(-50%,-100%) scale(${Math.min(1.05, Math.max(0.6, 7 / far)).toFixed(2)})`;
       unit.tag.classList.toggle("far", far > 9);
       const health = match.health(unit, time) / unit.max;
-      if (unit.shown !== health) { unit.shown = health; unit.bar.style.width = `${health * 100}%`; unit.bar.style.background = health > 0.35 ? CSS[unit.team] : "#ffc23c"; }
+      if (unit.shown !== health) { unit.shown = health; unit.bar.style.width = `${health * 100}%`; }
       const choice = state.choices ? data.choices?.[tick]?.[unit.id] ?? "" : "";
       if (unit.said !== choice) { unit.said = choice; unit.choice.textContent = choice; }
     }
@@ -380,6 +381,24 @@ for (const key of ["vision", "grid", "tags", "choices", "slow", "sound"]) {
 }
 if (!data.choices) $("choices").parentElement.remove();
 $("choices-note").hidden = !data.choices;
+// Keys that move the free camera: right, up, forward. They are places on the keyboard, not
+// letters, so the same fingers work on QWERTY (WASD, Q and E) and AZERTY (ZQSD, A and E).
+const MOVES = {KeyW: [0, 0, 1], KeyS: [0, 0, -1], KeyA: [-1, 0, 0], KeyD: [1, 0, 0], KeyQ: [0, -1, 0], KeyE: [0, 1, 0]};
+const held = new Set();
+function freeCamera() { if (state.camera !== "free") { state.camera = "free"; $("camera").value = "free"; } }
+addEventListener("keydown", event => {
+  if (!MOVES[event.code] || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();  // A focused menu would otherwise jump to an option.
+  held.add(event.code);
+  freeCamera();
+});
+addEventListener("keyup", event => {
+  held.delete(event.code);
+  if (event.key === "Meta") held.clear();  // macOS does not report keys released during a shortcut.
+});
+addEventListener("blur", () => held.clear());
+let sprint = false;
+for (const type of ["keydown", "keyup"]) addEventListener(type, event => { sprint = event.shiftKey; });
 addEventListener("keydown", event => {
   if (event.target.matches("select, input:not([type=range])")) return;
   const act = {" ": () => play(!state.playing), ArrowRight: () => seek(state.time + 1), ArrowLeft: () => seek(state.time - 1),
@@ -391,9 +410,9 @@ for (const type of ["pointermove", "pointerdown", "keydown", "input"]) addEventL
 let press = null;
 renderer.domElement.addEventListener("pointerdown", e => { press = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener("pointermove", e => {
-  if (press && e.buttons && Math.hypot(e.clientX - press[0], e.clientY - press[1]) > 6 && state.camera !== "free") { state.camera = "free"; $("camera").value = "free"; }
+  if (press && e.buttons && Math.hypot(e.clientX - press[0], e.clientY - press[1]) > 6) freeCamera();
 });
-renderer.domElement.addEventListener("wheel", () => { if (state.camera !== "free") { state.camera = "free"; $("camera").value = "free"; } }, {passive: true});
+renderer.domElement.addEventListener("wheel", freeCamera, {passive: true});
 renderer.domElement.addEventListener("pointerup", e => {
   if (press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 6) {
     let best = null, reach = touch ? 48 : 38;
@@ -416,8 +435,24 @@ const pace = time => state.slow && slow.some(t => time > t - 0.3 && time < t + 0
 
 let previous = performance.now(), slowFrames = 0, rate = 1;
 const goalTarget = new THREE.Vector3(), goalAt = new THREE.Vector3();
+const speed = new THREE.Vector3(), wish = new THREE.Vector3(), EDGE = data.replay.size / 2;
+// Move the camera and the point it looks at together, faster from high above.
+function travel(dt) {
+  wish.set(0, 0, 0);
+  for (const code of held) wish.add(point.fromArray(MOVES[code]));
+  const far = camera.position.distanceTo(controls.target), angle = Math.atan2(controls.target.x - camera.position.x, camera.position.z - controls.target.z);
+  wish.normalize().multiplyScalar((sprint ? 2.5 : 1) * Math.min(24, 1.5 + far * 0.9));
+  speed.lerp(wish, 1 - Math.exp(-dt * 9));
+  if (speed.length() < 0.01) return;
+  const {x, y, z} = controls.target, sin = Math.sin(angle), cos = Math.cos(angle);
+  const to = point.set(x + (speed.x * cos + speed.z * sin) * dt, y + speed.y * dt, z + (speed.x * sin - speed.z * cos) * dt);
+  to.set(Math.min(EDGE, Math.max(-EDGE, to.x)), Math.min(25, Math.max(0, to.y)), Math.min(EDGE, Math.max(-EDGE, to.z)));
+  camera.position.add(wish.copy(to).sub(controls.target));
+  controls.target.copy(to);
+}
 function moveCamera(dt, clock) {
-  if (state.camera === "free") { controls.enabled = true; if (jumped) jumped = false; controls.update(); camera.position.y = Math.max(camera.position.y, world.height(camera.position.x, camera.position.z) + 0.1, 0.08); return; }
+  if (state.camera !== "free") speed.set(0, 0, 0);
+  if (state.camera === "free") { controls.enabled = true; if (jumped) jumped = false; travel(dt); controls.update(); camera.position.y = Math.max(camera.position.y, world.height(camera.position.x, camera.position.z) + 0.1, 0.08); return; }
   const u = state.unit;
   if (state.camera === "chase" && u) {
     const h = match.heading(u, state.time) + match.aim(u, state.time) * 0.6, back = {tank: 1.05, ship: 1.7, drone: 0.75}[u.type];
