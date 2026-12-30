@@ -497,6 +497,10 @@ def test_larger_campaigns_keep_the_density_the_mix_and_the_rules(monkeypatch, un
     assert replace(large.architecture, capacity=8, policy_schema=2) == small.architecture
     room = [s.terrain.size ** 2 / len(s.units) for s in (first, second)]
     assert room[1] == pytest.approx(room[0], rel=0.02)
+    # Every unit of team 0 starts near a group, on both flanks.
+    for unit in second.units[:units]:
+        assert min(sum(abs(a - b) for a, b in zip(unit.position, group))
+                   for group in second.groups) <= 8
     ratio = second.max_steps / first.max_steps
     assert ratio == pytest.approx(second.terrain.size / first.terrain.size, rel=0.01)
 

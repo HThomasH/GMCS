@@ -792,3 +792,10 @@ stopped after two generations.
   `runs/campaign8/launch.sh` again: it resumes. When all sixteen runs are done, run
   `scripts/compare_systems.py` once with fixture set 1. The stopped runs stay in `runs/hive-campaign/`.
 - `hive` is renamed `centralized` in the code, profiles and scripts. Networks saved as `hive` still load.
+- On 30 December the work for 32 and 64 units was finished, as asked. The simulator accepts 64 units a team and
+  maps of 128 × 128. A profile gives the starting groups. The maps have mountain chains and inlets. A new network reads
+  lists of units of any length (`policy_schema: 3`), and its learning step runs in C. Limits are 720, 1,020, 1,440 and
+  2,040 ticks. Measures, times and open points are in [From 8 to 64 units a team](docs/scaling.md).
+- **Speed:** a campaign of 16 networks should take about 3 hours at 8 units, 11 at 16, 28 at 32 and three days at 64.
+- **Proposed, awaiting approval:** pilots at 16, 32 and 64 units, and a new 8-unit campaign with the network with
+  lists, so that all sizes use the same network. The running 8-unit campaign uses the older one.

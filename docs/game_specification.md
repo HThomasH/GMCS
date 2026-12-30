@@ -99,12 +99,19 @@ anchor, measured by Manhattan distance to that region. A cell is assigned to the
 closer starting region, with row-major tie breaking between rotated cells.
 Placement processes tanks, then ships, then drones. A scenario can instead provide
 every team 0 position explicitly along with its type. Coordinates must be in
-bounds and passable for their type. Neither team's units may overlap, including
+bounds and passable for their type. A scenario can also give one cell per group of
+team 0. Each unit type splits equally between the groups. Group by group, tanks,
+then ships, then drones take the free valid cells closest to the group's cell in
+Manhattan distance, in row-major order for ties. A cell closer to a group of the other team is left to it. Neither team's units may overlap, including
 across the rotation. An infeasible layout fails before returning any state.
 
 In the terrain example above, a tank at `(1, 1)`, ship at `(0, 1)` and drone
 at `(3, 3)` can initialize team 0. Team 1 then starts at `(6, 6)`, `(7, 6)`
 and `(4, 4)` respectively.
+
+On the same terrain, two tanks and two drones in groups at `(1, 1)` and `(1, 4)` give one tank and one
+drone within two cells of each. Groups only set where units start. They have no
+leader and no effect during the game.
 
 ## Movement
 

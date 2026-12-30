@@ -16,24 +16,27 @@ All modules live under `src/gmcs/`. The right column lists what each module impo
 | `terrain_generation` | `generate_map(seed, settings)` builds an island. | terrain, NumPy |
 | `units` | Unit types, their statistics and the record of one unit. | terrain |
 | `game_state` | A valid arrangement of units on a map. | terrain, units |
-| `initialization` | Place both mirrored teams. | game_state, terrain, units |
+| `initialization` | Place both mirrored teams, in one group or several. | game_state, terrain, units, NumPy |
 | `timing`, `actions` | Validate the tick duration. Define one unit's action for one tick. | Standard library |
 | `config` | Load experiment settings, units and handmade maps from YAML. | terrain, terrain_generation, units, timing, yaml_io |
 | `experiments`, `__main__` | Pair settings and seeds, then print the plan. | config, NumPy |
-| `simulator` with `simulator.c` | Play the game: rules, sight, memory, scripted policies, maneuvers, orders and networks. | actions, game_state, terrain, units, NumPy, a C compiler |
+| `simulator` with `simulator.c` and `network.c` | Play the game: rules, sight, memory, scripted policies, maneuvers, orders and networks. Compute the learning gradient of networks with lists. | actions, game_state, terrain, units, NumPy, a C compiler |
 | `replay` | Record frames of a `Game` and check them. | actions, simulator, terrain, units |
 | `visualization` | Write a standalone HTML player from a recording. | replay |
 | `training` | Define masked observations and two-player tasks. | Standard library |
 | `erl` | Optional learning loop: PPO, evolution, opponents, checkpoints. | training, provenance, yaml_io, NumPy, PyTorch |
 | `individual.policy` | The networks of one team, and how they are handed to the simulator. | simulator, units, erl.model, PyTorch |
 | `individual.matches` | Play training and evaluation games, and return each unit's choices. | simulator, individual.policy, initialization, erl |
+| `individual.learning` | The PPO update of networks with lists, with the gradient from `network.c`. | simulator, NumPy, PyTorch |
 | `individual.opponents` | Fixed mixes of opponents, with paired seeds. | erl |
 | `individual.training`, `individual.experiment` | Update the networks, load profiles, run and resume. | all of the above |
 
 ## The simulator
 
 `simulator.c` is compiled on first use with `cc`, `gcc` or `clang`, then kept in
-`~/.cache/gmcs`. Set `GMCS_NATIVE_CACHE` to use another folder. Python gives it plain
+`~/.cache/gmcs`. It has two versions: one for 32 units a team and maps of 64 × 64, and a slower one for 64
+units a team and maps of 128 × 128. Python chooses the version from the size of the game. `network.c` is part of the same
+library. Set `GMCS_NATIVE_CACHE` to use another folder. Python gives it plain
 numbers and reads plain numbers back.
 
 - `World` holds what never changes during a game: the map, the unit statistics and the
@@ -60,7 +63,8 @@ its decisions. Playing the same game twice gives the same result.
 | Worked examples of each rule | `tests/test_simulator.py` |
 | Worked examples of the scripted policies, maneuvers and orders | `tests/test_brains.py` |
 | 16 whole games and 120 random crowds recorded by the former Python engine | `tests/test_reference_games.py` |
-| Every training choice, recomputed with PyTorch | `individual.matches`, at each generation |
+| Training choices recomputed with PyTorch: all of them, or the first 256 of each type with lists | `individual.matches`, at each generation |
+| The gradient of networks with lists, compared with PyTorch | `tests/test_individual.py` |
 
 Until 30 December 2026 the game existed twice, in Python and in C, and tests compared both.
 Before the Python engine was removed, both played 715 more games, 147,968 ticks, and
@@ -89,7 +93,7 @@ the dependency order and preserve headless imports without PyTorch.
 `individual` connects the learner to the simulator. A generation plays its games in C, and
 Python receives, for each unit and choice, the network's input, the legal choices, the one
 taken, its probability and the rewards that followed. PPO then updates the networks in
-PyTorch. Networks receive nothing else, and never see the state of the game.
+PyTorch. For networks with lists (`policy_schema: 3`), C computes the same gradient faster and PyTorch only keeps the weights. Networks receive nothing else, and never see the state of the game.
 
 The scripted policy a network starts from gives prior probabilities to its choices. They
 are saved with each choice, so PPO never calls the rule again.

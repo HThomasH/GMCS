@@ -65,15 +65,16 @@ def _group_positions(
 ) -> list[tuple[UnitType, Cell]]:
     """Share each unit type equally between groups. Units take the cells nearest to theirs.
 
-    Cells closer to the start of the other team are left to it.
+    Cells closer to a group of the other team are left to it.
     """
     if not groups or any(count % len(groups) for count in composition.values()):
         raise StateValidationError("Each unit type must split equally between the groups")
-    start, free = terrain.starts[0], []
-    for cell in np.ndindex(terrain.size, terrain.size):
-        other = _rotate(cell, terrain.size)
-        if (_distance_to_start(cell, start), cell) < (_distance_to_start(other, start), other):
-            free.append(cell)
+
+    def nearest(cell: Cell) -> tuple[int, Cell]:
+        return min(abs(r - cell[0]) + abs(c - cell[1]) for r, c in groups), cell
+
+    free = [cell for cell in np.ndindex(terrain.size, terrain.size)
+            if nearest(cell) < nearest(_rotate(cell, terrain.size))]
     placements = []
     for row, column in groups:
         for kind in UnitType:
