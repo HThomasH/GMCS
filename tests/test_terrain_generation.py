@@ -95,7 +95,7 @@ def test_yaml_and_paired_trial_seed_generate_the_same_map():
     assert config.game.rows == config.game.columns == 64
     scenarios = [trial.scenario_seed for trial in plan_trials(config) if trial.replicate == 0]
     maps = [generate_map(seed, config.game.terrain) for seed in scenarios]
-    assert len(maps) == 3 and all(terrain == maps[0] for terrain in maps)
+    assert len(maps) == 2 and all(terrain == maps[0] for terrain in maps)
 
 
 def test_yaml_rejects_invalid_terrain_settings(tmp_path):

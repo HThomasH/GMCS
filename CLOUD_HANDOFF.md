@@ -53,9 +53,9 @@ through reinforcement learning, not through hand-made changes. The work so far:
    other three roots do not. Every opponent took part in training, so an unseen one is still to be
    tried. Root 60 is the current reference.
 
-6. **Hive mind against independent units.** One AI knows what all its units know and chooses every
+6. **Centralized control against independent units.** One AI knows what all its units know and chooses every
    action. Both systems learn in a short pilot, which is too small to compare them. See
-   [the hive mind](docs/hive_mind.md).
+   [centralized control](docs/centralized_control.md).
 
 Protocols and results of steps 3 to 5 are in [one document](docs/individual_tactical_ppo.md).
 [The simulator](docs/architecture.md#the-simulator) is written in C and is the only version of the game.
@@ -124,7 +124,7 @@ reference for the original artifact.
 - [Gameplay specification](docs/game_specification.md)
 - [Architecture and information boundaries](docs/architecture.md)
 - [Current training: protocols and results](docs/individual_tactical_ppo.md)
-- [Hive mind against independent units](docs/hive_mind.md)
+- [Centralized control against independent units](docs/centralized_control.md)
 - [Squad policy, the scripted base](docs/squad_policy.md)
 - [Revision 11 imitation audit and proposed budget](docs/rev11_imitation_audit.md)
 - [Imitation protocol, whose code was removed](docs/individual_imitation.md)

@@ -14,7 +14,7 @@ rules revision 11.
 | --- | --- |
 | Scripted base, simple and easy to explain | [Tactical policy](docs/tactical_policy.md), then [squad policy](docs/squad_policy.md) with two more rules |
 | Training protocols and results | [Reinforcement learning on the tactical policy](docs/individual_tactical_ppo.md) |
-| One AI commanding the whole team, against independent units | [Hive mind](docs/hive_mind.md) |
+| One AI commanding the whole team, against independent units | [Centralized control](docs/centralized_control.md) |
 | How the simulator works and is checked | [Architecture](docs/architecture.md#the-simulator) |
 | Decisions and next steps | [Continuity notes](continuity.md) |
 
@@ -42,8 +42,8 @@ python3 -m gmcs configs/example.yaml
 python3 -m pytest
 ```
 
-The example prints six JSON records, one per line, covering two replicates and
-three decision modes. Within each replicate, compare the `scenario_seed` fields
+The example prints four JSON records, one per line, covering two replicates and
+two decision modes, decentralized and centralized. Within each replicate, compare the `scenario_seed` fields
 to check pairing. Edit the YAML to change the grid dimensions, root seed,
 replicate count or modes. Grid dimensions describe the planned game input.
 Generating a plan does not allocate a grid.

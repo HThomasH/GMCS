@@ -17,7 +17,6 @@ _DEFAULT_TIME_STEP = 0.25
 class Mode(StrEnum):
     DECENTRALIZED = "decentralized"
     CENTRALIZED = "centralized"
-    HIERARCHICAL = "hierarchical"
 
 
 @dataclass(frozen=True)

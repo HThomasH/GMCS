@@ -46,6 +46,7 @@ def test_seed_boundaries(tmp_path):
         ("experiment", "modes", []),
         ("experiment", "modes", "centralized"),
         ("experiment", "modes", ["unknown"]),
+        ("experiment", "modes", ["decentralized", "hierarchical"]),
         ("experiment", "modes", ["centralized", "centralized"]),
         ("experiment", "modes", [True]),
     ],

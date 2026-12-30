@@ -16,7 +16,7 @@ The sections before it are the history of earlier experiments. Their "next" step
   [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768).
 - State, observations, policies, rewards, learning and rendering have separate
   owners: see [architecture](docs/architecture.md). A unit decides from its own view only.
-- The hive mind and its independent control are implemented and piloted, without a full
+- Centralized control (`hive` in the code) and its independent counterpart are implemented and piloted, without a full
   training campaign yet.
 - Preserve the current rules and experiment protocol unless a change is explicitly
   approved and documented. Existing working-tree changes and untracked files
@@ -722,7 +722,7 @@ stopped after two generations.
   **Approved:** the general is a hive mind. One AI receives everything its units know and controls
   every unit at every instant. Units need no ability of their own. It needs no gameplay rule change.
   **Design chosen by the implementer, not yet reviewed by the user:** described
-  in [the hive mind document](docs/hive_mind.md). The control is the same network commanding each
+  in [the centralized control document](docs/centralized_control.md). The control is the same network commanding each
   unit alone. A full campaign still needs the user's approval.
 - On 30 December the user approved removing what was left of the imitation experiment: its module,
   three scripts, two profiles (version 4), the warm start option and its tests. Commit `5bdcb9d` is
@@ -751,7 +751,7 @@ stopped after two generations.
   The scripts cited in the older sections above remain in commit 876b118.
 - **Hive pilot done** (seeds 901 and 902 per system, 240 generations). All four runs beat the squad
   rules on average, by 0.04 to 0.11, but 240 generations are too short and two seeds cannot compare
-  the systems. Results are in [the hive mind document](docs/hive_mind.md).
+  the systems. Results are in [the centralized control document](docs/centralized_control.md).
 - On 30 December the user asked to keep only the C simulator and leave in Python what is better there.
   Done: the Python engine, its scripts, profile versions 1 to 5, the paired pilot runner, the notebook
   and the engine benchmark are removed. The 3D recorder, the example and the tests use the simulator.
@@ -763,6 +763,11 @@ stopped after two generations.
   **Approved and launched the same day:** eight networks per system, 2,400 generations, seeds 1001 to
   1008, about four to six hours. Runs write to `runs/hive-campaign/` from a frozen copy of the source.
   After a stop, run `runs/hive-campaign/launch.sh` again: it resumes. Progress is in `logs/status`.
-  When all sixteen are done, run `scripts/compare_hive.py` once with fixture set 1. The decision rule is in [the hive mind document](docs/hive_mind.md)
+  When all sixteen are done, run `scripts/compare_hive.py` once with fixture set 1. The decision rule is in [the centralized control document](docs/centralized_control.md)
   and in `scripts/compare_hive.py`. The user launched it after being told that the hive's menu of
   orders includes "follow the squad rules" as its starting behavior.
+- On 30 December the user chose the name **centralized control** (« contrôle centralisé ») instead of
+  hive mind, and removed the third option, the hierarchical mode. The project compares two systems
+  only: centralized control and independent units. The mode is gone from plans and example profiles.
+  The texts are renamed. **To do after the campaign:** rename `hive` in the code, profiles and
+  scripts, keeping saved networks loadable.

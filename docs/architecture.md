@@ -46,7 +46,8 @@ numbers and reads plain numbers back.
 
 `Game.look(unit)` returns what one unit is allowed to know: visible cells, contacts,
 sightings, legal moves, turns and targets. In C, every decision of a unit reads that same
-view. A hive's decision reads the views of its own team, and nothing of the other one.
+view. Under centralized control, a decision reads the views of its own team, and nothing of the
+other one.
 Reading a game returns copies, so nothing outside can edit it.
 
 Random draws are owned by the game: one stream for contested cells, and one per unit for
@@ -96,7 +97,7 @@ are saved with each choice, so PPO never calls the rule again.
 | Profile version | What the network chooses |
 | --- | --- |
 | 6, 8 | A short maneuver around the scripted policy. See [the training protocols](individual_tactical_ppo.md). |
-| 9 | The action of each unit at every tick, for a team or for one unit alone. See [the hive mind](hive_mind.md). |
+| 9 | The action of each unit at every tick, for a team or for one unit alone. See [centralized control](centralized_control.md). |
 
 Versions 1 to 5 used the Python engine and earlier rules. They can be run from
 [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768).
@@ -114,8 +115,9 @@ and duplicate YAML keys are errors. Version 2 also supports an optional
 For each zero-based replicate, the planner derives seeds using NumPy
 `SeedSequence(root_seed, spawn_key=(stream_id, replicate))`. The two generated
 32-bit words become one integer, low word first. Stream 0 belongs to the shared
-scenario. Streams 1, 2 and 3 belong to decentralized, centralized and hierarchical
-policies respectively. These IDs are fixed. Subsetting or reordering modes leaves
+scenario. Streams 1 and 2 belong to decentralized and centralized policies. These IDs are
+fixed. Stream 3 belonged to a hierarchical mode, removed on 30 December 2026: plans
+that list it are rejected, and the seeds of the other two modes are unchanged. Subsetting or reordering modes leaves
 each surviving assignment reproducible. To use a seed, construct and retain a
 `numpy.random.Generator(numpy.random.PCG64(seed))` for its owner.
 
@@ -163,7 +165,8 @@ spectators and analysis only.
 
 ## Open research questions
 
-- Does a hive mind beat independent units with the same training? See [the pilot](hive_mind.md).
+- Does centralized control beat independent units with the same training? See
+  [the campaign](centralized_control.md).
 - Which sample size and success rule will support that comparison?
 - How would limited communication between units and their commander change it?
 

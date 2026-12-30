@@ -1,5 +1,6 @@
-"""Decide whether hives or independent teams are stronger, with the rule of docs/hive_mind.md.
+"""Decide whether hives or independent teams are stronger.
 
+The rule is in docs/centralized_control.md. Hives are the networks under centralized control.
 Every hive plays every independent network, then both kinds play the same outside opponents.
 This script never trains and never selects a network.
 """

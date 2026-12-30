@@ -7,9 +7,9 @@ from numpy.random import SeedSequence
 
 from gmcs.config import Config, Mode
 
-# These stream IDs are part of the reproducibility contract for plan version 1.
+# These stream IDs are part of the reproducibility contract. ID 3 belonged to a removed mode.
 _SCENARIO = 0
-_POLICY = {Mode.DECENTRALIZED: 1, Mode.CENTRALIZED: 2, Mode.HIERARCHICAL: 3}
+_POLICY = {Mode.DECENTRALIZED: 1, Mode.CENTRALIZED: 2}
 
 
 @dataclass(frozen=True, slots=True)

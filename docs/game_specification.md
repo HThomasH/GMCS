@@ -1,8 +1,8 @@
 # Gameplay specification
 
 **Status: the simulator plays revision 11.** Revision 11 is revision 9 with the changes listed under
-revisions 10 and 11. Earlier revisions, controller goals, replays of submitted actions and trusted
-scripts that attack outside the action mask belong to the former Python engine, in
+revisions 10 and 11. Earlier revisions, goals given by a controller (the former hierarchical mode),
+replays of submitted actions and trusted scripts that attack outside the action mask belong to the former Python engine, in
 [commit `bd62768`](https://github.com/HThomasH/GMCS/tree/bd62768). Every action now follows the
 mask. This document owns the semantics of the original
 fictional grid game used in GMCS experiments. A gameplay decision becomes
@@ -10,8 +10,8 @@ authoritative here before a rule, generator or policy relies on it.
 
 ## Agreed scope
 
-The simulator will use the same game dynamics for decentralized,
-centralized and hierarchical decision makers. Each mode's information access
+The simulator uses the same game dynamics for decentralized and
+centralized decision makers. Each mode's information access
 will be declared explicitly in the experiment protocol.
 
 ## Terrain
@@ -243,7 +243,7 @@ decision tick, capture reports from the state after the preceding engine step,
 before receiving any policy choice for this tick. Generate one report per unit
 from that same state. The report contains the complete static terrain grid
 and starting anchors, the unit's own state, full type specification and
-deployment cell, and its current goal if assigned by a controller. Terrain codes use LAND
+deployment cell. Terrain codes use LAND
 `0`, WATER `1` and MOUNTAIN `2`, in row-major order. A separate row-major
 visibility mask uses `1` for currently visible cells and `0` for unknown occupancy.
 A visible cell without a current contact or the observer itself is empty.
@@ -262,43 +262,19 @@ A destroyed unit's report is available to the simulation host for inspection.
 Its visibility mask is all zero and its contacts, if any, are historical.
 Only active units participate in policy decisions.
 
-In decentralized mode each unit policy receives its own report. A controller
-receives its identity, its own parameters and the separate raw reports of its
-direct subordinates, including their current assignments. Each unit can have
-one direct controller from the same team. The destination assignment interface
-accepts a goal and named parameters for each active subordinate. Goal coordinates
-must be inside the grid. Parameter names are unique nonempty
-strings and values are booleans, integers, finite floats or strings.
-An assignment replaces the unit's goal and parameters immediately for its
-decision that tick and persists until replaced or reset. Each unit policy sees
-only its report and its own assignment. Communication is vertical between the
-controller and its direct units. There are no peer exchanges or direct
-messages from opponents. Reports and assignments are immutable values.
+In decentralized mode each unit decides from its own report. In centralized mode one
+commander receives the reports of all its active units and chooses their actions. It keeps
+the last sightings of its fallen units. Independent units exchange nothing. See
+[centralized control](centralized_control.md) for what each system knows.
 
 For example, on the terrain above, a tank at `(2, 5)` looking south with vision
 range one detects an enemy drone at `(3, 5)` with 20 HP at tick zero. The drone
 moves south to `(4, 5)` before tick one, beyond the tank's range. The mask
 shows `(3, 5)` visible and empty, and the drone contact still
 shows `(3, 5)` and 20 HP from tick zero, marked historical. A later sighting
-replaces that record. If the tank's controller assigns a goal at tick one,
-the tank receives it for its tick-one action. Its allies' reports stay at the
-controller. Revision 6 specifies which information can reach policy decisions.
-The engine action replay defined in revision 5 is unchanged.
+replaces that record.
 
-## Modular decisions
-
-The common goal is `HOLD` or `GOTO(x, y)`, with x as column and y as row.
-`HOLD` suppresses move proposals while allowing attack or idle. A `GOTO` goal
-must be on the grid. Reaching the destination also suppresses movement for
-that decision. A destination is an intent, so it need not have a known path.
-
-Autonomous units select their goal from their own reports each decision tick.
-In destination-based hierarchical control, a controller assigns goals to its
-direct active subordinates using their authorized reports. An assigned goal
-persists until replaced or reset. A subordinate without an assignment holds.
-Both modes use the same type-specific movement, target and action interfaces.
-In direct centralized control, a controller chooses primary actions for its
-direct active subordinates.
+## Legal actions
 
 The action mask uses the tick-start state and the unit's own observations.
 It lists move eligibility in compass order N, NE, E, SE, S, SW, W, NW.
@@ -307,45 +283,15 @@ Joint occupancy and contention are resolved by the engine. Attack mask entries
 are indexed by the sorted IDs of currently observed contacts and admit only
 eligible enemy targets at their current cells. Historical contacts have no
 entries. An active unit in a running episode can always idle. A destroyed unit
-has no legal actions. Direct unit actions and controller actions are validated
-against this same mask for the unit that would execute the action. The modular
-interface also applies the goal's movement restriction to its proposals. A
-controller can use its reports to coordinate goals and movement, but a peer
-sighting or information passed in a goal or parameter grants no attack
-eligibility. Trusted script and replay submissions use the engine interface,
-which validates and resolves attacks after movement.
-
-For example, a unit at (row 2, column 3) with `GOTO(4, 2)` can propose east
-if terrain and cooldown allow it. That proposal can succeed even if a unit
-currently occupies the destination, provided the occupant moves away in the
-same batch. With `HOLD`, east is masked and a visible enemy in range can still
-be targeted.
+has no legal actions. Every action is checked against the mask of the unit that
+executes it, whoever chose it. A commander can use its reports to coordinate
+movement, but what another unit sees grants no attack eligibility.
 
 For example, a tank at (row 2, column 2) with vision and interaction range one
-cannot target an enemy at (row 2, column 4) at tick start, even if its controller
-sees that enemy in a second tank's report. An attack from a unit policy or
-controller is rejected for the first tank, even if the enemy moves west on
+cannot target an enemy at (row 2, column 4) at tick start, even if its commander
+sees that enemy in a second tank's report. An attack is
+rejected for the first tank, even if the enemy moves west on
 the same tick. The second tank may attack if its own mask permits that target.
-A trusted script can submit the first tank's attack and the enemy's westward
-move together, and the engine can register a hit from their resulting cells.
-Revision 9 applies the policy eligibility contract across dispatch interfaces.
-
-### Reference ship patrol
-
-When a ship under the direct destination controller reaches its assigned
-`GOTO`, the controller uses the ship's terrain and current contacts to assign
-another reachable water cell. It prefers water adjacent to land or mountains
-and visits waypoints in angular order around the map center. Ships deployed
-toward opposite starting regions sweep in opposite directions. The controller
-excludes current contacts and other reserved destinations from waypoint choices.
-It keeps an unfinished `GOTO` or explicit `HOLD`. If no waypoint is available,
-it keeps the reached `GOTO` and checks again on the next assignment. The
-rule-based unit policy continues to prioritize attacks and firing position.
-
-For example, on a three-cell horizontal strip of water between two rows of
-land, a ship at the west end with a reached `GOTO` can patrol to the middle
-or east end. If a current contact occupies the middle cell, the east end is
-also unreachable. The controller keeps the west goal until a path opens.
 
 ## Outcome, scores and training rewards
 
@@ -392,7 +338,7 @@ directions as payload. It uses the same headings as movement, starting north
 at 0 degrees and increasing clockwise in 45-degree increments. An active unit
 in a running episode may pivot to any of these headings, including the one it
 already faces. Its legal-action mask offers pivots independently of movement
-readiness, attack readiness and goal restrictions. Destroyed units have no
+readiness and attack readiness. Destroyed units have no
 legal pivots.
 
 Resolve movement, apply pivots and then evaluate the joint attack batch.
@@ -470,7 +416,7 @@ Revision 11 inherits revision 10 and restricts `PIVOT` to active tanks and
 ships. A drone has no legal pivot direction, including its current heading.
 The engine rejects a submitted drone pivot before resolving any action in
 that batch. The tick, unit states, observation reports and random stream
-stay at their pre-submission values. The controller may resubmit a valid
+stay at their pre-submission values. The team may resubmit a valid
 batch for the same tick.
 
 Drone headings still follow successful movement, and the drone keeps its
