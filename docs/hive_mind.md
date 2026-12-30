@@ -43,3 +43,24 @@ and 902, 240 generations of 32 games. Development evaluation on fixture set 1 of
 200 fixtures from both seats against the squad, tactical and pursuit policies and against networks
 45, 56 and 57. The pilot only checks that learning works, meaning a gain over the squad rules beyond
 two standard errors. It does not compare the two systems: two seeds are too few.
+
+### Results
+
+Mean score over 200 fixtures from both seats, after 240 generations. The squad column is the scripted
+squad policy playing the same fixtures. Standard errors are between 0.002 and 0.012.
+
+| Opponent | Squad rules | Hive 901 | Hive 902 | Independent 901 | Independent 902 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Squad | 0.000 | +0.002 | −0.047 | −0.043 | −0.023 |
+| Tactical | +0.167 | +0.038 | −0.069 | −0.058 | −0.015 |
+| Pursuit | +0.33 | +0.197 | +0.240 | +0.272 | +0.253 |
+| Network 45 | −0.05 | +0.044 | +0.017 | −0.026 | −0.028 |
+| Network 56 | −0.32 | +0.098 | +0.030 | −0.052 | −0.027 |
+| Network 57 | −0.30 | +0.085 | +0.009 | +0.002 | +0.018 |
+| Mean | −0.03 | +0.077 | +0.030 | +0.016 | +0.030 |
+
+Learning works: all four runs beat the squad rules on average, by 0.04 to 0.11, with large gains
+against trained networks. All four also lost strength against the scripted policies during the first
+120 generations. Three of them were still recovering at the end, so 240 generations is too short.
+Hive 901 was the only run at or above zero against all six opponents. With two seeds per system,
+this does not show that the hive is stronger.
