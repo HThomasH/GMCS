@@ -109,22 +109,38 @@ export function createWorld(scene, replay, teams, assets) {
     return sum / total;
   };
   const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // Distance in cells to the edge of a mountain: positive inside, negative outside.
+  const inside = (x, z) => {
+    const c0 = Math.floor(x), r0 = Math.floor(z), rock = code(r0, c0) === MOUNTAIN;
+    for (let reach = 1, best = 9; ; reach += 2) {
+      for (let r = r0 - reach; r <= r0 + reach; r++) for (let c = c0 - reach; c <= c0 + reach; c++) {
+        if ((code(r, c) === MOUNTAIN) !== rock) best = Math.min(best, Math.hypot(Math.max(r - z, 0, z - r - 1), Math.max(c - x, 0, x - c - 1)));
+      }
+      if (best <= reach || !rock || reach > 4) return rock ? best : -best;
+    }
+  };
+  const ridged = (x, z, k, c) => 1 - Math.abs(noiseAt(x * k, z * k, c) * 2 - 1);
+  // Mountains rise from their edge to a crest, higher when they are wider.
   const raw = (x, z) => {
     const wx = x + (noiseAt(x * 0.06, z * 0.06, 0) - 0.5) * 0.9, wz = z + (noiseAt(x * 0.06, z * 0.06, 1) - 0.5) * 0.9;
-    const land = mask(wx, wz, v => v !== WATER), rock = mask(wx, wz, v => v === MOUNTAIN);
-    const shore = smooth(0.18, 0.72, land);
-    let h = -1.1 + 1.3 * shore + (noiseAt(x * 0.05, z * 0.05, 2) - 0.5) * 0.5 * smooth(0.6, 1, land);
-    const ridge = 1 - Math.abs(noiseAt(x * 0.075, z * 0.075, 1) * 2 - 1);
-    const fine = 1 - Math.abs(noiseAt(x * 0.21, z * 0.21, 0) * 2 - 1);
-    const crag = 1 - Math.abs(noiseAt(x * 0.47, z * 0.47, 2) * 2 - 1), chip = 1 - Math.abs(noiseAt(x * 1.15, z * 1.15, 3) * 2 - 1);
-    const foot = smooth(0.02, 0.55, rock), wall = smooth(0.2, 0.75, rock), top = smooth(0.45, 1, rock);
-    // Scree at the foot, a broken cliff, then sharp ridges.
-    return h + foot * (0.16 + 0.12 * crag) + wall * (0.28 + 0.62 * ridge + 0.34 * crag * fine) + top * (1.05 * ridge * ridge * fine + 0.24 * crag)
-      + (chip - 0.6) * (0.02 + 0.17 * wall) * smooth(0.5, 1, land);
+    const land = mask(wx, wz, v => v !== WATER);
+    const h = -1.1 + 1.3 * smooth(0.18, 0.72, land) + (noiseAt(x * 0.05, z * 0.05, 2) - 0.5) * 0.5 * smooth(0.6, 1, land)
+      + (ridged(x, z, 1.15, 3) - 0.6) * 0.02 * smooth(0.5, 1, land);
+    const d = inside(wx + (noiseAt(x * 0.17, z * 0.17, 2) - 0.5) * 0.7, wz + (noiseAt(x * 0.17, z * 0.17, 3) - 0.5) * 0.7);
+    if (d < -0.5) return [h, 0];
+    const crest = 0.62 + 0.75 * ridged(x, z, 0.085, 1) * ridged(x, z, 0.19, 0), up = Math.max(0, d);
+    const rise = 0.14 * smooth(-0.5, 0.25, d) + 1.55 * crest * up ** 0.9;
+    return [h + rise * (0.86 + 0.28 * ridged(x, z, 0.31, 2)) + 0.1 * smooth(0, 0.8, d) * (ridged(x, z, 0.8, 0) - 0.5), smooth(-0.5, 0, d)];
   };
 
   const step = 11, side = n * step + 1, heights = new Float32Array(side * side);
-  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) heights[j * side + i] = raw(i / step, j / step);
+  const rocky = new Float32Array(side * side), hold = rocky.map((_, k) => 0.7 + 1.6 * noiseAt((k % side) / step * 0.23, Math.floor(k / side) / step * 0.23, 1));
+  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) [heights[j * side + i], rocky[j * side + i]] = raw(i / step, j / step);
+  const crags = rocky.map((_, k) => {
+    const x = k % side / step, z = Math.floor(k / side) / step, d = Math.max(0, heights[k] - 0.2);
+    return Math.min(1, d * 1.5) * (0.17 * (ridged(x, z, 0.62, 0) ** 2 - 0.35) + 0.09 * (ridged(x, z, 1.4, 1) - 0.5) + 0.05 * (ridged(x, z, 3.1, 3) - 0.5));
+  });
+  erode(heights, rocky, hold, crags, side, step);
   const height = (x, z) => {
     const u = Math.min(side - 1.001, Math.max(0, (x + half) * step)), v = Math.min(side - 1.001, Math.max(0, (z + half) * step));
     const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * side + i;
@@ -175,11 +191,12 @@ export function createWorld(scene, replay, teams, assets) {
         vec3 dirt = layer(t_dirt, q * 0.9) * vec3(0.46, 0.50, 0.54);
         vec3 sand = layer(t_sand, q * 0.6) * vec3(0.98, 0.88, 0.72);
         vec3 rockA = layer(t_rock, vWorld.zy * 0.62), rockB = layer(t_rock, vWorld.xy * 0.62), rockC = layer(t_rock, vWorld.xz * 0.62);
-        vec3 rock = (rockA * side.x + rockB * side.z + rockC * side.y) * vec3(0.70, 0.73, 0.78) * (0.45 + 0.95 * mid.a);
+        vec3 rock = (rockA * side.x + rockB * side.z + rockC * side.y) * (0.5 + 0.85 * mid.a);
+        rock = mix(rock, vec3(dot(rock, vec3(0.33))), 0.55) * vec3(0.80, 0.80, 0.81);
         rock *= mix(0.8, 1.08, smoothstep(0.35, 0.65, texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.05, vWorld.y * 0.9)).r));  // Strata.
         float kd = smoothstep(0.50, 0.60, mid.g * 0.55 + big.r * 0.45 + (dirt.r - grass.g) * 0.12);
         float ks = 1.0 - smoothstep(0.045, 0.13, h + (tiny.g - 0.5) * 0.05);
-        float kr = clamp(smoothstep(0.11, 0.24, slope + (mid.r - 0.5) * 0.14 + (tiny.r - 0.5) * 0.08) + smoothstep(0.85, 1.3, h + (mid.g - 0.5) * 0.8), 0.0, 1.0);
+        float kr = clamp(smoothstep(0.13, 0.25, slope + (mid.r - 0.5) * 0.14 + (tiny.r - 0.5) * 0.08) + smoothstep(1.1, 1.9, h + (mid.g - 0.5) * 0.9), 0.0, 1.0);
         vec3 c = mix(mix(mix(grass, dirt, kd), sand, ks), rock, kr);
         gWeight = vec4((1.0 - kd) * (1.0 - ks) * (1.0 - kr), kd * (1.0 - ks) * (1.0 - kr), kr, ks * (1.0 - kr));
         float wet = 1.0 - smoothstep(-0.02, 0.055, h);
@@ -254,6 +271,61 @@ export function createWorld(scene, replay, teams, assets) {
 
   const plants = plant(scene, n, code, height, noiseAt, uniforms, assets);
   return {plants, height, uniforms, vision, burns, sky, size: n};
+}
+
+// Rain on the mountains: every drop carves its way down and leaves its load where it slows.
+function erode(heights, rocky, hold, crags, side, step) {
+  const rng = random(5), before = heights.slice(), sources = [];
+  rocky.forEach((v, k) => { if (v > 0.9) sources.push(k); });
+  const at = (x, z) => {
+    const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j, k = j * side + i;
+    const p = heights[k], q = heights[k + 1], r = heights[k + side], s = heights[k + side + 1];
+    return [(p * (1 - a) + q * a) * (1 - b) + (r * (1 - a) + s * a) * b, (q - p) * (1 - b) + (s - r) * b, (r - p) * (1 - a) + (s - q) * a, k, a, b];
+  };
+  const rain = drops => { for (let drop = 0; drop < drops; drop++) {
+    const start = sources[Math.floor(rng() * sources.length)];
+    let x = start % side + rng(), z = Math.floor(start / side) + rng(), dx = 0, dz = 0, speed = 1, water = 1, load = 0;
+    for (let life = 0; life < 45; life++) {
+      if (x < 2 || z < 2 || x > side - 4 || z > side - 4) break;
+      const [h, gx, gz, k, a, b] = at(x, z);
+      if (rocky[k] < 0.02) break;
+      dx = dx * 0.15 - gx * step * 0.85; dz = dz * 0.15 - gz * step * 0.85;
+      const l = Math.hypot(dx, dz);
+      if (l < 1e-5) break;
+      dx /= l; dz /= l; x += dx; z += dz;
+      const fall = at(x, z)[0] - h, room = Math.max(-fall, 0.002) * speed * water * 1.6;
+      if (fall > 0 || load > room) {
+        const left = fall > 0 ? Math.min(fall, load) : (load - room) * 0.25;
+        load -= left;
+        heights[k] += left * (1 - a) * (1 - b); heights[k + 1] += left * a * (1 - b);
+        heights[k + side] += left * (1 - a) * b; heights[k + side + 1] += left * a * b;
+      } else {
+        const cut = Math.min((room - load) * 0.22, -fall);
+        load += cut;
+        for (let r = -1; r <= 2; r++) for (let c = -1; c <= 2; c++) heights[k + r * side + c] -= cut * Math.max(0, 1.6 - Math.hypot(c - a, r - b)) / 4.3;
+      }
+      speed = Math.min(3, Math.sqrt(Math.max(0, speed * speed - fall * step * 0.5)));
+      water *= 0.97;
+    }
+  } };
+  // Rocks fall from the slopes that are too steep to hold them.
+  const near = [-1, 1, -side, side];
+  const slide = passes => { for (let pass = 0; pass < passes; pass++) for (const k of sources) {
+    let low = k;
+    for (const d of near) if (heights[k + d] < heights[low]) low = k + d;
+    const extra = heights[k] - heights[low] - hold[k] / step;
+    if (extra > 0) { heights[k] -= extra * 0.45; heights[low] += extra * 0.45; }
+  } };
+  rain(sources.length * 1.2);
+  slide(24);
+  // Outcrops, then thin gullies between them.
+  for (const k of sources) heights[k] += crags[k] * rocky[k];
+  rain(sources.length * 0.5);
+  slide(3);
+  const sharp = heights.slice();
+  for (const k of sources) heights[k] = sharp[k] * 0.6 + near.reduce((sum, d) => sum + sharp[k + d], 0) * 0.1;
+  // The plain keeps its level: units stand there.
+  for (let k = 0; k < heights.length; k++) heights[k] = before[k] + (heights[k] - before[k]) * rocky[k];
 }
 
 // Keep one leaf card in three and enlarge it. Keep only the largest pieces of wood.
@@ -401,7 +473,7 @@ function plant(scene, n, code, height, noiseAt, uniforms, assets) {
   for (const [name, list] of Object.entries(kinds)) wood(name, list, 0, false);
   wood("birch", spots.bush, 0.3, true);
   const rocks = place(crumple(new THREE.IcosahedronGeometry(0.06, 2), 2.2),
-    new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.95, map: assets.images.rock, normalMap: assets.images["rock-normal"]}), spots.rock, 0.5);
+    new THREE.MeshStandardMaterial({color: 0xa9b4c6, roughness: 0.95, map: assets.images.rock, normalMap: assets.images["rock-normal"]}), spots.rock, 0.5);
   rocks.castShadow = rocks.receiveShadow = true;
 
   const blades = [];
