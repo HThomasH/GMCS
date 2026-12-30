@@ -1,0 +1,77 @@
+# Step to 32 units a team, described in docs/scaling.md. Not approved for a launch.
+# One network commands the whole team from the reports of all its units.
+# campaign32_independent.yaml differs only in its command field.
+version: 9
+game_revision: 11
+policy_schema: 3
+execution_mode: command
+command: centralized
+base_policy: squad
+simulator: native
+rule_exploration: 0.05
+game_config: front_32_game.yaml
+training_map: front_32.yaml
+unit_config: units_rev10_32.yaml
+# Starting cell of each group of the first team. The other team starts opposite.
+groups: [[47, 14], [47, 49], [56, 24], [56, 40]]
+opponent_schedule: varied_mix_v3
+# Frozen networks of the earlier runs. They are kept outside source control.
+trained_opponents:
+  ai42:
+    checkpoint: ../runs/tactical-ppo-long/ia-entrainees/seed-42-generation-160.pt
+    sha256: 3d9cf0f7528f6b3d3cdcb1e78c2f7db11cb7c5e45a5de7472ad7d60bec85c0c7
+  ai43:
+    checkpoint: ../runs/tactical-ppo-long/ia-entrainees/seed-43-generation-160.pt
+    sha256: 30a20a9e1ac3752a53718841e0c3dbc1effec82decc1ff571fb7f04801a5c52b
+  ai44:
+    checkpoint: ../runs/tactical-ppo-long/ia-entrainees/seed-44-generation-160.pt
+    sha256: da7fddda7e3d74e35b2c802fafc8664cec6cfb62b8bdd9afedbc2c0bad3d115c
+  ai45:
+    checkpoint: ../runs/tactical-ppo-long/ia-entrainees/seed-45-generation-160.pt
+    sha256: a3ea9ff88c5670921c1cb027d4c7dffefbb76511477d48012a731a219926b91c
+  ai50:
+    checkpoint: ../runs/squad-ppo/ia-entrainees/seed-50-generation-240.pt
+    sha256: e770af808eeb387d8d9677e031f49674f88c4b30655bd7e1ae688a3a40633e78
+  ai51:
+    checkpoint: ../runs/squad-ppo/ia-entrainees/seed-51-generation-240.pt
+    sha256: 136d4a1f80045bea7cc6db6cf1096eff1c3da15d2e5ac1bcab9ed4eab2fe3308
+  ai52:
+    checkpoint: ../runs/squad-ppo/ia-entrainees/seed-52-generation-240.pt
+    sha256: 0a997d661d774ea6dab9e286f1c3d6740b23007e0cc27a6a1849d5002ad463dd
+  ai53:
+    checkpoint: ../runs/squad-ppo/ia-entrainees/seed-53-generation-240.pt
+    sha256: 6f27af2f4ceff9252050ba51fdcd7d46c589519ec0008ca30c6c812f6db08206
+  ai54:
+    checkpoint: ../runs/squad-ppo-long/ia-entrainees/seed-54-generation-2400.pt
+    sha256: ad71de2d0a2bd28db88515b9f4ca731528bdfaea3122bee6bd39cf54f804fef9
+  ai55:
+    checkpoint: ../runs/squad-ppo-long/ia-entrainees/seed-55-generation-2400.pt
+    sha256: 8c476ef3770a6d8dfd94cffdb5eaa8662cef15d27811941c44490a9cb064bb04
+  ai56:
+    checkpoint: ../runs/squad-ppo-long/ia-entrainees/seed-56-generation-2400.pt
+    sha256: e7683f08c6e9466c8594538a14ab8d7f198bf287e3719a69f70b55e6c315a468
+  ai57:
+    checkpoint: ../runs/squad-ppo-long/ia-entrainees/seed-57-generation-2400.pt
+    sha256: 08a6d8d7f258cf31775b13c728400fb28a9ad82d44c5453ca571917efb8ad0a5
+max_steps: 1440
+goal_hidden: 24
+train_goals: false
+train_execution: true
+train_types: [tank, ship, drone]
+erl:
+  generations: 2400
+  evolution: false
+  population_size: 1
+  elite_count: 1
+  gradient_candidates: 1
+  rollout_episodes: 16
+  fitness_episodes: 1
+  validation_episodes: 4
+  test_episodes: 4
+  history_size: 4
+  hidden: 64
+  learning_rate: 0.003
+  gamma: 0.98
+  epochs: 8
+  workers: 1
+  device: cpu

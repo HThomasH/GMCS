@@ -1,0 +1,33 @@
+version: 1
+specs:
+  tank:
+    health: 90
+    damage: 45
+    attack_frequency: 0.2222222222222222
+    interaction_range: 3
+    vision_range: 5
+    field_of_view: 120
+    movement_speed: 1
+    point_value: 3
+  ship:
+    health: 200
+    damage: 20
+    attack_frequency: 0.3333333333333333
+    interaction_range: 4
+    vision_range: 6
+    field_of_view: 180
+    movement_speed: 2
+    point_value: 4
+  drone:
+    health: 45
+    damage: 12
+    attack_frequency: 1
+    interaction_range: 3
+    vision_range: 8
+    field_of_view: 360
+    movement_speed: 3
+    point_value: 2
+composition:
+  tank: 32
+  ship: 16
+  drone: 16

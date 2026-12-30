@@ -1,17 +1,24 @@
-/* Fast replica of one training match on a fixed map with revision 11 rules.
+/* The game: rules of revision 11, what each unit knows, scripted policies and networks.
  *
- * The Python modules define the game. This file repeats their arithmetic, tie-breaking
- * and random draws in the same order, so that a match gives the same result. Change it
- * only together with them: tests/test_native.py compares both, match by match.
+ * docs/game_specification.md describes the rules. tests/test_reference_games.py keeps their
+ * exact results, including tie-breaking and the order of the random draws.
+ * simulator.py compiles this file for small games, and again for large ones.
  */
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef LARGE
+#define SIZE_MAX_ 128
+#define UNITS 128
+typedef unsigned __int128 Bits; /* one bit per column of a map, or per unit */
+#else
 #define SIZE_MAX_ 64
+#define UNITS 64
+typedef uint64_t Bits;
+#endif
 #define CELLS (SIZE_MAX_ * SIZE_MAX_)
-#define UNITS 32
 #define TYPES 3
 #define CHOICES 6
 #define ORDERS 48 /* most entries of one choice */
@@ -48,17 +55,23 @@ typedef struct {
     /* Derived below. */
     Moves moves[TYPES][CELLS];
     int radius[TYPES], nearest[TYPES][CELLS];     /* closest cell each type can enter */
-    uint64_t *sees[TYPES], *fires[TYPES];
+    Bits *sees[TYPES], *fires[TYPES];
+    uint8_t row[CELLS], col[CELLS];
+    /* First directions of the shortest paths to a goal on an empty map, by type, side of the
+     * tie-breaking and goal. Each table is computed when a unit first needs it. */
+    uint8_t **routes[TYPES][2];
 } World;
 
 typedef struct { const float *w1, *b1, *w2, *b2, *w3, *b3; } Net; /* w1 is input-major */
 
 typedef struct {
-    int type, team, cell, region, policy, base, hidden, ticks, capacity;
+    int type, team, cell, region, policy, base, hidden, ticks, capacity, lists;
     uint64_t state_hi, state_lo, inc_hi, inc_lo; /* PCG64 */
     Net net;
     const double *prior; /* by number of legal choices: other, first */
-} Setup; /* capacity is the largest team the unit's network can list */
+} Setup;
+/* Capacity is the largest team the unit's network can list. With lists, the network is that
+ * of network.c: it takes any team, and its weights all start at net.w1. */
 
 typedef struct {
     double score;
@@ -66,6 +79,11 @@ typedef struct {
     int kinds[4];
     int samples[UNITS], lived[UNITS];
 } Result;
+
+static inline int lowest(Bits row) {
+    uint64_t low = (uint64_t)row;
+    return low ? __builtin_ctzll(low) : 64 + __builtin_ctzll((uint64_t)((unsigned __int128)row >> 64));
+}
 
 typedef struct { __uint128_t state, inc; int buffered; uint32_t rest; } Rng;
 
@@ -113,8 +131,7 @@ static double wrap(double x) { /* Python's x % 360 */
 }
 
 static double gap_of(const World *w, int a, int b) {
-    int s = w->size;
-    return w->dist[abs(a / s - b / s)][abs(a % s - b % s)];
+    return w->dist[abs(w->row[a] - w->row[b])][abs(w->col[a] - w->col[b])];
 }
 
 static int clear_line(const World *w, int origin, int target) {
@@ -133,15 +150,15 @@ static int clear_line(const World *w, int origin, int target) {
     return 1;
 }
 
-static uint64_t *pose(const World *w, uint64_t *const *table, int type, int cell, int heading) {
+static Bits *pose(const World *w, Bits *const *table, int type, int cell, int heading) {
     return table[type] + ((size_t)cell * 8 + heading) * (2 * w->radius[type] + 1);
 }
 
-static int looks_at(const World *w, uint64_t *const *table, int type, int cell, int heading,
+static int looks_at(const World *w, Bits *const *table, int type, int cell, int heading,
                     int target) {
-    int s = w->size, row = target / s - cell / s + w->radius[type];
+    int row = w->row[target] - w->row[cell] + w->radius[type];
     if (row < 0 || row > 2 * w->radius[type]) return 0;
-    return pose(w, table, type, cell, heading)[row] >> (target % s) & 1;
+    return pose(w, table, type, cell, heading)[row] >> w->col[target] & 1;
 }
 
 static int walkable(const World *w, int type, int row, int col) {
@@ -155,7 +172,13 @@ int gmcs_setup_size(void) { return (int)sizeof(Setup); }
 int gmcs_result_size(void) { return (int)sizeof(Result); }
 
 void gmcs_free(World *w) {
-    for (int t = 0; t < TYPES; t++) { 
+    int n = w->size * w->size;
+    for (int t = 0; t < TYPES; t++) {
+        for (int side = 0; side < 2; side++) {
+            for (int goal = 0; w->routes[t][side] && goal < n; goal++) free(w->routes[t][side][goal]);
+            free(w->routes[t][side]);
+            w->routes[t][side] = 0;
+        }
         free(w->sees[t]);
         free(w->fires[t]);
         w->sees[t] = w->fires[t] = 0;
@@ -165,18 +188,23 @@ void gmcs_free(World *w) {
 int gmcs_prepare(World *w) {
     int s = w->size, n = s * s;
     double diagonal = sqrt(2.0);
+    for (int cell = 0; cell < n; cell++) {
+        w->row[cell] = (uint8_t)(cell / s);
+        w->col[cell] = (uint8_t)(cell % s);
+    }
     for (int t = 0; t < TYPES; t++) {
         const Spec *spec = &w->spec[t];
         int reach = (int)floor(spec->vision), radius = reach < s ? reach : s - 1;
         int rows = 2 * radius + 1;
         w->radius[t] = radius;
-        w->sees[t] = calloc((size_t)n * 8 * rows, sizeof(uint64_t));
-        w->fires[t] = calloc((size_t)n * 8 * rows, sizeof(uint64_t));
-        if (!w->sees[t] || !w->fires[t]) return -1;
+        w->sees[t] = calloc((size_t)n * 8 * rows, sizeof(Bits));
+        w->fires[t] = calloc((size_t)n * 8 * rows, sizeof(Bits));
+        for (int side = 0; side < 2; side++) w->routes[t][side] = calloc((size_t)n, sizeof(uint8_t *));
+        if (!w->sees[t] || !w->fires[t] || !w->routes[t][0] || !w->routes[t][1]) return -1;
         for (int cell = 0; cell < n; cell++) {
-            int row = cell / s, col = cell % s, close = -1;
-            for (int i = 0; i < n; i++)
-                if (walkable(w, t, i / s, i % s)
+            int row = cell / s, col = cell % s, close = walkable(w, t, row, col) ? cell : -1;
+            for (int i = 0; i < n && close != cell; i++)
+                if (walkable(w, t, w->row[i], w->col[i])
                     && (close < 0 || gap_of(w, i, cell) < gap_of(w, close, cell))) close = i;
             w->nearest[t][cell] = close;
             Moves *m = &w->moves[t][cell];
@@ -201,9 +229,9 @@ int gmcs_prepare(World *w) {
                         double limit = spec->fov / 2;
                         if ((r != row || c != col) && spec->fov < 360 && angle > limit
                             && !close_to(angle, limit, 1e-12)) continue;
-                        pose(w, w->sees, t, cell, h)[r - row + radius] |= 1ULL << c;
+                        pose(w, w->sees, t, cell, h)[r - row + radius] |= (Bits)1 << c;
                         if (far <= spec->range)
-                            pose(w, w->fires, t, cell, h)[r - row + radius] |= 1ULL << c;
+                            pose(w, w->fires, t, cell, h)[r - row + radius] |= (Bits)1 << c;
                     }
                 }
         }
@@ -213,7 +241,7 @@ int gmcs_prepare(World *w) {
 
 /* ---- Priority queue ordered by cost, then by key ---- */
 typedef struct { double cost; int key; } Item;
-typedef struct { int count; Item item[CELLS * 8 * 4]; } Queue;
+typedef struct { int count; Item item[CELLS * 8 * 4]; } Queue; /* kept last in a match */
 
 static inline int before(Item a, Item b) {
     return a.cost < b.cost || (a.cost == b.cost && a.key < b.key);
@@ -262,12 +290,14 @@ typedef struct {
 
 typedef struct { int tick, cell, heading; double health; } Sighting;
 
+typedef struct { double far; int id; const Sighting *seen; } Known; /* one unit in a list */
+
 /* What one unit is authorized to use this tick. */
 typedef struct {
     int id, allies, enemies, targets, ally[UNITS], enemy[UNITS], target[UNITS];
     int can_move;
-    uint64_t busy[SIZE_MAX_];
-    const uint64_t *sight;
+    Bits busy[SIZE_MAX_];
+    const Bits *sight;
 } View;
 
 typedef struct {
@@ -279,20 +309,24 @@ typedef struct {
     Sighting memory[UNITS][UNITS];
     int group[GROUPS][CELLS];
     double reach[CELLS], best[CELLS * 8];
+    int touched[CELLS], touches;                  /* cells with a finite reach, or -1 */
+    Bits near[SIZE_MAX_];                         /* cells within range of a pursued enemy */
     int stamp[CELLS * 8], opened[CELLS], led[CELLS], call;
     View view[UNITS];
     int played[UNITS];
+    Known shared[2][UNITS];                       /* enemies known to a whole team this tick */
+    int shared_count[2];                          /* or -1 before they are gathered */
     Item leader[CELLS];
     Queue queue;
 } Game;
 
-static inline int marked(const World *w, const uint64_t *rows, int cell) {
-    return rows[cell / w->size] >> (cell % w->size) & 1;
+static inline int marked(const World *w, const Bits *rows, int cell) {
+    return rows[w->row[cell]] >> w->col[cell] & 1;
 }
 
 static int in_sight(const World *w, const Unit *u, const View *v, int cell) {
-    int row = cell / w->size - u->cell / w->size + w->radius[u->type];
-    return row >= 0 && row <= 2 * w->radius[u->type] && (v->sight[row] >> (cell % w->size) & 1);
+    int row = w->row[cell] - w->row[u->cell] + w->radius[u->type];
+    return row >= 0 && row <= 2 * w->radius[u->type] && (v->sight[row] >> w->col[cell] & 1);
 }
 
 static int ready(double cooldown, double dt) {
@@ -304,14 +338,14 @@ static void observe(Game *g, int id, View *v) {
     const Unit *u = &g->unit[id];
     v->id = id;
     v->allies = v->enemies = v->targets = 0;
-    memset(v->busy, 0, sizeof(uint64_t) * w->size);
+    memset(v->busy, 0, sizeof(Bits) * w->size);
     v->sight = pose(w, w->sees, u->type, u->cell, u->heading);
     int loaded = ready(u->attack_cooldown, w->dt);
     for (int i = 0; i < g->count; i++) {
         const Unit *o = &g->unit[i];
         if (i == id || !o->alive || !in_sight(w, u, v, o->cell)) continue;
         g->memory[id][i] = (Sighting){g->tick, o->cell, o->heading, o->health};
-        v->busy[o->cell / w->size] |= 1ULL << (o->cell % w->size);
+        v->busy[w->row[o->cell]] |= (Bits)1 << w->col[o->cell];
         if (o->team == u->team) v->ally[v->allies++] = i;
         else {
             v->enemy[v->enemies++] = i;
@@ -322,16 +356,30 @@ static void observe(Game *g, int id, View *v) {
     v->can_move = ready(u->move_cooldown, w->dt);
 }
 
+/* The length of the shortest path between two cells if nothing stood in between. */
+static inline double at_least(const World *w, int a, int b) {
+    int rows = abs(w->row[a] - w->row[b]), cols = abs(w->col[a] - w->col[b]);
+    return rows > cols ? rows + 0.41421356 * cols : cols + 0.41421356 * rows;
+}
+
 /* Shortest distances from the goals. Every step costs at least one, so cells whose distances
  * share a whole part cannot improve each other: each group is final when its turn comes.
- * With a stop cell, only the distances below its own are complete. */
-static void spread(Game *g, int type, const uint64_t *busy, const int *goals, int count,
+ * With a stop cell, only the distances below its own are complete, and cells that cannot lie
+ * on a path to it within the limit are left out. */
+static void spread(Game *g, int type, const Bits *busy, const int *goals, int count,
                    int stop, double limit) {
     const World *w = g->w;
     double *reach = g->reach;
     int (*group)[CELLS] = g->group, sizes[GROUPS] = {0}, waiting = count;
-    for (int i = 0, n = w->size * w->size; i < n; i++) reach[i] = INFINITY;
-    for (int i = 0; i < count; i++) { reach[goals[i]] = 0; group[0][sizes[0]++] = goals[i]; }
+    int *touched = g->touched, total = g->touches;
+    if (total < 0) for (int i = 0; i < CELLS; i++) reach[i] = INFINITY;
+    else for (int i = 0; i < total; i++) reach[touched[i]] = INFINITY;
+    total = 0;
+    for (int i = 0; i < count; i++) {
+        reach[goals[i]] = 0;
+        group[0][sizes[0]++] = touched[total++] = goals[i];
+    }
+    g->touches = total;
     for (int now = 0; waiting; now++) {
         int k = now % GROUPS, size = sizes[k];
         if (stop >= 0 && reach[stop] < now + 1) return;
@@ -345,8 +393,10 @@ static void spread(Game *g, int type, const uint64_t *busy, const int *goals, in
             for (int e = 0; e < m->count; e++) {
                 double cost = base + m->length[e];
                 int cell = m->cell[e];
-                if (cost < reach[cell] && cost <= limit && !marked(w, busy, cell)) {
+                if (cost < reach[cell] && cost + (stop < 0 ? 0 : at_least(w, cell, stop)) <= limit
+                    && !marked(w, busy, cell)) {
                     int next = (int)cost % GROUPS;
+                    if (isinf(reach[cell])) touched[g->touches++] = cell;
                     /* A cell already waiting in this group only needs its new distance. */
                     if (isinf(reach[cell]) || (int)reach[cell] != (int)cost) {
                         group[next][sizes[next]++] = cell;
@@ -359,34 +409,80 @@ static void spread(Game *g, int type, const uint64_t *busy, const int *goals, in
     }
 }
 
+/* The first direction of a shortest path from a cell, given the distances to the goal.
+ * Side sets the order of the directions, which breaks ties. */
+static int downhill(const Game *g, int type, int side, int cell) {
+    const Moves *m = &g->w->moves[type][cell];
+    double here = g->reach[cell], best_cost = INFINITY;
+    int best = -1, start = 0;
+    if (isinf(here)) return -1;
+    /* Moves are stored by direction. Side 0 starts from the south. */
+    while (!side && start < m->count && m->dir[start] < 4) start++;
+    for (int k = 0; k < m->count; k++) {
+        int i = start + k < m->count ? start + k : start + k - m->count;
+        double left = g->reach[m->cell[i]], cost = m->length[i] + left;
+        if (left < here && cost < best_cost && !close_to(cost, best_cost, 1e-9)) {
+            best = m->dir[i];
+            best_cost = cost;
+        }
+    }
+    return best;
+}
+
+/* The table of first directions to a goal on an empty map, with 8 where there is none. */
+static const uint8_t *route(Game *g, int type, int side, int goal) {
+    const World *w = g->w;
+    uint8_t **place = &w->routes[type][side][goal], *found = __atomic_load_n(place, __ATOMIC_ACQUIRE);
+    if (found) return found;
+    int n = w->size * w->size;
+    const Bits empty[SIZE_MAX_] = {0};
+    spread(g, type, empty, &goal, 1, -1, INFINITY);
+    /* The other side needs the same distances. */
+    for (int other = 0; other < 2; other++) {
+        uint8_t *table = malloc((size_t)n), *none = 0;
+        if (!table) return 0;
+        for (int cell = 0; cell < n; cell++) {
+            int d = downhill(g, type, other, cell);
+            table[cell] = d < 0 ? 8 : (uint8_t)d;
+        }
+        /* Matches played at the same time share the world. The first table stays. */
+        if (!__atomic_compare_exchange_n(&w->routes[type][other][goal], &none, table, 0,
+                                         __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) free(table);
+    }
+    return __atomic_load_n(place, __ATOMIC_ACQUIRE);
+}
+
 static int shortest_move(Game *g, const View *v, int goal) {
     const World *w = g->w;
     const Unit *u = &g->unit[v->id];
-    if (!walkable(w, u->type, goal / w->size, goal % w->size)) return -1;
+    if (!v->can_move || !walkable(w, u->type, w->row[goal], w->col[goal])) return -1;
     int goals[8], count = 0;
-    if (!marked(w, v->busy, goal)) goals[count++] = goal;
-    else {
+    double limit = INFINITY;
+    if (!marked(w, v->busy, goal)) {
+        /* A path of the empty map that meets no unit in sight stays the shortest. */
+        const uint8_t *table = route(g, u->type, u->region, goal);
+        int cell = u->cell, blocked = 0;
+        double length = 0;
+        while (table && cell != goal && table[cell] < 8) {
+            int d = table[cell];
+            cell += DR[d] * w->size + DC[d];
+            length += DR[d] && DC[d] ? sqrt(2.0) : 1.0;
+            blocked |= marked(w, v->busy, cell);
+        }
+        if (table && cell != goal) return -1;
+        if (table && !blocked) return cell == u->cell ? -1 : table[u->cell];
+        if (table) limit = length + 3;
+        goals[count++] = goal;
+    } else {
         const Moves *m = &w->moves[u->type][goal];
         for (int i = 0; i < m->count; i++)
             if (!marked(w, v->busy, m->cell[i])) goals[count++] = m->cell[i];
     }
-    spread(g, u->type, v->busy, goals, count, u->cell, INFINITY);
-    double here = g->reach[u->cell], best_cost = INFINITY;
-    if (isinf(here) || !v->can_move) return -1;
-    const Moves *m = &w->moves[u->type][u->cell];
-    int best = -1;
-    for (int k = 0; k < 8; k++) {
-        int d = u->region ? k : (k + 4) % 8;
-        for (int i = 0; i < m->count; i++) {
-            if (m->dir[i] != d) continue;
-            double left = g->reach[m->cell[i]], cost = m->length[i] + left;
-            if (left < here && cost < best_cost && !close_to(cost, best_cost, 1e-9)) {
-                best = d;
-                best_cost = cost;
-            }
-        }
-    }
-    return best;
+    /* Try short detours first. Beyond them, search the whole map. */
+    if (!isinf(limit)) spread(g, u->type, v->busy, goals, count, u->cell, limit);
+    if (isinf(limit) || isinf(g->reach[u->cell]))
+        spread(g, u->type, v->busy, goals, count, u->cell, INFINITY);
+    return downhill(g, u->type, u->region, u->cell);
 }
 
 static double exposure(const Game *g, const View *v, int cell) {
@@ -400,6 +496,7 @@ static double exposure(const Game *g, const View *v, int cell) {
 }
 
 static int can_hit(const Game *g, int type, int cell, int alpha, const int *enemies, int count) {
+    if (!marked(g->w, g->near, cell)) return 0;
     for (int i = 0; i < count; i++)
         if (looks_at(g->w, g->w->fires, type, cell, FROM_ALPHA[alpha], g->unit[enemies[i]].cell))
             return 1;
@@ -422,7 +519,15 @@ static int pursue(Game *g, const View *v, const int *enemies, int count, int ran
     if (!v->can_move) return -1;
     Queue *q = &g->queue;
     q->count = 0;
-    int call = ++g->call;
+    int call = ++g->call, range = (int)w->spec[u->type].range, last = w->size - 1;
+    memset(g->near, 0, sizeof(Bits) * w->size);
+    for (int i = 0; i < count; i++) {
+        int row = w->row[g->unit[enemies[i]].cell], col = w->col[g->unit[enemies[i]].cell];
+        Bits columns = (((Bits)2 << (2 * range)) - 1);
+        columns = col >= range ? columns << (col - range) : columns >> (range - col);
+        for (int y = row > range ? row - range : 0; y <= row + range && y <= last; y++)
+            g->near[y] |= columns;
+    }
     const Moves *m = &w->moves[u->type][u->cell];
     for (int i = 0; i < m->count; i++) {
         if (marked(w, v->busy, m->cell[i])) continue;
@@ -510,13 +615,17 @@ static int pick_waypoint(Game *g, const View *v, int search_cell, Rng *rng) {
     int radius = (int)(vision / 2) > 1 ? (int)(vision / 2) : 1;
     int center = w->starts[u->region], unseen = mind->seen[center] < 0, best = -1;
     double top[4] = {0, 0, 0, 0};
-    for (int cell = 0; cell < s * s; cell++) {
+    /* Every step costs at least one, so the reachable cells lie in a square. */
+    int span = (int)(2 * vision > 2 ? 2 * vision : 2), row = w->row[origin], col = w->col[origin];
+    int last_row = row + span < s ? row + span : s - 1, last_col = col + span < s ? col + span : s - 1;
+    for (int y = row > span ? row - span : 0; y <= last_row; y++)
+    for (int cell = y * s + (col > span ? col - span : 0); cell <= y * s + last_col; cell++) {
         if (isinf(g->reach[cell]) || cell == origin || cell == mind->avoid) continue;
         if (search_cell >= 0 && gap_of(w, cell, search_cell) > vision) continue;
         static const int ROW[5] = {0, -1, 1, 0, 0}, COL[5] = {0, 0, 0, -1, 1};
         double fresh = 0;
         for (int i = 0; i < 5; i++) {
-            int r = cell / s + ROW[i] * radius, c = cell % s + COL[i] * radius;
+            int r = y + ROW[i] * radius, c = w->col[cell] + COL[i] * radius;
             if (r < 0 || c < 0 || r >= s || c >= s) continue;
             int seen = mind->seen[r * s + c];
             double age = (g->tick - seen) / 64.0;
@@ -689,14 +798,22 @@ static int nearest_step(const Game *g, const View *v, const int *ids, int count,
     return step;
 }
 
+/* Remember when each cell was last in sight. The scripted policies explore from it. */
+static void remember_sight(Game *g, const View *v) {
+    const World *w = g->w;
+    const Unit *u = &g->unit[v->id];
+    Mind *mind = &g->mind[v->id];
+    int radius = w->radius[u->type], top = u->cell / w->size - radius;
+    for (int r = 0; r <= 2 * radius; r++)
+        for (Bits row = v->sight[r]; row; row &= row - 1)
+            mind->seen[(top + r) * w->size + lowest(row)] = g->tick;
+}
+
 static Act scripted(Game *g, const View *v, int base, Rng *rng) {
     const World *w = g->w;
     Mind *mind = &g->mind[v->id];
     const Unit *u = &g->unit[v->id];
-    int radius = w->radius[u->type], top = u->cell / w->size - radius;
-    for (int r = 0; r <= 2 * radius; r++)
-        for (uint64_t row = v->sight[r]; row; row &= row - 1)
-            mind->seen[(top + r) * w->size + __builtin_ctzll(row)] = g->tick;
+    remember_sight(g, v);
     if (mind->from >= 0 && g->tick > mind->from_tick)
         mind->blocked = mind->from == u->cell ? mind->blocked + 1 : 0;
     mind->from = -1;
@@ -877,9 +994,7 @@ static Act network(Game *g, const View *v, const Setup *setup, Rng *rng, const O
     return d < 0 ? (Act){IDLE, 0} : (Act){MOVE, d};
 }
 
-/* ---- Command networks: see command.py ---- */
-typedef struct { double far; int id; Sighting seen; } Known;
-
+/* ---- Command networks ---- */
 static int sort_known(Known *list, int count, Known item) {
     int i = count;
     while (i && (list[i - 1].far > item.far || (list[i - 1].far == item.far && list[i - 1].id > item.id))) {
@@ -890,26 +1005,38 @@ static int sort_known(Known *list, int count, Known item) {
     return count + 1;
 }
 
-/* The latest sighting of each enemy by the commanded units, nearest first. A sighting is
- * dropped once a commanded unit sees its cell without the enemy. */
-static int known_enemies(const Game *g, const View *views, const int *played, int id, int pooled,
-                         Known *list) {
-    const World *w = g->w;
-    const Unit *u = &g->unit[id];
-    int count = 0;
+/* The latest sighting of each enemy by the commanded units. A sighting is dropped once a
+ * commanded unit sees its cell without the enemy. */
+static int gather(const Game *g, int id, int pooled, Known *list) {
+    int count = 0, team = g->unit[id].team;
+    int from = pooled ? 0 : id, to = pooled ? g->count : id + 1;
     for (int e = 0; e < g->count; e++) {
-        if (g->unit[e].team == u->team) continue;
-        Sighting last = {-1, 0, 0, 0};
-        for (int i = 0; i < g->count; i++)
-            if ((pooled ? g->unit[i].team == u->team : i == id) && g->memory[i][e].tick > last.tick)
-                last = g->memory[i][e];
-        if (last.tick < 0) continue;
+        if (g->unit[e].team == team) continue;
+        const Sighting *last = 0;
+        for (int i = from; i < to; i++)
+            if (g->unit[i].team == team && g->memory[i][e].tick > (last ? last->tick : -1))
+                last = &g->memory[i][e];
+        if (!last) continue;
         int gone = 0;
-        if (last.tick != g->tick)
-            for (int i = 0; i < g->count && !gone; i++)
-                gone = played[i] && (pooled ? g->unit[i].team == u->team : i == id)
-                       && in_sight(w, &g->unit[i], &views[i], last.cell);
-        if (!gone) count = sort_known(list, count, (Known){gap_of(w, last.cell, u->cell), e, last});
+        for (int i = from; i < to && !gone && last->tick != g->tick; i++)
+            gone = g->played[i] && g->unit[i].team == team
+                   && in_sight(g->w, &g->unit[i], &g->view[i], last->cell);
+        if (!gone) list[count++] = (Known){0, e, last};
+    }
+    return count;
+}
+
+/* The same list for one unit, nearest first. A team under centralized control gathers it
+ * once a tick. */
+static int known_enemies(Game *g, int id, int pooled, Known *list) {
+    int team = g->unit[id].team, count = 0;
+    Known own[UNITS], *found = pooled ? g->shared[team] : own;
+    int total = pooled && g->shared_count[team] >= 0 ? g->shared_count[team]
+                                                     : gather(g, id, pooled, found);
+    if (pooled) g->shared_count[team] = total;
+    for (int i = 0; i < total; i++) {
+        double far = gap_of(g->w, found[i].seen->cell, g->unit[id].cell);
+        count = sort_known(list, count, (Known){far, found[i].id, found[i].seen});
     }
     return count;
 }
@@ -917,8 +1044,8 @@ static int known_enemies(const Game *g, const View *views, const int *played, in
 static Act engage(Game *g, const View *v, const Known *enemy) {
     const World *w = g->w;
     const Unit *u = &g->unit[v->id];
-    int cell = enemy->seen.cell, s = w->size, possible = 0;
-    if (enemy->seen.tick == g->tick)
+    int cell = enemy->seen->cell, s = w->size, possible = 0;
+    if (enemy->seen->tick == g->tick)
         for (int i = 0; i < v->targets; i++)
             if (v->target[i] == enemy->id) return (Act){ATTACK, enemy->id};
     for (int h = 0; h < 8; h++) possible |= looks_at(w, w->fires, u->type, u->cell, h, cell);
@@ -932,22 +1059,22 @@ static Act engage(Game *g, const View *v, const Known *enemy) {
     return d < 0 ? (Act){IDLE, 0} : (Act){MOVE, d};
 }
 
-static Act command(Game *g, const View *views, const int *played, const Setup *setup, int id,
-                   const Act *acts, Rng *rng, const Out *out, int slot) {
+static Act command(Game *g, const Setup *setup, int id, const Act *acts,
+                   Rng *rng, const Out *out, int slot) {
     const World *w = g->w;
-    const View *v = &views[id];
+    const View *v = &g->view[id];
     const Unit *u = &g->unit[id];
     Mind *mind = &g->mind[id];
     int capacity = setup->capacity, pooled = setup->policy == CENTRALIZED, s = w->size, turn = u->region ? 0 : 4, sign = turn ? -1 : 1;
     int row = u->cell / s, col = u->cell % s, k = 0;
     double size = s, ordered[UNITS] = {0};
     Known enemies[UNITS], allies[UNITS];
-    int enemy_count = known_enemies(g, views, played, id, pooled, enemies), ally_count = 0;
+    int enemy_count = known_enemies(g, id, pooled, enemies), ally_count = 0;
     for (int i = 0; i < g->count; i++) {
         const Unit *o = &g->unit[i];
-        if (i == id || o->team != u->team || !played[i]) continue;
+        if (i == id || o->team != u->team || !g->played[i]) continue;
         if (!pooled && !marked(w, v->busy, o->cell)) continue;
-        ally_count = sort_known(allies, ally_count, (Known){gap_of(w, o->cell, u->cell), i, {0, 0, 0, 0}});
+        ally_count = sort_known(allies, ally_count, (Known){gap_of(w, o->cell, u->cell), i, 0});
         if (pooled && i < id && acts[i].kind == ATTACK) ordered[acts[i].arg] += w->spec[o->type].damage;
     }
 
@@ -978,7 +1105,7 @@ static Act command(Game *g, const View *views, const int *played, const Setup *s
     for (int d = 0; d < 8; d++) PUT(open[(d + turn) % 8]);
     for (int i = 0; i < enemy_count; i++) {
         const Known *e = &enemies[i];
-        const Sighting *seen = &e->seen;
+        const Sighting *seen = e->seen;
         int type = g->unit[e->id].type, current = seen->tick == g->tick, target = 0;
         double age = g->tick - seen->tick;
         if (current) for (int j = 0; j < v->targets; j++) target |= v->target[j] == e->id;
@@ -1016,6 +1143,137 @@ static Act command(Game *g, const View *views, const int *played, const Setup *s
     else if (order != RULE && direction < 0) act = engage(g, v, &enemies[order - TOWARD]);
     else if (order != RULE)
         act = (Act){direction < 8 ? MOVE : PIVOT, (direction % 8 + turn) % 8};
+    mind->from = act.kind == MOVE ? u->cell : -1;
+    mind->from_tick = g->tick;
+    return act;
+}
+
+/* ---- Networks for teams of any size: see network.c ---- */
+#define OWN 27
+#define ENEMY 16
+#define ALLY 11
+#define FIXED 18 /* follow the rule, hold, eight moves, eight turns, then one order per enemy */
+
+void gmcs_evaluate(const float *theta, int hidden, const float *own, const float *enemies,
+                   int enemy_count, const float *allies, int ally_count, const uint8_t *legal,
+                   float favor, float *chance, float *score, float *value, float *log_total);
+
+/* The choices of one unit type in one match, in the order they were made. */
+typedef struct {
+    int64_t rows, enemies, allies;
+    float *own, *enemy, *ally, *favor, *log_prob, *value;
+    uint8_t *enemy_count, *ally_count, *legal, *action;
+    int32_t *tick;
+} Record;
+
+static Act listed(Game *g, const Setup *setup, int id, const Act *acts, Rng *rng, Record *out) {
+    const World *w = g->w;
+    const View *v = &g->view[id];
+    const Unit *u = &g->unit[id];
+    Mind *mind = &g->mind[id];
+    int pooled = setup->policy == CENTRALIZED, turn = u->region ? 0 : 4, sign = turn ? -1 : 1;
+    int s = w->size, row = w->row[u->cell], col = w->col[u->cell], k = 0, known = 0, allies = 0;
+    float own[OWN], enemy[UNITS / 2 * ENEMY], ally[UNITS / 2 * ALLY], *x = own;
+    double size = s, ordered[UNITS] = {0};
+    Known sole[UNITS], *list = pooled ? g->shared[u->team] : sole;
+    if (pooled && g->shared_count[u->team] >= 0) known = g->shared_count[u->team];
+    else known = gather(g, id, pooled, list);
+    if (pooled) g->shared_count[u->team] = known;
+
+#define PUT(value) x[k++] = (float)(value)
+    /* Gaps shrink with distance: near positions stay precise and far ones stay below one,
+     * on a map of any size. */
+#define GAPS(cell_)                                                                           \
+    double far = gap_of(w, cell_, u->cell), near = 1 / (4 + far);                             \
+    PUT(sign * (w->row[cell_] - row) * near); PUT(sign * (w->col[cell_] - col) * near);       \
+    PUT(far * near)
+    x = ally;
+    for (int i = 0; i < g->count; i++) {
+        const Unit *o = &g->unit[i];
+        if (i == id || o->team != u->team || !g->played[i]) continue;
+        if (!pooled && !marked(w, v->busy, o->cell)) continue;
+        int d = -1;
+        Act act = pooled && i < id ? acts[i] : (Act){IDLE, 0};
+        if (act.kind == MOVE) d = (act.arg + turn) % 8;
+        if (act.kind == ATTACK) ordered[act.arg] += w->spec[o->type].damage;
+        PUT(1);
+        GAPS(o->cell);
+        PUT(o->health / w->spec[o->type].health);
+        for (int t = 0; t < TYPES; t++) PUT(o->type == t);
+        PUT(act.kind == ATTACK); PUT(d < 0 ? 0 : DR[d]); PUT(d < 0 ? 0 : DC[d]);
+        allies++;
+    }
+    x = enemy;
+    k = 0;
+    for (int i = 0; i < known; i++) {
+        const Sighting *seen = list[i].seen;
+        int e = list[i].id, type = g->unit[e].type, current = seen->tick == g->tick, target = 0;
+        double age = g->tick - seen->tick;
+        if (current) for (int j = 0; j < v->targets; j++) target |= v->target[j] == e;
+        PUT(1); PUT(current && in_sight(w, u, v, seen->cell)); PUT(current); PUT(age / (8 + age));
+        GAPS(seen->cell);
+        PUT(seen->health / w->spec[type].health);
+        PUT(w->sine[(seen->heading + turn) % 8]); PUT(w->cosine[(seen->heading + turn) % 8]);
+        for (int t = 0; t < TYPES; t++) PUT(type == t);
+        PUT(target);
+        PUT(looks_at(w, w->fires, type, seen->cell, seen->heading, u->cell));
+        PUT(ordered[e] / w->spec[type].health);
+    }
+    x = own;
+    k = 0;
+    int open[8] = {0}, count = 2 + known;
+    const Moves *m = &w->moves[u->type][u->cell];
+    for (int i = 0; i < m->count; i++) open[(m->dir[i] + turn) % 8] = v->can_move;
+    PUT((turn ? s - 1 - row : row) / size); PUT((turn ? s - 1 - col : col) / size);
+    PUT(u->health / w->spec[u->type].health);
+    PUT(w->sine[(u->heading + turn) % 8]); PUT(w->cosine[(u->heading + turn) % 8]);
+    PUT(u->attack_cooldown); PUT(u->move_cooldown); PUT((double)g->tick / w->max_steps);
+    PUT((double)known / w->capacity); PUT((double)allies / w->capacity);
+    PUT(u->cue < 0);
+    for (int d = 0; d < 8; d++) PUT(u->cue >= 0 && (u->cue + turn) % 8 == d);
+    for (int d = 0; d < 8; d++) PUT(open[d]);
+#undef GAPS
+#undef PUT
+
+    uint8_t legal[FIXED] = {1, 1};
+    for (int d = 0; d < 8; d++) {
+        count += legal[2 + d] = (uint8_t)open[d];
+        count += legal[10 + d] = u->type != DRONE && (d + turn) % 8 != u->heading;
+    }
+    float chance[FIXED + UNITS], score[FIXED + UNITS], value, log_total;
+    float favor = (float)(setup->prior[2 * count + 1] - setup->prior[2 * count]);
+    gmcs_evaluate(setup->net.w1, setup->hidden, own, enemy, known, ally, allies, legal, favor,
+                  chance, score, &value, &log_total);
+    double draw = uniform(rng), sum = 0, cumulative = 0;
+    int order = RULE;
+    for (int a = 0; a < FIXED + known; a++) sum += chance[a];
+    for (int a = 0; a < FIXED + known; a++) {
+        if (!chance[a]) continue;
+        order = a;
+        if ((cumulative += chance[a]) > draw * sum) break;
+    }
+    mind->order = order;
+    if (out) {
+        int64_t n = out->rows++;
+        memcpy(out->own + n * OWN, own, sizeof own);
+        memcpy(out->enemy + out->enemies * ENEMY, enemy, sizeof(float) * known * ENEMY);
+        memcpy(out->ally + out->allies * ALLY, ally, sizeof(float) * allies * ALLY);
+        memcpy(out->legal + n * FIXED, legal, FIXED);
+        out->enemies += out->enemy_count[n] = (uint8_t)known;
+        out->allies += out->ally_count[n] = (uint8_t)allies;
+        out->action[n] = (uint8_t)order;
+        out->favor[n] = favor;
+        out->log_prob[n] = score[order] - log_total;
+        out->value[n] = value;
+        out->tick[n] = g->tick;
+    }
+
+    /* The rule plans only when it is followed, but always remembers what the unit saw. */
+    if (order == RULE) return scripted(g, v, setup->base, rng);
+    remember_sight(g, v);
+    Act act = {IDLE, 0};
+    if (order >= FIXED) act = engage(g, v, &list[order - FIXED]);
+    else if (order != HOLD) act = (Act){order < 10 ? MOVE : PIVOT, (order - 2 + turn) % 8};
     mind->from = act.kind == MOVE ? u->cell : -1;
     mind->from_tick = g->tick;
     return act;
@@ -1119,13 +1377,22 @@ static double score_of(const Game *g, double total, int side, int *active) {
 }
 
 /* ---- One match, tick by tick. Training plays whole matches with gmcs_play. ---- */
-void gmcs_close(Game *g) { free(g); }
+/* The memory of the last closed match serves the next one. */
+static Game *spare;
+
+void gmcs_close(Game *g) { free(__atomic_exchange_n(&spare, g, __ATOMIC_ACQ_REL)); }
 
 Game *gmcs_open(const World *w, const Setup *setup, int count, const uint64_t *world_rng) {
-    Game *g = calloc(1, sizeof *g);
-    if (!g) return 0;
+    Game *g = __atomic_exchange_n(&spare, 0, __ATOMIC_ACQ_REL);
+    if (g && g->call > 1 << 30) { free(g); g = 0; }
+    if (!g) {
+        if (!(g = calloc(1, sizeof *g))) return 0;
+        g->touches = -1;
+    }
+    /* Path scratch needs no reset: its entries carry the number of the call that wrote them. */
     g->w = w;
     g->count = count;
+    g->tick = 0;
 #define SEED(r, a) r = (Rng){(__uint128_t)(a)[0] << 64 | (a)[1], (__uint128_t)(a)[2] << 64 | (a)[3], 0, 0}
     SEED(g->world_rng, world_rng);
     for (int i = 0; i < count; i++) {
@@ -1134,11 +1401,12 @@ Game *gmcs_open(const World *w, const Setup *setup, int count, const uint64_t *w
         g->unit[i] = (Unit){s->type, s->team, s->cell, s->team ? 4 : 0, 1, s->region, -1,
                             w->spec[s->type].health, 0, 0};
         Mind *m = &g->mind[i];
-        memset(m->seen, -1, sizeof m->seen);
+        memset(m->seen, -1, sizeof(int) * w->size * w->size);
+        m->from_tick = m->blocked = m->maneuver = m->saw_enemy = 0;
         m->target = m->waypoint = m->search_cell = m->search_until = m->cue = m->from = m->avoid = -1;
         m->intent = EXPLORE;
         m->maneuver_end = m->order = -1;
-        for (int k = 0; k < count; k++) g->memory[i][k].tick = -1;
+        for (int k = 0; k < count; k++) g->memory[i][k] = (Sighting){-1, 0, 0, 0};
     }
 #undef SEED
     return g;
@@ -1150,9 +1418,11 @@ Unit *gmcs_units(Game *g) { return g->unit; }
 int gmcs_order(const Game *g, int id) { return g->mind[id].order; }
 
 /* Choose the action of every unit from the state at the start of the tick. With an output,
- * samples of unit i on the given side go to slots i * max_steps onward. */
+ * samples of unit i on the given side go to slots i * max_steps onward. Networks with lists
+ * write theirs to the record of their type. */
 void gmcs_decide(Game *g, const Setup *setup, int side, const Out *out, const int *samples,
-                 Act *acts, int *sampled) {
+                 Record *records, Act *acts, int *sampled) {
+    g->shared_count[0] = g->shared_count[1] = -1;
     for (int i = 0; i < g->count; i++) {
         acts[i] = (Act){IDLE, 0};
         sampled[i] = 0;
@@ -1168,8 +1438,11 @@ void gmcs_decide(Game *g, const Setup *setup, int side, const Out *out, const in
         if (s->policy == PURSUIT) acts[i] = pursuit(g, v, &g->rng[i]);
         else if (s->policy == NETWORK)
             acts[i] = network(g, v, s, &g->rng[i], own, &sampled[i], slot);
+        else if (s->lists)
+            acts[i] = listed(g, s, i, acts, &g->rng[i],
+                             records && s->team == side ? &records[s->type] : 0);
         else if (s->policy >= INDEPENDENT) {
-            acts[i] = command(g, g->view, g->played, s, i, acts, &g->rng[i], own, slot);
+            acts[i] = command(g, s, i, acts, &g->rng[i], own, slot);
             sampled[i] = own != 0;
         } else acts[i] = scripted(g, v, s->policy, &g->rng[i]);
     }
@@ -1213,11 +1486,12 @@ void gmcs_look(Game *g, int id, Look *look) {
     }
 }
 
+int gmcs_record_size(void) { return (int)sizeof(Record); }
 int gmcs_look_size(void) { return (int)sizeof(Look); }
 int gmcs_unit_size(void) { return (int)sizeof(Unit); }
 
 int gmcs_play(const World *w, const Setup *setup, int count, const uint64_t *world_rng, int side,
-              const Out *out, double *rewards, Result *result) {
+              const Out *out, Record *records, double *rewards, Result *result) {
     Game *g = gmcs_open(w, setup, count, world_rng);
     if (!g) return -1;
     memset(result, 0, sizeof *result);
@@ -1225,12 +1499,12 @@ int gmcs_play(const World *w, const Setup *setup, int count, const uint64_t *wor
     double total = 0;
     for (int i = 0; i < count; i++) total += w->spec[setup[i].type].points;
     int active[2], hits[UNITS];
-    uint32_t met[UNITS] = {0}, attacked[UNITS] = {0}, hit[UNITS] = {0};
+    Bits met[UNITS] = {0}, attacked[UNITS] = {0}, hit[UNITS] = {0};
     double score = score_of(g, total, side, active);
     while (active[0] && active[1] && g->tick < w->max_steps) {
         Act acts[UNITS];
         int sampled[UNITS];
-        gmcs_decide(g, setup, side, out, result->samples, acts, sampled);
+        gmcs_decide(g, setup, side, out, result->samples, records, acts, sampled);
         for (int i = 0; i < count; i++) {
             if (setup[i].team != side || !g->played[i]) continue;
             result->kinds[acts[i].kind]++;
@@ -1239,12 +1513,12 @@ int gmcs_play(const World *w, const Setup *setup, int count, const uint64_t *wor
         gmcs_step(g, acts, hits);
         for (int i = 0; i < count; i++) {
             if (setup[i].team != side) continue;
-            uint32_t now = 0;
+            Bits now = 0;
             if (g->played[i]) {
                 if (acts[i].kind == ATTACK && result->first_attack < 0) result->first_attack = g->tick;
                 for (int k = 0; k < g->view[i].enemies; k++) {
                     int id = g->view[i].enemy[k];
-                    uint32_t bit = 1u << id;
+                    Bits bit = (Bits)1 << id;
                     now |= bit;
                     if (result->first_contact < 0) result->first_contact = g->tick - 1;
                     result->episodes += !(met[i] & bit);

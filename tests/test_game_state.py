@@ -140,3 +140,21 @@ def test_invalid_unit_setup_rejected(tmp_path):
     target.write_text(invalid, encoding="utf-8")
     with pytest.raises(StateValidationError, match="health"):
         load_unit_setup(target)
+
+
+def test_groups_start_around_their_cell_and_leave_the_other_half_free(specs):
+    # Two groups of one tank and one drone. Each unit takes the free cell nearest to its group's.
+    terrain = TerrainMap.from_ascii(HANDCRAFTED)
+    pair = {UnitType.TANK: 2, UnitType.DRONE: 2}
+    game = initialize_game(terrain, specs, pair, groups=[(1, 1), (1, 4)])
+    first, second = (game.units_for_team(team) for team in (0, 1))
+    assert [u.unit_type for u in first] == [UnitType.TANK] * 2 + [UnitType.DRONE] * 2
+    for unit, corner in zip(first, ((1, 1), (1, 4)) * 2):
+        assert sum(abs(a - b) for a, b in zip(unit.position, corner)) <= 2
+    assert len({u.position for u in game.units}) == 8
+    assert [u.position for u in second] == [
+        tuple(terrain.size - 1 - i for i in u.position) for u in first]
+    with pytest.raises(StateValidationError, match="split equally"):
+        initialize_game(terrain, specs, {UnitType.TANK: 3}, groups=[(1, 1), (1, 4)])
+    with pytest.raises(StateValidationError, match="not both"):
+        initialize_game(terrain, specs, pair, groups=[(1, 1)], positions={})

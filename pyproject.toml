@@ -19,7 +19,7 @@ where = ["src"]
 namespaces = false
 
 [tool.setuptools.package-data]
-gmcs = ["replay_viewer.html", "simulator.c"]
+gmcs = ["replay_viewer.html", "simulator.c", "network.c"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -25,11 +25,12 @@ from gmcs.individual.experiment import (  # noqa: E402
     run,
     trained_opponent,
 )
+from gmcs.individual.learning import fit, returns  # noqa: E402
 from gmcs.individual.matches import collect  # noqa: E402
 from gmcs.individual.opponents import tactical_mix_v1, varied_mix_v2, varied_mix_v3  # noqa: E402
 from gmcs.individual.policy import Roster  # noqa: E402
 from gmcs.individual.training import initial  # noqa: E402
-from gmcs.simulator import MANEUVERS, Game  # noqa: E402
+from gmcs.simulator import FIXED, MANEUVERS, Game, gradient  # noqa: E402
 from gmcs.units import UnitType  # noqa: E402
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
@@ -99,7 +100,9 @@ def randomize(roster, seed=0, scale=0.5):
     generator = torch.Generator().manual_seed(seed)
     with torch.no_grad():
         for model in roster.types.values():
-            for layer in (model.execution.actor, model.execution.critic):
+            head = model.execution
+            for layer in ((head.actor, head.critic) if hasattr(head, "actor") else
+                          (head.orders, head.query, head.critic)):
                 layer.weight.copy_(scale * torch.randn(layer.weight.shape, generator=generator))
 
 
@@ -154,6 +157,88 @@ def test_a_commanded_unit_chooses_at_every_tick(tmp_path, frozen, command):
             assert len(trajectory.steps) + len(trajectory.tail_rewards) == len(match.rewards)
 
 
+@pytest.fixture(scope="module", params=("centralized", "independent"))
+def lists(request, tmp_path_factory, frozen):
+    """A random network with lists and its experience of four matches."""
+    folder = tmp_path_factory.mktemp("lists")
+    experiment = load(commanded(folder, frozen, request.param, max_steps=60, policy_schema=3))
+    candidate = initial(experiment.settings, experiment.architecture).population[0]
+    randomize(candidate.model)
+    trials = [Trial(5, "fixed/squad"), Trial(6, "fixed/past")]
+    matches, again = (
+        collect(experiment.scenario, candidate, "train", trials, opponents(experiment), workers,
+                training=True) for workers in (1, 3))
+    assert [m.rewards for m in matches] == [m.rewards for m in again]
+    return experiment, candidate, matches
+
+
+def test_networks_with_lists_record_every_choice(lists):
+    _, _, matches = lists
+    for match in matches:
+        assert not match.trajectories
+        assert sum(map(len, match.choices.values())) == sum(match.actions.values())
+        for choices in match.choices.values():
+            assert len(choices.enemy) == choices.enemy_count.sum()
+            assert len(choices.ally) == choices.ally_count.sum()
+            assert choices.tick.max() < len(match.rewards)
+            fixed = choices.action < FIXED
+            assert choices.legal[fixed, choices.action[fixed]].all()
+            assert (choices.action[~fixed] - FIXED < choices.enemy_count[~fixed]).all()
+
+
+@pytest.mark.parametrize("kind", ("tank", "ship", "drone"))
+def test_the_learning_step_has_the_gradient_of_pytorch(lists, kind):
+    # Older probabilities differ from the current ones, so that some ratios reach the clip.
+    _, candidate, matches = lists
+    head, stream = candidate.model.types[kind].execution, np.random.default_rng(3)
+    choices = matches[0].choices[kind]
+    count = len(choices)
+    old = np.minimum(choices.log_prob + stream.normal(0, 0.3, count), 0).astype(np.float32)
+    choices = replace(choices, log_prob=old)
+    advantage, target = stream.normal(size=(2, count)).astype(np.float32)
+    weights = head.flat()
+    slope = np.zeros_like(weights)
+    sums = gradient(weights, choices, advantage, target, clip=0.2, scale=1 / count, into=slope)
+
+    head.zero_grad()
+    log_probs, values = head(choices)
+    chosen = log_probs.gather(1, torch.from_numpy(choices.action).long()[:, None]).squeeze(1)
+    ratio, gain = (chosen - torch.from_numpy(old)).exp(), torch.from_numpy(advantage)
+    clipped = ratio.clamp(0.8, 1.2)
+    assert (clipped != ratio).any()
+    policy_loss = -torch.minimum(ratio * gain, clipped * gain).mean()
+    value_loss = (values - torch.from_numpy(target)).square().mean()
+    (policy_loss + 0.5 * value_loss).backward()
+    expected = np.concatenate([part.numpy().ravel() for layer in head.children()
+                               for part in (layer.weight.grad.T, layer.bias.grad)])
+    head.zero_grad(set_to_none=True)
+    assert np.allclose(slope, expected, atol=1e-5)
+    assert np.divide(sums, count) == pytest.approx(
+        (policy_loss.item(), value_loss.item()), abs=1e-5)
+
+
+def test_learning_raises_the_probability_of_rewarded_choices(lists):
+    _, candidate, matches = lists
+    source = candidate.model.types["tank"].execution
+    head = type(source)(source.critic.in_features, 0)
+    head.load_state_dict(source.state_dict())
+    choices = matches[0].choices["tank"]
+    before = head.flat()
+    fit(head, [(choices, [1.0] + [0.0] * len(matches[0].rewards))], learning_rate=0.01, epochs=3,
+        gamma=0.5, clip=0.2)
+    assert not np.array_equal(before, head.flat())
+    first = np.flatnonzero(choices.tick == 0)
+    with torch.no_grad():
+        log_probs, _ = head(choices)
+    gained = log_probs[first, choices.action[first].astype(int)].numpy() - choices.log_prob[first]
+    assert gained.mean() > 0
+
+
+def test_returns_discount_the_rewards_that_follow():
+    # From the first tick: 1 + 0.5 * 0 + 0.25 * 2 = 1.5.
+    assert returns([1.0, 0.0, 2.0], 0.5).tolist() == [1.5, 1.0, 2.0]
+
+
 def test_a_drift_between_the_simulator_and_the_network_is_caught(experiment, monkeypatch):
     candidate = initial(experiment.settings, experiment.architecture).population[0]
     other = Roster(experiment.architecture, 1, 2)
@@ -164,6 +249,16 @@ def test_a_drift_between_the_simulator_and_the_network_is_caught(experiment, mon
                 opponents(experiment), 1, training=True)
     with pytest.raises(ValueError, match="training"):
         collect(experiment.scenario, candidate, "test", [], {}, 1, training=True)
+
+
+def test_a_drift_of_a_network_with_lists_is_caught(lists, monkeypatch):
+    experiment, candidate, _ = lists
+    other = Roster(experiment.architecture, 1, 2)
+    randomize(other, seed=5)
+    monkeypatch.setattr(candidate.model, "brain", other.brain)
+    with pytest.raises(RuntimeError, match="disagrees"):
+        collect(experiment.scenario, candidate, "train", [Trial(7, "fixed/pursuit")],
+                opponents(experiment), 1, training=True)
 
 
 def test_a_trained_network_uses_its_own_experience_only(experiment):
@@ -233,7 +328,8 @@ def test_each_block_mixes_every_family(tmp_path, frozen):
         varied_mix_v2(settings, pool, Stream.ROLLOUT, 1, 8)
 
 
-@pytest.mark.parametrize("kind", ("tactical", "squad", "centralized", "independent"))
+@pytest.mark.parametrize("kind", ("tactical", "squad", "centralized", "independent",
+                                  "centralized lists"))
 def test_runs_resume_identically_and_can_become_opponents(tmp_path, frozen, kind):
     budget = {"erl": {"generations": 2}}
     if kind == "tactical":
@@ -241,7 +337,10 @@ def test_runs_resume_identically_and_can_become_opponents(tmp_path, frozen, kind
     elif kind == "squad":
         config = varied(tmp_path, frozen, **budget)
     else:
-        config = commanded(tmp_path, frozen, kind, **budget)
+        command, _, network = kind.partition(" ")
+        config = commanded(tmp_path, frozen, command, **budget,
+                           policy_schema=3 if network else 2)
+        kind = command
     run(config, tmp_path / "a", until=1)
     resumed = run(config, tmp_path / "a", resume=True)
     full = run(config, tmp_path / "b")
@@ -386,20 +485,28 @@ def test_a_centralized_profile_and_its_control_differ_only_in_command(monkeypatc
     assert networks[0].fingerprint() == networks[1].fingerprint()
 
 
-def test_the_step_to_16_units_keeps_the_density_and_the_training(monkeypatch):
+@pytest.mark.parametrize("units", (16, 32, 64))
+def test_larger_campaigns_keep_the_density_the_mix_and_the_rules(monkeypatch, units):
     monkeypatch.setattr("gmcs.individual.experiment._trained_opponents", lambda *_: {})
-    small, large = (load(CONFIGS / f"{name}.yaml")
-                    for name in ("campaign8_centralized", "campaign16_centralized"))
+    small = load(CONFIGS / "campaign8_centralized.yaml")
+    large = load(CONFIGS / f"campaign{units}_centralized.yaml")
     first, second = small.scenario, large.scenario
-    assert second.composition == {kind: 2 * n for kind, n in first.composition.items()}
-    assert second.specs == first.specs and large.settings == small.settings
-    assert replace(large.architecture, capacity=8) == small.architecture
-    source = ((np.arange(45) + 0.5) * 32 / 45).astype(int)
-    assert (second.terrain.cells == first.terrain.cells[np.ix_(source, source)]).all()
+    assert second.composition == {kind: units // 8 * n for kind, n in first.composition.items()}
+    assert second.specs == first.specs and len(second.groups) == units // 8
+    assert replace(large.settings, rollout_episodes=32) == small.settings
+    assert replace(large.architecture, capacity=8, policy_schema=2) == small.architecture
     room = [s.terrain.size ** 2 / len(s.units) for s in (first, second)]
     assert room[1] == pytest.approx(room[0], rel=0.02)
     ratio = second.max_steps / first.max_steps
     assert ratio == pytest.approx(second.terrain.size / first.terrain.size, rel=0.01)
+
+
+def bigger(folder, frozen, command="centralized", **changes):
+    """A tiny profile for 16 units a team."""
+    return commanded(folder, frozen, command, game_config=str(CONFIGS / "front_16_game.yaml"),
+                     unit_config=str(CONFIGS / "units_rev10_16.yaml"), max_steps=60,
+                     training_map=str(CONFIGS / "front_16.yaml"), groups=[[35, 13], [35, 31]],
+                     **changes)
 
 
 @pytest.mark.parametrize("command", ("", "centralized", "independent"))
@@ -409,16 +516,32 @@ def test_a_network_for_8_units_can_oppose_a_team_of_16(tmp_path, frozen, command
         run(commanded(tmp_path, frozen, command), tmp_path / "small", seed=1)
         path = tmp_path / "small" / "generation-1.pt"
     trained = {"small": entry(path)}
-    large = load(commanded(tmp_path, frozen, "centralized", trained_opponents=trained,
-                           game_config=str(CONFIGS / "fixed_game_45.yaml"), max_steps=60,
-                           unit_config=str(CONFIGS / "units_rev10_16.yaml"),
-                           training_map=str(CONFIGS / "les_trois_passes_45.yaml")))
+    large = load(bigger(tmp_path, frozen, trained_opponents=trained))
     pool = opponents(large)
     assert pool["fixed/small"](UnitType.TANK).capacity == 8
     candidate = initial(large.settings, large.architecture).population[0]
     trials = [Trial(5, "fixed/small")]
     matches = collect(large.scenario, candidate, "train", trials, pool, 1, training=True)
     assert len(matches) == 2 and all(len(m.trajectories) == 16 for m in matches)
+
+
+def test_a_network_with_lists_continues_with_another_team_size(tmp_path, frozen):
+    small = commanded(tmp_path, frozen, "centralized", policy_schema=3)
+    run(small, tmp_path / "small", seed=1)
+    champion = tmp_path / "small" / "generation-1.pt"
+    config = bigger(tmp_path, frozen, policy_schema=3,
+                    trained_opponents={"small": entry(champion)})
+    run(config, tmp_path / "large", seed=2, start=champion)
+    first = torch.load(tmp_path / "large" / "generation-0.pt", weights_only=True)
+    trained = torch.load(champion, weights_only=True)["population"][0]["fingerprint"]
+    assert first["population"][0]["fingerprint"] == trained
+    assert first["protocol"]["start_sha256"] == entry(champion)["sha256"]
+    assert first["protocol"]["groups"] == [[35, 13], [35, 31]]
+    with pytest.raises(ValueError, match="same kind"):
+        run(bigger(tmp_path, frozen, "independent", policy_schema=3), tmp_path / "wrong",
+            seed=2, start=champion)
+    with pytest.raises(ValueError, match="groups"):
+        load(commanded(tmp_path, frozen, "centralized", groups=[]))
 
 
 def test_networks_saved_under_the_first_name_of_centralized_control_still_play(tmp_path, frozen):

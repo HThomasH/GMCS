@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from hashlib import sha256
 from math import fsum, isclose
@@ -13,9 +13,10 @@ import torch
 from gmcs.config import Config
 from gmcs.erl.collection import SPLITS
 from gmcs.erl.ppo import ArrayTrajectory
+from gmcs.individual.policy import LISTS
 from gmcs.initialization import initialize_game
-from gmcs.simulator import ACTIONS, Brain, World, shape
-from gmcs.terrain import TerrainMap
+from gmcs.simulator import ACTIONS, Brain, Choices, Recorder, World, shape
+from gmcs.terrain import Cell, TerrainMap
 from gmcs.units import UnitSpec, UnitState, UnitType
 
 # An opponent gives the brain of each unit type.
@@ -35,6 +36,8 @@ class Scenario:
     composition: dict[UnitType, int]
     max_steps: int
     terrain: TerrainMap
+    # Where the groups of team 0 start, or none for one group at the start of the map.
+    groups: tuple[Cell, ...] = ()
 
     @cached_property
     def layout(self) -> str:
@@ -43,7 +46,13 @@ class Scenario:
     @cached_property
     def units(self) -> tuple[UnitState, ...]:
         """The starting positions of both teams."""
-        return initialize_game(self.terrain, self.specs, self.composition).units
+        return initialize_game(self.terrain, self.specs, self.composition,
+                               groups=self.groups or None).units
+
+    @cached_property
+    def recorders(self) -> tuple[list[Recorder], list[Recorder]]:
+        """Free recorders of each side."""
+        return [], []
 
     @cached_property
     def world(self) -> World:
@@ -62,6 +71,8 @@ class Match:
     actions: dict[str, int]
     trajectories: dict[tuple[str, str, int], ArrayTrajectory]
     metrics: dict
+    # The choices of networks with lists, by unit type.
+    choices: dict[str, Choices] = field(default_factory=dict)
 
 
 def _metrics(result) -> dict:
@@ -84,6 +95,13 @@ def _metrics(result) -> dict:
 def _verify(candidate, matches):
     """Recompute the recorded choices with PyTorch to catch any drift in the simulator."""
     for kind, model in candidate.model.types.items():
+        for choices in [m.choices[kind] for m in matches if kind in m.choices][:4]:
+            few = choices.first(256)
+            with torch.no_grad():
+                logits, expected = model.execution(few)
+            chosen = logits.gather(1, torch.from_numpy(few.action).long()[:, None]).squeeze(1)
+            _agree(chosen, torch.from_numpy(few.log_prob), expected,
+                   torch.from_numpy(few.value))
         batch = [t for m in matches for (k, _, _), t in m.trajectories.items() if k == kind]
         if not batch:
             continue
@@ -94,8 +112,12 @@ def _verify(candidate, matches):
         with torch.no_grad():
             logits, expected = model.execution(features, masks.bool())
         chosen = logits.log_softmax(-1).gather(1, actions.long()[:, None]).squeeze(1)
-        if (chosen - log_probs).abs().max() > 1e-4 or (expected - values).abs().max() > 1e-4:
-            raise RuntimeError("The simulator disagrees with PyTorch")
+        _agree(chosen, log_probs, expected, values)
+
+
+def _agree(chosen, log_probs, expected, values):
+    if (chosen - log_probs).abs().max() > 1e-4 or (expected - values).abs().max() > 1e-4:
+        raise RuntimeError("The simulator disagrees with PyTorch")
 
 
 def collect(scenario, candidate, split, trials, pool, workers, *, training=False):
@@ -103,10 +125,11 @@ def collect(scenario, candidate, split, trials, pool, workers, *, training=False
     if split not in SPLITS or (training and split != "train"):
         raise ValueError("Only training matches can produce experience")
     world, units, spec = scenario.world, scenario.units, candidate.model.spec
-    record = shape(spec.execution_mode, spec.capacity) if training else None
+    lists = spec.policy_schema == LISTS
+    record = shape(spec.execution_mode, spec.capacity) if training and not lists else None
     fingerprints = {
         kind: model.execution.fingerprint() for kind, model in candidate.model.types.items()
-        if model.execution.encoder.weight.requires_grad
+        if model.trained
     } if training else {}
     # Copy the weights of each network once. Matches only read them.
     kinds = {unit.unit_type for unit in units}
@@ -114,17 +137,30 @@ def collect(scenario, candidate, split, trials, pool, workers, *, training=False
     others = {name: {kind: pool[name](kind) for kind in kinds}
               for name in {trial.opponent for trial in trials}}
 
+    recorders = scenario.recorders
+
     def run(job):
         trial, side = job
         brains = [(own if unit.team_id == side else others[trial.opponent])[unit.unit_type]
                   for unit in units]
-        result, rewards, arrays = world.play(units, brains, trial.seed, side, record=record)
+        # Matches reuse the recorders, whose memory is large.
+        recorder = None
+        if training and lists:
+            recorder = recorders[side].pop() if recorders[side] else Recorder(world, units, side)
+            recorder.clear()
+        result, rewards, arrays = world.play(units, brains, trial.seed, side, record=record,
+                                             recorder=recorder)
+        choices = {}
+        if recorder is not None:
+            choices = {kind.value: made for kind, made in recorder.choices().items()
+                       if kind.value in fingerprints}
+            recorders[side].append(recorder)
         if not isclose(fsum(rewards), result.score, abs_tol=1e-12):
             raise RuntimeError("Score and accumulated team reward disagree")
         trajectories = {}
         for unit in units:
             kind, i = unit.unit_type.value, unit.unit_id
-            if unit.team_id != side or kind not in fingerprints:
+            if lists or unit.team_id != side or kind not in fingerprints:
                 continue
             rows = slice(i * world.max_steps, i * world.max_steps + result.samples[i])
             trajectories[kind, "execution", i] = ArrayTrajectory(
@@ -136,7 +172,7 @@ def collect(scenario, candidate, split, trials, pool, workers, *, training=False
             )
         actions = {kind.value: n for kind, n in zip(ACTIONS, result.kinds) if n}
         return Match(trial.opponent, side, None, scenario.layout, result.score, rewards,
-                     actions, trajectories, _metrics(result))
+                     actions, trajectories, _metrics(result), choices)
 
     jobs = [(trial, side) for trial in trials for side in (0, 1)]
     if workers == 1:

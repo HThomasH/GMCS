@@ -15,7 +15,7 @@ from gmcs.erl.config import Settings
 from gmcs.erl.experiment import run_loop
 from gmcs.erl.opponents import Stream, fixed_pool, held_out
 from gmcs.individual.matches import Scenario, references
-from gmcs.individual.policy import Architecture, Roster
+from gmcs.individual.policy import LISTS, Architecture, Roster
 from gmcs.individual.training import advance, evaluate, initial
 from gmcs.provenance import archive_source, environment
 from gmcs.simulator import RULES_REVISION
@@ -54,6 +54,8 @@ def load(path: Path) -> Experiment:
     fields.add("command" if version == 9 else "maneuver_ticks")
     if version >= 8:
         fields.update(("trained_opponents", "base_policy", "simulator"))
+    if version == 9:
+        fields.update({"groups"} & set(data))
     if set(data) != fields:
         raise ValueError(f"Expected individual experiment fields {sorted(fields)}")
     mode = "command" if version == 9 else "tactical_maneuvers"
@@ -117,9 +119,20 @@ def load(path: Path) -> Experiment:
     ):
         raise ValueError("PPO requires a trained network on a deployed type")
     return Experiment(
-        settings, architecture, Scenario(game, specs, composition, data["max_steps"], terrain),
+        settings, architecture,
+        Scenario(game, specs, composition, data["max_steps"], terrain, _groups(data)),
         inputs, version, schedule, tuple(trained),
     )
+
+
+def _groups(data) -> tuple[tuple[int, int], ...]:
+    groups = data.get("groups", [])
+    if not isinstance(groups, list) or ("groups" in data and not groups) or not all(
+        isinstance(cell, list) and len(cell) == 2 and all(type(i) is int for i in cell)
+        for cell in groups
+    ):
+        raise ValueError("groups must list the starting cell of each group")
+    return tuple(tuple(cell) for cell in groups)
 
 
 def _trained_opponents(config: Path, entries) -> dict[str, Path]:
@@ -155,6 +168,9 @@ def trained_opponent(experiment, path: Path):
     if architecture.get("command") == "hive":  # The first name of centralized control.
         architecture["command"] = "centralized"
     spec = replace(experiment.architecture, capacity=architecture["capacity"],
+                   policy_schema=architecture["policy_schema"],
+                   goal_hidden=architecture["goal_hidden"],
+                   execution_hidden=architecture["execution_hidden"],
                    command=architecture.get("command", ""),
                    base_policy=architecture.get("base_policy", "tactical")) if (
         architecture.get("execution_mode") == experiment.architecture.execution_mode
@@ -198,6 +214,8 @@ def _metadata(experiment):
         "opponent_schedule": experiment.opponent_schedule,
         "terrain_protocol": "fixed_all_splits",
     }
+    if experiment.scenario.groups:
+        metadata["groups"] = [list(cell) for cell in experiment.scenario.groups]
     if experiment.version >= 8:
         metadata["simulator"] = "native"
     return metadata
@@ -205,8 +223,30 @@ def _metadata(experiment):
 
 def _settings(experiment, device, seed):
     settings = experiment.settings
-    return replace(settings, device=settings.device if device is None else device,
-                   seed=settings.seed if seed is None else seed)
+    settings = replace(settings, device=settings.device if device is None else device,
+                       seed=settings.seed if seed is None else seed)
+    if experiment.architecture.policy_schema == LISTS and settings.device != "cpu":
+        raise ValueError("Networks with lists learn on the processor. Use device cpu")
+    return settings
+
+
+def _start(experiment, settings, path: Path):
+    """The first state of a run whose networks continue from the champion of another run.
+
+    Networks with lists accept a champion trained with another team size.
+    """
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    ours, theirs = _metadata(experiment)["architecture"], checkpoint["protocol"]["architecture"]
+    if experiment.architecture.policy_schema != LISTS or any(
+        ours[key] != theirs.get(key) for key in ours.keys() - {"capacity"}
+    ):
+        raise ValueError("A run can only continue from networks with lists of the same kind")
+    state, saved = initial(settings, experiment.architecture), checkpoint["population"][0]
+    for candidate in state.population:
+        candidate.model.load_state_dict(saved["weights"])
+        if candidate.model.fingerprint() != saved["fingerprint"]:
+            raise ValueError(f"Damaged checkpoint: {path}")
+    return state
 
 
 def opponents(experiment):
@@ -253,16 +293,21 @@ def evaluate_only(config: Path, output: Path, *, device=None, seed=None):
     return report
 
 
-def run(config: Path, output: Path, *, resume=False, until=None, device=None, seed=None):
+def run(config: Path, output: Path, *, resume=False, until=None, device=None, seed=None,
+        start: Path | None = None):
     experiment = load(config)
     settings = _settings(experiment, device, seed)
     spec = experiment.architecture
     metadata = _metadata(experiment)
+    first = partial(initial, settings, spec)
+    if start is not None:
+        metadata["start_sha256"] = sha256(start.read_bytes()).hexdigest()
+        first = partial(_start, experiment, settings, start)
     state = run_loop(
         output, settings, opponents(experiment),
         resume=resume, until=until,
         metadata=metadata, inputs=experiment.inputs,
-        initial=partial(initial, settings, spec),
+        initial=first,
         restore_state=partial(load_state, factory=partial(empty_roster, experiment, settings.seed)),
         step=partial(advance, settings, experiment.scenario,
                      opponent_schedule=experiment.opponent_schedule),

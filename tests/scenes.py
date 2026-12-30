@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from gmcs.simulator import Brain, Game, World, shape
+from gmcs.simulator import ALLY, ENEMY, FIXED, OWN, Brain, Game, World, shape
 from gmcs.terrain import TerrainMap
 from gmcs.units import UnitSpec, UnitState, UnitType
 
@@ -66,3 +66,19 @@ def random_network(controller, capacity, seed):
     if maneuvers:
         weights[0][7:10] = 0
     return Brain(controller, "squad", mode, tuple(weights), 0.05, 8 if maneuvers else 0)
+
+
+def listed(command, choice=None, *, hidden=2, seed=None):
+    """A network with lists that always takes one order, or has random weights.
+
+    Choice is an order of FIXED, or FIXED for any enemy.
+    """
+    entry, stream = hidden // 2, np.random.default_rng(seed)
+    parts = []
+    for inputs, outputs in ((ENEMY, entry), (ALLY, entry), (OWN + 4 * entry, hidden),
+                            (hidden, FIXED), (hidden, entry), (hidden, 1)):
+        size = (inputs + 1) * outputs
+        parts.append(np.zeros(size) if seed is None else stream.normal(size=size))
+    if choice is not None:
+        parts[3][-FIXED:] = -1000 * (np.arange(FIXED) != choice)
+    return Brain(command, "squad", "lists", (np.concatenate(parts).astype(np.float32),), 0.05)

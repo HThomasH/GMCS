@@ -12,6 +12,7 @@ from gmcs.erl.opponents import Stream, derive
 from gmcs.erl.population import Candidate
 from gmcs.erl.ppo import update
 from gmcs.erl.trainer import generation_step
+from gmcs.individual.learning import fit
 from gmcs.individual.matches import collect
 from gmcs.individual.opponents import (
     tactical_mix_v1,
@@ -72,14 +73,18 @@ def learn(settings, scenario, source, version, trials, pool):
             batches[kind, name].append(trajectory)
     model = deepcopy(source.model)
     losses = {}
+    options = dict(learning_rate=settings.learning_rate, epochs=settings.epochs,
+                   gamma=settings.gamma, clip=settings.clip)
+    for kind in sorted({kind for match in matches for kind in match.choices}):
+        batch = [(m.choices[kind], m.rewards) for m in matches if kind in m.choices]
+        losses[f"{kind}/execution"] = {
+            **fit(model.types[kind].execution, batch, **options),
+            "trajectories": len(batch), "samples": sum(len(choices) for choices, _ in batch),
+        }
     for (kind, name), batch in sorted(batches.items()):
         head = getattr(model.types[kind], name)
         losses[f"{kind}/{name}"] = {
-            **update(
-                head, f"{source.version}/{kind}/{name}", batch,
-                learning_rate=settings.learning_rate, epochs=settings.epochs,
-                gamma=settings.gamma, clip=settings.clip,
-            ),
+            **update(head, f"{source.version}/{kind}/{name}", batch, **options),
             "trajectories": len(batch), "samples": sum(len(t.steps) for t in batch),
         }
     return Candidate(version, model), {

@@ -15,13 +15,15 @@ def main():
     parser.add_argument("--until", type=int)
     parser.add_argument("--device", choices=("cpu", "cuda"))
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--start", type=Path, metavar="CHECKPOINT",
+                        help="Continue from the champion of another run, of any team size")
     parser.add_argument("--evaluate-only", action="store_true",
                         help="Play validation using an untouched initial roster")
     args = parser.parse_args()
     try:
         if args.evaluate_only:
-            if args.resume or args.until is not None:
-                parser.error("--evaluate-only cannot be combined with --resume or --until")
+            if args.resume or args.until is not None or args.start is not None:
+                parser.error("--evaluate-only cannot be combined with --resume, --until or --start")
             report = evaluate_only(args.config, args.output, device=args.device, seed=args.seed)
             print(json.dumps({key: report["metrics"][key]
                               for key in ("episodes", "mean", "by_opponent")}, indent=2))

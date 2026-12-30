@@ -41,7 +41,7 @@ def test_base_dependencies_point_inward() -> None:
         "terrain_generation": {"numpy", "gmcs.terrain"},
         "units": {"gmcs.terrain"},
         "game_state": {"gmcs.terrain", "gmcs.units"},
-        "initialization": {"gmcs.game_state", "gmcs.terrain", "gmcs.units"},
+        "initialization": {"numpy", "gmcs.game_state", "gmcs.terrain", "gmcs.units"},
         "config": {
             "gmcs.terrain", "gmcs.terrain_generation", "gmcs.timing", "gmcs.units",
             "gmcs.yaml_io",
@@ -107,8 +107,9 @@ def test_networks_only_describe_themselves_to_the_simulator():
                if isinstance(node, ast.ImportFrom) and node.module.startswith("gmcs")
                for alias in node.names}
     assert imports == {
-        ("gmcs.erl.model", "ActorCritic"), ("gmcs.simulator", "Brain"),
-        ("gmcs.simulator", "shape"), ("gmcs.units", "UnitType"),
+        ("gmcs.erl.model", "ActorCritic"), ("gmcs.units", "UnitType"),
+        *(("gmcs.simulator", name) for name in (
+            "ALLY", "ENEMY", "FIXED", "OWN", "Brain", "Choices", "shape")),
     }
 
 

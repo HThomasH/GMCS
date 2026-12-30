@@ -8,7 +8,7 @@ import pytest
 from scenes import CATALOG, DRONE, ISLAND, PLAIN, SHIP, TANK, play, unit
 
 from gmcs.actions import Action, Direction
-from gmcs.simulator import EndReason, World
+from gmcs.simulator import LIMITS, Brain, EndReason, World
 from gmcs.units import Lifecycle, StateValidationError
 
 N, NE, E, SE, S, SW, W, NW = Direction
@@ -230,3 +230,18 @@ def test_reading_a_game_never_changes_it():
     for _ in range(3):
         game.look(0)
     assert game.units[0].health == 90 and game.tick == 0
+
+
+def test_the_version_for_large_games_plays_the_same_match():
+    # A capacity beyond the small version selects the large one. Scripted units ignore it.
+    units = [unit(i, i % 2, (3 + i // 2 * 2, 3 if i % 2 else 12), kind)
+             for i, kind in enumerate((TANK, TANK, DRONE, DRONE, SHIP, SHIP)[:4])]
+    results = []
+    for capacity in (4, LIMITS[0][1] // 2 + 1):
+        world = World(PLAIN, CATALOG, time_step=0.5, max_steps=200, capacity=capacity)
+        result, rewards, _ = world.play(units, [Brain("squad")] * 4, 5, 0)
+        results.append((world.layout.side, result.ticks, rewards, list(result.kinds)))
+    assert [r[0] for r in results] == [side for side, _ in LIMITS]
+    assert results[0][1:] == results[1][1:]
+    with pytest.raises(ValueError, match="128 cells"):
+        World(PLAIN, CATALOG, time_step=0.5, max_steps=9, capacity=65)

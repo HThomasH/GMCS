@@ -1,10 +1,21 @@
 """Worked examples of the scripted policies, maneuvers and orders."""
 
 import pytest
-from scenes import CAPACITY, DRONE, PLAIN, SHIP, TANK, play, random_network, stubborn, unit
+from scenes import (
+    CAPACITY,
+    DRONE,
+    PLAIN,
+    SHIP,
+    TANK,
+    listed,
+    play,
+    random_network,
+    stubborn,
+    unit,
+)
 
 from gmcs.actions import Action, ActionKind, Direction
-from gmcs.simulator import ENGAGE, HOLD, MANEUVERS, RULE, Brain
+from gmcs.simulator import ENGAGE, FIXED, HOLD, MANEUVERS, RULE, Brain
 
 N, NE, E, SE, S, SW, W, NW = Direction
 
@@ -162,3 +173,45 @@ def test_ordered_directions_are_seen_from_the_side_of_the_unit(cell, ahead):
     east = list(Direction).index(E)
     assert decide(stubborn("centralized", first_move + east), *scene) == Action.move(ahead)
     assert decide(stubborn("centralized", first_turn + east), *scene) == Action.pivot(ahead)
+
+
+@pytest.mark.parametrize("command", ("centralized", "independent"))
+def test_orders_of_a_network_with_lists(command):
+    # Orders after hold: eight moves, eight turns, then one per enemy. Team 0 starts in the
+    # south-east here, so its network sees the map turned by 180 degrees.
+    scene = own(DRONE, attack_cooldown=1), enemy((8, 6))
+    assert decide(listed(command, RULE), *scene) == decide("squad", *scene)
+    assert decide(listed(command, HOLD), *scene) == Action.idle()
+    game = play(own(), enemy((2, 13)), terrain=PLAIN, brains=[listed(command, 2)] * 2)
+    turned = game.decide()[0].direction
+    assert turned in (N, S)
+    game = play(own(), enemy((2, 13)), terrain=PLAIN, brains=[listed(command, 10)] * 2)
+    assert game.decide()[0] == Action.pivot(turned)
+    assert decide(listed(command, FIXED), own(), enemy((8, 6))) == Action.attack(1)
+
+
+def test_a_network_with_lists_shares_sightings_only_under_centralized_control():
+    # The tank looks away. Its drone sees the enemy to the south.
+    scene = own(heading=0), enemy((13, 8)), unit(2, 0, (9, 9), DRONE)
+    game = play(*scene, terrain=PLAIN, brains=[listed("centralized", FIXED)] * 3)
+    assert game.decide()[0] == Action.move(S) and game.choice(0) == FIXED
+    game = play(*scene, terrain=PLAIN, brains=[listed("independent", FIXED)] * 3)
+    game.decide()
+    assert game.choice(0) < FIXED
+
+
+def test_an_independent_network_with_lists_ignores_what_its_unit_cannot_see():
+    # The enemy behind the tank changes the orders of a centralized team only.
+    differ = {}
+    for command in ("centralized", "independent"):
+        runs = []
+        for cell in ((13, 8), (13, 10)):
+            orders = []
+            for seed in range(30):
+                scene = own(heading=0), enemy(cell), unit(2, 0, (13, 13), DRONE)
+                game = play(*scene, terrain=PLAIN, brains=[listed(command, seed=seed)] * 3)
+                game.decide()
+                orders.append(game.choice(0))
+            runs.append(orders)
+        differ[command] = runs[0] != runs[1]
+    assert differ == {"centralized": True, "independent": False}

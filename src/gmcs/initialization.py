@@ -2,6 +2,8 @@
 
 from collections.abc import Mapping, Sequence
 
+import numpy as np
+
 from gmcs.game_state import GameState, TeamState, can_occupy
 from gmcs.terrain import Cell, TerrainMap
 from gmcs.units import (
@@ -58,6 +60,35 @@ def _automatic_positions(
     return placements
 
 
+def _group_positions(
+    terrain: TerrainMap, composition: Mapping[UnitType, int], groups: Sequence[Cell],
+) -> list[tuple[UnitType, Cell]]:
+    """Share each unit type equally between groups. Units take the cells nearest to theirs.
+
+    Cells closer to the start of the other team are left to it.
+    """
+    if not groups or any(count % len(groups) for count in composition.values()):
+        raise StateValidationError("Each unit type must split equally between the groups")
+    start, free = terrain.starts[0], []
+    for cell in np.ndindex(terrain.size, terrain.size):
+        other = _rotate(cell, terrain.size)
+        if (_distance_to_start(cell, start), cell) < (_distance_to_start(other, start), other):
+            free.append(cell)
+    placements = []
+    for row, column in groups:
+        for kind in UnitType:
+            count = composition.get(kind, 0) // len(groups)
+            cells = sorted((abs(r - row) + abs(c - column), (r, c)) for r, c in free
+                           if can_occupy(terrain, kind, (r, c)))[:count]
+            if len(cells) < count:
+                raise StateValidationError(f"Cannot place {count} {kind} units in each group")
+            placements.extend((kind, cell) for _, cell in cells)
+            taken = {cell for _, cell in cells}
+            free = [cell for cell in free if cell not in taken]
+    # Units of one type follow each other, as with a single group.
+    return [item for kind in UnitType for item in placements if item[0] is kind]
+
+
 def _explicit_positions(
     positions: Mapping[UnitType, Sequence[Cell]], composition: Mapping[UnitType, int],
 ) -> list[tuple[UnitType, Cell]]:
@@ -87,14 +118,22 @@ def initialize_game(
     composition: Mapping[UnitType, int],
     *,
     positions: Mapping[UnitType, Sequence[Cell]] | None = None,
+    groups: Sequence[Cell] | None = None,
 ) -> GameState:
-    """Build a validated state using one composition and one set of starting positions."""
+    """Build a validated state using one composition and one set of starting positions.
+
+    Give the positions of team 0, or one cell per group of team 0, or neither.
+    """
+    if positions is not None and groups is not None:
+        raise StateValidationError("Give positions or groups, not both")
     if not isinstance(terrain, TerrainMap):
         raise StateValidationError("Initialization requires a validated TerrainMap")
     validate_specs(specs)
     validate_composition(composition)
     placements = (
         _automatic_positions(terrain, composition)
+        if positions is None and groups is None
+        else _group_positions(terrain, composition, groups)
         if positions is None
         else _explicit_positions(positions, composition)
     )

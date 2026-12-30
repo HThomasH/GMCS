@@ -1,17 +1,19 @@
-# First version, to be revised before any launch: see docs/scaling.md.
-# Step to 16 units a team, described in docs/centralized_control.md. Each unit decides from its
-# own report. campaign16_centralized.yaml differs only in its command field.
+# Step to 16 units a team, described in docs/scaling.md. Not approved for a launch.
+# Each unit has its own network, which receives only what the unit sees.
+# campaign16_centralized.yaml differs only in its command field.
 version: 9
 game_revision: 11
-policy_schema: 2
+policy_schema: 3
 execution_mode: command
 command: independent
 base_policy: squad
 simulator: native
 rule_exploration: 0.05
-game_config: fixed_game_45.yaml
-training_map: les_trois_passes_45.yaml
+game_config: front_16_game.yaml
+training_map: front_16.yaml
 unit_config: units_rev10_16.yaml
+# Starting cell of each group of the first team. The other team starts opposite.
+groups: [[35, 13], [35, 31]]
 opponent_schedule: varied_mix_v3
 # Frozen networks of the earlier runs. They are kept outside source control.
 trained_opponents:
