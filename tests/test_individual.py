@@ -34,10 +34,16 @@ from gmcs.units import UnitType  # noqa: E402
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 TACTICAL = CONFIGS / "individual_rev11_tactical_ppo.yaml"
-SPEC = importlib.util.spec_from_file_location(
-    "evaluate_rule_residual", CONFIGS.parent / "scripts" / "evaluate_rule_residual.py")
-evaluation = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(evaluation)
+
+
+def script(name):
+    spec = importlib.util.spec_from_file_location(name, CONFIGS.parent / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+evaluation, comparison = script("evaluate_rule_residual"), script("compare_hive")
 torch.set_num_threads(1)
 
 
@@ -362,12 +368,48 @@ def test_long_profile_only_changes_the_number_of_generations(experiment):
     assert long.opponent_schedule == experiment.opponent_schedule
 
 
-def test_the_hive_pilot_and_its_control_differ_only_in_command(monkeypatch):
+@pytest.mark.parametrize("profile", ("hive_pilot", "hive_campaign"))
+def test_a_hive_profile_and_its_control_differ_only_in_command(monkeypatch, profile):
     # The frozen opponents are generated files outside source control.
     monkeypatch.setattr("gmcs.individual.experiment._trained_opponents", lambda *_: {})
-    hive, alone = (load(CONFIGS / f"hive_pilot{name}.yaml") for name in ("", "_independent"))
+    hive, alone = (load(CONFIGS / f"{profile}{name}.yaml") for name in ("", "_independent"))
     assert (hive.architecture.command, alone.architecture.command) == ("hive", "independent")
     assert replace(hive.architecture, command="independent") == alone.architecture
     assert hive.settings == alone.settings
     networks = [Roster(e.architecture, 3, 4) for e in (hive, alone)]
     assert networks[0].fingerprint() == networks[1].fingerprint()
+
+
+def test_the_comparison_rule_needs_a_gap_larger_than_the_spread_between_networks():
+    # Worked example: three hives win their duels by 0.10, 0.12 and 0.14 on average, from both
+    # seats, and are level on outside opponents.
+    duels = [[[gain, gain]] * 3 for gain in (0.10, 0.12, 0.14)]
+    result = comparison.decide(duels, [0.01, 0.0, -0.01])
+    assert result["verdict"] == "hive" and result["duels"] == pytest.approx(0.12)
+    error = 0.02 / 3 ** 0.5
+    assert result["duels_95"] == pytest.approx([0.12 - 4.303 * error, 0.12 + 4.303 * error])
+    lost = [[[-a, -b] for a, b in row] for row in duels]
+    assert comparison.decide(lost, [0.0, 0.01, -0.01])["verdict"] == "independent"
+    # Networks that differ too much, one losing seat, or a clear loss elsewhere: undecided.
+    uneven = [[[gain, gain]] * 3 for gain in (-0.10, 0.12, 0.34)]
+    one_seat = [[[gain + 0.2, gain - 0.2]] * 3 for gain in (0.10, 0.12, 0.14)]
+    assert comparison.decide(uneven, [0.0, 0.01, -0.01])["verdict"] == "undecided"
+    assert comparison.decide(one_seat, [0.0, 0.01, -0.01])["verdict"] == "undecided"
+    assert comparison.decide(duels, [-0.10, -0.11, -0.12])["verdict"] == "undecided"
+    with pytest.raises(ValueError, match="same number"):
+        comparison.decide(duels[:2], [0.0, 0.0, 0.0])
+
+
+def test_trained_hives_and_independent_teams_can_be_compared(tmp_path, frozen):
+    networks = []
+    for command in ("hive", "independent"):
+        config = commanded(tmp_path, frozen, command)
+        for seed in (1, 2):
+            run(config, tmp_path / f"{command}-{seed}", seed=seed)
+            networks.append(tmp_path / f"{command}-{seed}" / "generation-1.pt")
+    options = {"fixture_set": 1, "games": 2, "workers": 1}
+    report = comparison.compare(config, networks[:2], networks[2:], {"new": frozen[1]}, **options)
+    assert set(report["outside_scores"]["hive"][0]) == {"squad", "tactical", "pursuit", "new"}
+    assert [len(row) for row in report["duel_scores"]] == [2, 2]
+    with pytest.raises(ValueError, match="already used"):
+        comparison.compare(config, networks[:2], networks[2:], {"new": frozen[0]}, **options)

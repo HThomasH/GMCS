@@ -6,7 +6,7 @@ game_revision: 11
 policy_schema: 2
 execution_mode: tactical_maneuvers
 base_policy: squad
-# Compiled replica of the Python game. Matches are identical. Needs a C compiler.
+# Matches are played in C. Needs a C compiler.
 simulator: native
 rule_exploration: 0.2
 maneuver_ticks: 8

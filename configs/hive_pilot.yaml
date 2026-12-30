@@ -6,7 +6,7 @@ policy_schema: 2
 execution_mode: command
 command: hive
 base_policy: squad
-# Compiled replica of the Python game. Matches are identical. Needs a C compiler.
+# Matches are played in C. Needs a C compiler.
 simulator: native
 rule_exploration: 0.05
 game_config: fixed_game.yaml

@@ -65,3 +65,59 @@ against trained networks. All four also lost strength against the scripted polic
 120 generations. Three of them were still recovering at the end, so 240 generations is too short.
 Hive 901 was the only run at or above zero against all six opponents. With two seeds per system,
 this does not show that the hive is stronger.
+
+## Campaign (proposal, not launched)
+
+**Status:** awaiting the user's approval. The rule below is fixed before any run.
+
+**Question:** with the same training, is a team led by a hive stronger than independent units?
+
+- **Training.** `configs/hive_campaign.yaml` and `configs/hive_campaign_independent.yaml` differ only
+  in `command`. They are the pilot profiles with 2,400 generations instead of 240: 153,600 games per
+  network. The final network counts. No earlier version is picked.
+- **Networks.** Eight per system, seeds 1001 to 1008. Both systems share each seed, so each pair
+  starts from the same weights and training scenarios.
+- **Duels.** Each hive plays each independent network on 100 scenarios from both seats, 12,800 games.
+- **Outside opponents.** Every network plays 100 scenarios from both seats against the squad, tactical
+  and pursuit policies and networks 58 to 61, which take no part in this training. Network 60 is
+  the current reference.
+
+Fixture set 1 of evaluation seed 1000 is used, by `scripts/compare_hive.py`.
+
+### Decision rule
+
+The sample is the networks, not the games: 100 games of the same network do not show what another
+training would give. Intervals are 95% Student intervals over the eight networks.
+
+| Verdict | Condition |
+| --- | --- |
+| The hive is stronger | The duel interval is above zero, the mean is positive from both seats, and the hive is not clearly weaker against outside opponents (that interval is not entirely below zero) |
+| Independent units are stronger | The same, reversed |
+| Undecided | Anything else. The intervals are still reported |
+
+Example: hives win their duels by +0.08 on average, with an interval from +0.02 to +0.14, from both
+seats, and score +0.01 more against outside opponents. The verdict is that the hive is stronger. With
+an interval from -0.02 to +0.18, it is undecided.
+
+### Why eight networks
+
+Four networks trained alike differ by about 0.04 to 0.05 in strength. In a simulation of this rule
+with that spread, a true gap of 0.07 is found 63% to 80% of the time with eight networks per system,
+against 16% to 24% with four. A gap of 0.10 is found at least 92% of the time. When there is no gap, a
+wrong verdict for the hive is found about 2% of the time. For scale, the squad policy beats the
+tactical policy by 0.17. A gap below 0.05 would probably stay undecided.
+
+### Limits
+
+- Generations 600, 1,200 and 1,800 are also measured. If either system still gains more than 0.03
+  between the last two measures, the result only holds for this training length.
+- Everything is measured on one map, with these teams and this menu of orders.
+- The hive receives its information instantly and without loss.
+
+### Cost
+
+Four runs at a time on this machine, 1.1 to 2.2 seconds per generation in the pilot: about four to
+six hours for the sixteen runs. Keeping one checkpoint in 60 avoids storing about 40 GB.
+
+The decision script was rehearsed on the four pilot networks with another fixture set (99). As expected
+with two networks per system, it answers "undecided".

@@ -759,5 +759,8 @@ stopped after two generations.
   Afterwards, the new package reproduced 488 archived evaluation games and the first generations of
   three archived runs (hive 901, independent 902, root 60), to the same network fingerprints.
   `bd62768` is the last commit with the Python engine.
-- **Next, awaiting the user's approval:** a full hive against independent campaign, longer than the
-  pilot, with several seeds per system and a success rule fixed in the document before launch.
+- On 30 December the user asked for the plan of the full hive against independent campaign.
+  **Proposed, not approved or launched:** eight networks per system, 2,400 generations, seeds 1001 to
+  1008, about four to six hours. The decision rule is in [the hive mind document](docs/hive_mind.md)
+  and in `scripts/compare_hive.py`. The user has still not reviewed the hive's menu of orders, which
+  includes "follow the squad rules" as its starting behavior.
