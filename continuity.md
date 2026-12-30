@@ -806,3 +806,5 @@ stopped after two generations.
   health bars strange. Done and published: the keys work by place on both keyboards, and bars keep the team's color.
 - The user then asked for a camera like Total War, turning with A and E (Q and E on QWERTY), and found the mountains
   strange. Done and published: height moved to R and F, and mountains now have slopes, crests and eroded gullies.
+- The user then found that the viewer looked like an old console game and asked for HD textures. Done and published: 2K
+  aerial photographs, fine grain near the camera, conifers, cut stones and dense grass. The site weighs 14 MB instead of 9.
