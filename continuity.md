@@ -837,3 +837,5 @@ stopped after two generations.
 - **Proposed, awaiting approval:** the 16-unit campaign with the [revised plan](docs/centralized_control.md#proposed-plan): eight networks per system, 2,400
   generations, `gamma: 0.986`, opponents of the pilots, about 15 hours. Its profiles and launcher are not written. `configs/campaign16_*.yaml`
   still hold the first plan. Keeping every generation would take about 30 GB, more than the free disk: keep only some.
+- On 31 December the user asked to see a 16-unit game on the site. Published: centralized 912 (`gamma: 0.986`, 1,440 generations) against the squad rules, which
+  opens first, and against independent 911 of the same pilot. They were picked because they are lively and are not evidence. Both can be recorded again with `runs/viewer3d/match16.yaml`.
