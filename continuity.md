@@ -834,8 +834,11 @@ stopped after two generations.
 - **Third 16-unit pilot finished on 31 December: seven networks of eight beat the squad rules at 1,440 generations.** Centralized 911 with `gamma: 0.98`
   never learned. By the rule fixed in advance, `gamma: 0.986` is kept, because its four networks learn, and play stops narrowing. Tables are in
   [the study](docs/centralized_control.md#result-of-the-third-pilot-at-16-units), raw games in `runs/pilot16-mixed/evaluation-games.json`.
-- **Proposed, awaiting approval:** the 16-unit campaign with the [revised plan](docs/centralized_control.md#proposed-plan): eight networks per system, 2,400
+- **Proposed, awaiting approval:** the 16-unit campaign with the [revised plan](docs/centralized_control.md#campaign-plan): eight networks per system, 2,400
   generations, `gamma: 0.986`, opponents of the pilots, about 15 hours. Its profiles and launcher are not written. `configs/campaign16_*.yaml`
   still hold the first plan. Keeping every generation would take about 30 GB, more than the free disk: keep only some.
 - On 31 December the user asked to see a 16-unit game on the site. Published: centralized 912 (`gamma: 0.986`, 1,440 generations) against the squad rules, which
   opens first, and against independent 911 of the same pilot. They were picked because they are lively and are not evidence. Both can be recorded again with `runs/viewer3d/match16.yaml`.
+- **16-unit campaign approved by the user on 31 December**, who asked for regular checks that it is not down. Runs are in `runs/campaign16/`, with `launch.sh` to start or
+  resume. Each network runs in two parts, `start` (720 generations) then the rest (1,680). When all sixteen are done, run
+  `scripts/compare_systems.py` once with fixture set 1, following [the plan](docs/centralized_control.md#campaign-plan). An hourly check watches it: delete it at the end.

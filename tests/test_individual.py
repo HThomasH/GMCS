@@ -385,6 +385,17 @@ def test_the_third_pilot_only_changes_the_opponents_of_the_second():
         assert after == before
 
 
+def test_the_campaign_of_16_units_follows_the_recipe_of_the_pilots():
+    for command in ("centralized", "independent"):
+        for part, pilot, length in (("campaign16_start", "pilot16_horizon", 720),
+                                    ("campaign16", "pilot16_mixed_horizon", 1680)):
+            ours, tested = (yaml.safe_load((CONFIGS / f"{name}_{command}.yaml").read_text())
+                            for name in (part, pilot))
+            assert ours["erl"].pop("generations") == length
+            assert tested["erl"].pop("generations") == 720
+            assert ours == tested
+
+
 def test_the_second_pilot_changes_one_thing_at_a_time():
     near, near_alone, far, far_alone = (load(CONFIGS / f"pilot16_{name}.yaml") for name in (
         "rules_centralized", "rules_independent", "horizon_centralized", "horizon_independent"))
@@ -540,6 +551,7 @@ def test_long_profile_only_changes_the_number_of_generations(experiment):
 @pytest.mark.parametrize("profile", (
     ("pilot8_centralized", "pilot8_independent"),
     ("campaign8_centralized", "campaign8_independent"),
+    ("campaign16_start_centralized", "campaign16_start_independent"),
     ("campaign16_centralized", "campaign16_independent"),
 ))
 def test_a_centralized_profile_and_its_control_differ_only_in_command(monkeypatch, profile):
@@ -562,7 +574,9 @@ def test_larger_campaigns_keep_the_density_the_mix_and_the_rules(monkeypatch, un
     first, second = small.scenario, large.scenario
     assert second.composition == {kind: units // 8 * n for kind, n in first.composition.items()}
     assert second.specs == first.specs and len(second.groups) == units // 8
-    assert replace(large.settings, rollout_episodes=32) == small.settings
+    # The pilots at 16 units chose a longer horizon and a training in two parts.
+    chosen = {"gamma": 0.98, "generations": 2400} if units == 16 else {}
+    assert replace(large.settings, rollout_episodes=32, **chosen) == small.settings
     assert replace(large.architecture, capacity=8) == small.architecture
     room = [s.terrain.size ** 2 / len(s.units) for s in (first, second)]
     assert room[1] == pytest.approx(room[0], rel=0.02)

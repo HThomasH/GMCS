@@ -1,0 +1,39 @@
+# First part of the 16-unit campaign: 720 generations from the rules, against squad and tactical only.
+# The plan is in docs/centralized_control.md. One network commands the whole team from the reports of all its units.
+# campaign16_start_independent.yaml differs only in its command field.
+version: 9
+game_revision: 11
+policy_schema: 3
+execution_mode: command
+command: centralized
+base_policy: squad
+simulator: native
+rule_exploration: 0.05
+game_config: front_16_game.yaml
+training_map: front_16.yaml
+unit_config: units_rev10_16.yaml
+# Starting cell of each group of the first team. The other team starts opposite.
+groups: [[35, 13], [35, 31]]
+opponent_schedule: best_rules_v1
+max_steps: 1020
+goal_hidden: 24
+train_goals: false
+train_execution: true
+train_types: [tank, ship, drone]
+erl:
+  generations: 720
+  evolution: false
+  population_size: 1
+  elite_count: 1
+  gradient_candidates: 1
+  rollout_episodes: 32
+  fitness_episodes: 1
+  validation_episodes: 4
+  test_episodes: 4
+  history_size: 4
+  hidden: 64
+  learning_rate: 0.003
+  gamma: 0.986
+  epochs: 8
+  workers: 1
+  device: cpu

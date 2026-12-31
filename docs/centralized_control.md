@@ -178,8 +178,8 @@ rule, written before the new runs.
 unit still knows its surroundings only, while the central commander knows what 16 units see. Learning is
 harder for both systems, because twice as many units share one score.
 
-The profiles are `configs/campaign16_centralized.yaml` and `configs/campaign16_independent.yaml`. They
-differ only in `command`.
+The profiles are given in the [campaign plan](#campaign-plan). Those of the two systems differ only in `command`.
+The first pilot used an earlier version of `configs/campaign16_*.yaml`, now replaced.
 
 ### Opponents trained with 8 units
 
@@ -343,16 +343,18 @@ The squad rules win 41% of the same games against squad and tactical, and 98% ag
 
 These runs do not compare the two systems.
 
-### Proposed plan
+### Campaign plan
 
-**Revised after the pilots, awaiting the user's approval.** It replaces the first plan, which used `gamma: 0.98` and the opponents of the 8-unit campaign.
+**Revised after the pilots, approved by the user on 31 December 2026.** Fixed before the first run. It replaces the first plan, which used `gamma: 0.98` and the opponents of the 8-unit campaign.
 
-1. **Networks.** Eight per system, from the rules, seeds 1101 to 1108, `gamma: 0.986`, 2,400 generations.
+1. **Networks.** Eight per system, from the rules, seeds 1101 to 1108, `gamma: 0.986`, 2,400 generations. Both systems share each seed. The final
+   network counts. No earlier version is picked and no run is replaced.
 2. **Opponents.** The recipe of the pilots, the same for both systems. Generations 1 to 720 only meet squad and tactical. From 721 to 2,400, half of the games
-   are against them, half against the four frozen networks of the third pilot's schedule, two per system.
+   are against them, half against the four frozen networks of the third pilot's schedule, two per system. The first part uses `configs/campaign16_start_*.yaml`. The second uses
+   `configs/campaign16_*.yaml` with `--start` and scenario seeds 1201 to 1208.
 3. **Time.** The pilots took 5.5 seconds a generation on average, so about 15 hours on four cores, not 11. Generation files take about
    0.7 MB each, so only some of them can be kept.
-4. **Verdict.** The decision rule above, unchanged, with fixture set 1 and outside networks 58 to 61. A network that fails to learn
+4. **Verdict.** The decision rule above, unchanged, with fixture set 1, outside networks 58 to 61 and `configs/campaign16_centralized.yaml`. It is applied once, when all sixteen runs are done. A network that fails to learn
    still counts: leaving it out would favor the system that fails more often.
 5. **Growth of the gap.** Let `d8` and `d16` be the mean duel scores of the centralized networks, and
    `h8` and `h16` the half-widths of their 95% intervals. The gap grows if `d16 - d8` is above
