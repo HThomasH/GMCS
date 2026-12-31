@@ -260,6 +260,45 @@ Fixed before the runs:
 
 Two seeds per system are too few to compare centralized control with independent units.
 
+### Result of the second pilot at 16 units
+
+Eight runs of 720 generations, finished without error on 31 December 2026. The table gives the gain over the squad rules against squad and tactical,
+over 100 scenarios from both seats. Standard errors are 0.006 to 0.011. Bold means above two standard errors.
+
+| Network | 120 | 240 | 480 | 720 | Wins at 720 | Gain on the four opponents never met, at 720 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Independent 911, 0.98 | −0.001 | **+0.036** | **+0.088** | **+0.149** | 83% | −0.025 |
+| Independent 912, 0.98 | −0.013 | −0.015 | **+0.022** | **+0.113** | 70% | −0.158 |
+| Centralized 911, 0.98 | −0.001 | −0.031 | −0.029 | −0.015 | 29% | −0.108 |
+| Centralized 912, 0.98 | −0.012 | −0.076 | +0.014 | +0.004 | 39% | −0.038 |
+| Independent 911, 0.986 | +0.008 | **+0.037** | **+0.034** | **+0.091** | 68% | −0.085 |
+| Independent 912, 0.986 | −0.025 | −0.014 | +0.009 | **+0.039** | 50% | −0.128 |
+| Centralized 911, 0.986 | −0.120 | −0.076 | +0.000 | **+0.052** | 57% | −0.104 |
+| Centralized 912, 0.986 | −0.030 | −0.031 | −0.013 | **+0.104** | 81% | −0.150 |
+
+The squad rules win 41% of the same games against squad and tactical, and 98% against the four others.
+
+- **Learning is slower than at 8 units.** Two networks of eight pass at 240 generations, six at 720. Seven of the eight gained between 480 and 720,
+  so they had not finished learning.
+- **The horizon is undecided in fact, and 0.98 stays by the rule.** At 720, 0.986 is better by 0.009 on average but in only two pairs of four.
+  It helps both centralized networks (+0.066 and +0.100) and harms both independent ones (−0.057 and −0.074). With 0.98,
+  neither centralized network has learned. The order of the pairs changes between generations 480 and 720, and there are only two seeds, so this may be chance.
+- **The opponents do not explain the first failure.** At generation 240 with 0.98, the gain against squad and tactical differs from the first
+  pilot by −0.115 and −0.016 for centralized control, and by +0.079 and +0.016 for independent units: no common direction.
+- **Training against two opponents narrows play.** All eight networks are worse than the squad rules against the four opponents they never met.
+  They still win 71% to 96% of those games, against 98% for the rules.
+- **Games get longer.** Against the four others, 12% to 67% reach the limit, against 8% for the rules. Against squad and tactical, 18% to 67%, against 20%.
+  Against the four others, every network scores less in games that reach the limit than in games that end before. The cause has not been studied.
+
+The standard errors cover the choice of scenarios, not the luck of a training run. Two seeds do not compare the two systems.
+
+**The campaign should not start as planned:** with 0.98 the centralized networks may not learn, and the comparison would then measure
+a training problem, not the value of centralized control.
+
+**Proposed, awaiting approval: a third pilot of about two hours.** The same eight networks continue from 720 to 1,440 generations. Half of the games stay against
+squad and tactical. The other half are against four frozen networks of this pilot, two per system: independent 911 and 912 with 0.98, centralized
+911 and 912 with 0.986. It would show whether the centralized networks with 0.98 end up learning, which `gamma` to keep, and whether stronger, more varied opponents stop the narrowing.
+
 ### Proposed plan
 
 1. **Pilot.** Seeds 911 and 912 per system, the profiles above stopped at 240 generations, about 20

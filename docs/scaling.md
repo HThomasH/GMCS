@@ -3,7 +3,8 @@
 **Status:** on 30 December 2026 the user approved the groups, density, composition and duration, asked for
 more mountain chains on the maps, and asked for the work that 32 and 64 units need. That work is done.
 The user approved the 16-unit pilot on 30 December 2026.
-It [failed its check](centralized_control.md#pilot-result-at-16-units): only one network of four learned enough. **No campaign at 16 units, and no pilot or campaign at 32 or 64, is approved.**
+It [failed its check](centralized_control.md#pilot-result-at-16-units): only one network of four learned enough.
+In the [second pilot](centralized_control.md#result-of-the-second-pilot-at-16-units), six of eight did, but centralized control only with a longer horizon. **No campaign at 16 units, and no pilot or campaign at 32 or 64, is approved.**
 
 Sizes are 8, 16, 32 and 64 units a team. The user chose powers of two and dropped 80 units.
 
