@@ -15,6 +15,7 @@ from gmcs.erl.trainer import generation_step
 from gmcs.individual.learning import fit
 from gmcs.individual.matches import collect
 from gmcs.individual.opponents import (
+    best_rules_v1,
     tactical_mix_v1,
     varied_mix_v2,
     varied_mix_v3,
@@ -22,7 +23,7 @@ from gmcs.individual.opponents import (
 from gmcs.individual.policy import Roster
 
 SCHEDULERS = {"tactical_mix_v1": tactical_mix_v1, "varied_mix_v2": varied_mix_v2,
-              "varied_mix_v3": varied_mix_v3}
+              "varied_mix_v3": varied_mix_v3, "best_rules_v1": best_rules_v1}
 
 
 def initial(settings, architecture):

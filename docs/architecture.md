@@ -28,7 +28,7 @@ All modules live under `src/gmcs/`. The right column lists what each module impo
 | `individual.policy` | The networks of one team, and how they are handed to the simulator. | simulator, units, erl.model, PyTorch |
 | `individual.matches` | Play training and evaluation games, and return each unit's choices. | simulator, individual.policy, initialization, erl |
 | `individual.learning` | The PPO update of networks with lists, with the gradient from `network.c`. | simulator, NumPy, PyTorch |
-| `individual.opponents` | Fixed mixes of opponents, with paired seeds. | erl |
+| `individual.opponents` | Fixed mixes of opponents, or only the best rules, with paired seeds. | erl |
 | `individual.training`, `individual.experiment` | Update the networks, load profiles, run and resume. | all of the above |
 
 ## The simulator

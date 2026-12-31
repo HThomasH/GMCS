@@ -36,7 +36,7 @@ class Experiment:
 
 # Opponent schedules by profile version. Versions 1 to 5 and 7 needed the removed Python engine.
 SCHEDULES = {6: ("tactical_mix_v1",), 8: ("varied_mix_v2", "varied_mix_v3"),
-             9: ("varied_mix_v3",)}
+             9: ("varied_mix_v3", "best_rules_v1")}
 
 
 def load(path: Path) -> Experiment:
@@ -53,7 +53,11 @@ def load(path: Path) -> Experiment:
     }
     fields.add("command" if version == 9 else "maneuver_ticks")
     if version >= 8:
-        fields.update(("trained_opponents", "base_policy", "simulator"))
+        fields.update(("base_policy", "simulator"))
+    # Training against scripted policies only needs no frozen network.
+    frozen = version >= 8 and data.get("opponent_schedule") != "best_rules_v1"
+    if frozen:
+        fields.add("trained_opponents")
     if version == 9:
         fields.update({"groups"} & set(data))
     if set(data) != fields:
@@ -87,7 +91,7 @@ def load(path: Path) -> Experiment:
         raise ValueError("The training map must match the game size")
     inputs = {"config.yaml": path, "game.yaml": game_path, "units.yaml": units_path,
               "training_map.yaml": map_path}
-    trained = _trained_opponents(path, data["trained_opponents"]) if version >= 8 else {}
+    trained = _trained_opponents(path, data["trained_opponents"]) if frozen else {}
     inputs.update({f"opponent-{name}.pt": checkpoint for name, checkpoint in trained.items()})
     specs, composition = load_unit_setup(units_path)
     if not isinstance(data["erl"], dict):

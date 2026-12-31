@@ -27,7 +27,12 @@ from gmcs.individual.experiment import (  # noqa: E402
 )
 from gmcs.individual.learning import fit, returns  # noqa: E402
 from gmcs.individual.matches import collect  # noqa: E402
-from gmcs.individual.opponents import tactical_mix_v1, varied_mix_v2, varied_mix_v3  # noqa: E402
+from gmcs.individual.opponents import (  # noqa: E402
+    best_rules_v1,
+    tactical_mix_v1,
+    varied_mix_v2,
+    varied_mix_v3,
+)
 from gmcs.individual.policy import Roster  # noqa: E402
 from gmcs.individual.training import initial  # noqa: E402
 from gmcs.simulator import FIXED, MANEUVERS, Game, gradient  # noqa: E402
@@ -326,6 +331,38 @@ def test_each_block_mixes_every_family(tmp_path, frozen):
     del pool["fixed/one"], pool["fixed/two"]
     with pytest.raises(ValueError, match="frozen"):
         varied_mix_v2(settings, pool, Stream.ROLLOUT, 1, 8)
+
+
+def test_training_can_meet_only_the_best_rules(tmp_path, frozen):
+    experiment = load(CONFIGS / "pilot16_rules_centralized.yaml")
+    settings, pool = experiment.settings, opponents(experiment)
+    assert set(pool) == {"fixed/pursuit", "fixed/squad", "fixed/tactical"}
+    # Worked example: 32 games per side are 16 against squad and 16 against tactical.
+    trials = best_rules_v1(settings, pool, Stream.ROLLOUT, 1, 32)
+    assert Counter(trial.opponent for trial in trials) == {"fixed/squad": 16, "fixed/tactical": 16}
+    # The scenarios are those of the other schedules with the same seed and generation.
+    mixed = varied_mix_v3(settings, {**pool, "fixed/one": None, "current/a": None},
+                          Stream.ROLLOUT, 1, 32)
+    assert [trial.seed for trial in trials] == [trial.seed for trial in mixed]
+    fitness = best_rules_v1(settings, pool, Stream.FITNESS, 1, 2)
+    assert {trial.opponent for trial in fitness} == {"fixed/squad", "fixed/tactical"}
+    with pytest.raises(ValueError, match="best rules"):
+        best_rules_v1(settings, {"fixed/squad": None}, Stream.ROLLOUT, 1, 2)
+    with pytest.raises(ValueError, match="fields"):  # Frozen networks would never be met.
+        load(write_config(tmp_path / "both.yaml", CONFIGS / "pilot16_rules_centralized.yaml",
+                          trained_opponents={"past": entry(frozen[0])}))
+
+
+def test_the_second_pilot_changes_one_thing_at_a_time():
+    near, near_alone, far, far_alone = (load(CONFIGS / f"pilot16_{name}.yaml") for name in (
+        "rules_centralized", "rules_independent", "horizon_centralized", "horizon_independent"))
+    assert (near.settings.gamma, far.settings.gamma) == (0.98, 0.986)
+    assert replace(far.settings, gamma=0.98) == near.settings == near_alone.settings
+    assert far.settings == far_alone.settings and near.settings.generations == 720
+    assert far.scenario == near.scenario == near_alone.scenario == far_alone.scenario
+    assert near.architecture == far.architecture
+    assert near_alone.architecture == far_alone.architecture
+    assert replace(near_alone.architecture, command="centralized") == near.architecture
 
 
 @pytest.mark.parametrize("kind", ("tactical", "squad", "centralized", "independent",

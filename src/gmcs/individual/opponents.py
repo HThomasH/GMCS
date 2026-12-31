@@ -60,6 +60,19 @@ def varied_mix_v3(settings, pool, stream, generation, count):
     return varied_mix_v2(settings, pool, stream, generation, count, _PURSUIT_REFERENCES)
 
 
+def best_rules_v1(settings, pool, stream, generation, count):
+    """Only the two strongest scripted policies, one game each in turn."""
+    names = ("fixed/squad", "fixed/tactical")
+    if any(name not in pool for name in names):
+        raise ValueError("Training against the best rules requires the squad and tactical policies")
+    if stream is Stream.FITNESS:
+        return held_out(settings.seed, {name: pool[name] for name in names}, stream, count)
+    if stream is not Stream.ROLLOUT:
+        raise ValueError("The best rules only schedule rollout and fitness")
+    return tuple(Trial(derive(settings.seed, stream, generation, i + 1), names[i % 2])
+                 for i in range(count))
+
+
 def _paired_mix(settings, pool, stream, generation, count, fixed, blocks=1):
     if stream not in (Stream.ROLLOUT, Stream.FITNESS):
         raise ValueError("Paired opponent mixes only schedule rollout and fitness")

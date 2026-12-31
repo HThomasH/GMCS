@@ -238,9 +238,27 @@ the cause: 10% to 15% of the games reach it. The pilot does not show the cause. 
 - **The horizon is too short.** With `gamma: 0.98`, a reward 100 ticks away counts for 13%, on a map that takes 114 ticks to cross.
 - **The opponents teach little.** The squad rules already beat the trained opponents, made for 8 units, by 0.21 to 0.24. At 8 units they lose to them.
 
-**Proposed second pilot, awaiting approval.** Continue the four runs to 720 generations, and train four new ones with the same seeds,
-`gamma: 0.986` and nothing else changed, also for 720. About two hours on four cores. The first group tests the first explanation, the difference
-between the groups the second. If all fail, the opponents come next.
+### Second pilot at 16 units
+
+**Approved by the user on 31 December 2026**, who asked to test the first two explanations and, to begin with, to train only
+against the scripted policies that are the best on this map. These are the squad and tactical policies: they are about equal
+(−0.026 for squad), and squad beats every other opponent measured by 0.21 to 0.34. Pursuit is scripted too, but much weaker, so it is left out.
+
+Fixed before the runs:
+
+- **Opponents.** Schedule `best_rules_v1`: of 32 scenarios per generation, 16 are against squad and 16 against tactical, each from
+  both seats. No frozen network, no pursuit policy and no game against itself.
+- **Runs.** Eight from the rules, 720 generations, seeds 911 and 912. `configs/pilot16_rules_*.yaml` keep `gamma: 0.98`.
+  `configs/pilot16_horizon_*.yaml` change only `gamma`, to 0.986: a reward 100 ticks away counts for 24% instead of 13%.
+- **Measure.** Same games as the first pilot. A network learns if its mean score against squad and tactical is above that
+  of the squad rules, which is −0.015, by more than two standard errors. The four other opponents, never met in
+  training, are reported to see whether progress carries over.
+- **Is learning only slower?** The gain is measured at generations 120, 240, 480 and 720.
+- **Does a longer horizon help?** The four pairs with the same system and seed are compared at generation 720. 0.986 is kept if it is better
+  on average and in at least three pairs. Otherwise 0.98 stays, as at 8 units.
+- **Do the opponents matter?** The runs with 0.98 differ from the first pilot only by their opponents, so generation 240 compares them.
+
+Two seeds per system are too few to compare centralized control with independent units.
 
 ### Proposed plan
 

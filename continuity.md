@@ -819,3 +819,7 @@ stopped after two generations.
 - **16-unit pilot finished on 30 December: check failed.** Only centralized 911 beats the squad rules (+0.013). The three others are 0.04 to
   0.06 below, while all eight 8-unit networks measured had passed at the same point. Do not launch the 16-unit campaign as it is.
 - **Proposed, awaiting approval:** a second pilot of about two hours: the same four runs continued to 720 generations, and four with `gamma: 0.986`.
+- **Second 16-unit pilot approved by the user on 31 December**, with one change they asked for: to begin with, train only against the
+  scripted policies that are the best on this map, squad and tactical (`opponent_schedule: best_rules_v1`). Eight runs of 720
+  generations, `gamma` 0.98 or 0.986, in `runs/pilot16-rules/` with `launch.sh` to start or resume. The plan is in
+  [the study](docs/centralized_control.md#second-pilot-at-16-units). The 16-unit campaign still needs the user's approval.
