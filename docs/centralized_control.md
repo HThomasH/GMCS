@@ -314,18 +314,46 @@ a training problem, not the value of centralized control.
 
 The runs change both the opponents and the length, so an improvement cannot be credited to one of them alone. Two seeds do not compare the two systems.
 
+### Result of the third pilot at 16 units
+
+Finished without error on 31 December 2026. Gain over the squad rules, over 100 scenarios from both seats. Standard errors are 0.004 to 0.010.
+Bold means above two standard errors. Networks keep the names of the second pilot.
+
+| Network | Against squad and tactical: 720 | 960 | 1,200 | 1,440 | Wins at 1,440 | Never met: 720 | Never met: 1,440 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Independent 911, 0.98 | **+0.149** | **+0.093** | **+0.179** | **+0.161** | 82% | −0.025 | −0.046 |
+| Independent 912, 0.98 | **+0.113** | **+0.093** | **+0.106** | **+0.163** | 80% | −0.158 | −0.118 |
+| Centralized 911, 0.98 | −0.015 | −0.027 | −0.005 | −0.037 | 24% | −0.108 | −0.173 |
+| Centralized 912, 0.98 | +0.004 | **+0.152** | **+0.271** | **+0.337** | 99% | −0.038 | −0.024 |
+| Independent 911, 0.986 | **+0.091** | **+0.093** | **+0.130** | **+0.133** | 78% | −0.085 | −0.060 |
+| Independent 912, 0.986 | **+0.039** | **+0.120** | **+0.130** | **+0.138** | 81% | −0.128 | −0.064 |
+| Centralized 911, 0.986 | **+0.052** | **+0.038** | **+0.058** | **+0.098** | 70% | −0.104 | −0.079 |
+| Centralized 912, 0.986 | **+0.104** | **+0.164** | **+0.189** | **+0.245** | 97% | −0.150 | −0.017 |
+
+The squad rules win 41% of the same games against squad and tactical, and 98% against the four opponents never met.
+
+- **Seven networks of eight learn.** Centralized 911 with 0.98 does not: after 1,440 generations it wins less than the rules and
+  81% of its games reach the limit.
+- **0.986 is kept by the rule fixed in advance**, because its four networks pass and one with 0.98 does not. The condition decides alone. Without it, 0.98 would
+  stay: 0.986 is worse by 0.002 on average and better in one pair of four. The choice thus rests on one failed run, and avoids that risk rather than showing a gain.
+- **Play stops narrowing, by the rule fixed in advance.** The gain against the opponents never met rises by 0.027 on average and in six networks of eight. All eight still
+  do worse than the squad rules there, by 0.017 to 0.173, and win 67% to 96% of those games.
+- **Networks of the same system differ a lot.** Centralized networks go from −0.037 to +0.337, independent ones from +0.133 to +0.163. The campaign may need more
+  than eight networks per system to give a verdict. That cannot be known from two seeds.
+
+These runs do not compare the two systems.
+
 ### Proposed plan
 
-1. **Pilot.** Seeds 911 and 912 per system, the profiles above stopped at 240 generations, about 20
-   minutes on four cores. As with 8 units, it only checks a gain over the squad rules beyond two standard errors.
-   Fixed before the runs: each network and the squad rules play 100 scenarios from both seats, fixture set 1, against the
-   squad, tactical and pursuit policies and networks 45, 56 and 57. The gain is the mean difference over the six opponents on the
-   same games. The share of games that reach the limit is also reported.
-2. **Opponents.** If the pilot networks pass, add these four, two per system, to the frozen
-   opponents of the campaign. This gives opponents that know the setting, without favoring one system.
-3. **Campaign.** Eight networks per system, seeds 1101 to 1108, 2,400 generations, about 11 hours. The 8-unit
-   campaign uses the same network.
-4. **Verdict.** The decision rule above, unchanged, with fixture set 1 and outside networks 58 to 61.
+**Revised after the pilots, awaiting the user's approval.** It replaces the first plan, which used `gamma: 0.98` and the opponents of the 8-unit campaign.
+
+1. **Networks.** Eight per system, from the rules, seeds 1101 to 1108, `gamma: 0.986`, 2,400 generations.
+2. **Opponents.** The recipe of the pilots, the same for both systems. Generations 1 to 720 only meet squad and tactical. From 721 to 2,400, half of the games
+   are against them, half against the four frozen networks of the third pilot's schedule, two per system.
+3. **Time.** The pilots took 5.5 seconds a generation on average, so about 15 hours on four cores, not 11. Generation files take about
+   0.7 MB each, so only some of them can be kept.
+4. **Verdict.** The decision rule above, unchanged, with fixture set 1 and outside networks 58 to 61. A network that fails to learn
+   still counts: leaving it out would favor the system that fails more often.
 5. **Growth of the gap.** Let `d8` and `d16` be the mean duel scores of the centralized networks, and
    `h8` and `h16` the half-widths of their 95% intervals. The gap grows if `d16 - d8` is above
    `sqrt(h8² + h16²)`, shrinks if it is below the opposite value, and is undecided otherwise. Example: 0.05 ± 0.04

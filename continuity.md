@@ -831,3 +831,9 @@ stopped after two generations.
   squad and tactical, half against four frozen networks of the second pilot, two per system. Runs are in `runs/pilot16-mixed/`, with `launch.sh` to start
   or resume. The plan is in [the study](docs/centralized_control.md#third-pilot-at-16-units). The 16-unit campaign still needs the user's approval.
 - The `--start` option of the command line was read but not passed on. It is fixed and tested. No earlier run used it.
+- **Third 16-unit pilot finished on 31 December: seven networks of eight beat the squad rules at 1,440 generations.** Centralized 911 with `gamma: 0.98`
+  never learned. By the rule fixed in advance, `gamma: 0.986` is kept, because its four networks learn, and play stops narrowing. Tables are in
+  [the study](docs/centralized_control.md#result-of-the-third-pilot-at-16-units), raw games in `runs/pilot16-mixed/evaluation-games.json`.
+- **Proposed, awaiting approval:** the 16-unit campaign with the [revised plan](docs/centralized_control.md#proposed-plan): eight networks per system, 2,400
+  generations, `gamma: 0.986`, opponents of the pilots, about 15 hours. Its profiles and launcher are not written. `configs/campaign16_*.yaml`
+  still hold the first plan. Keeping every generation would take about 30 GB, more than the free disk: keep only some.
