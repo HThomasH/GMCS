@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>L’IA entraînée contre ses propres règles</title>
-<meta name="description" content="En bleu, une IA qui a appris en jouant 153 600 parties. En rouge, les règles écrites à la main dont elle est partie. Chaque unité ne connaît que ce qu’elle voit elle-même.">
-<meta property="og:title" content="L’IA entraînée contre ses propres règles">
-<meta property="og:description" content="En bleu, une IA qui a appris en jouant 153 600 parties. En rouge, les règles écrites à la main dont elle est partie. Chaque unité ne connaît que ce qu’elle voit elle-même.">
+<title>16 contre 16 : une seule IA commande toute l’armée</title>
+<meta name="description" content="En bleu, une seule IA voit tout ce que voient ses 16 unités et les commande toutes. Elle a appris en jouant 92 160 parties. En rouge, les règles écrites à la main dont elle est partie.">
+<meta property="og:title" content="16 contre 16 : une seule IA commande toute l’armée">
+<meta property="og:description" content="En bleu, une seule IA voit tout ce que voient ses 16 unités et les commande toutes. Elle a appris en jouant 92 160 parties. En rouge, les règles écrites à la main dont elle est partie.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://gmcs-plum.vercel.app/static/preview.7fbebbf98b.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -82,6 +82,7 @@
     footer { padding: 4px 8px 8px; } .row { gap: 6px; } .row > label > span { display: none; } select { max-width: 118px; } .army svg { width: 17px; height: 17px; } .side strong { font-size: 13px; } .spacer { display: none; }
     .pop { position: fixed; left: 10px; right: 10px; bottom: 150px; width: auto !important; }
   }
+  body:has(#intro.open) #tags { visibility: hidden; }
 </style>
 </head>
 <body>
@@ -99,7 +100,7 @@
 </header>
 <div id="feed" aria-live="off"></div>
 <section id="card"><strong id="card-name"></strong><button id="card-close" data-t="close">✕</button><p id="card-text"></p><button id="card-follow" data-w="follow"></button></section>
-<div class="screen open" id="intro"><h1 id="title">L’IA entraînée contre ses propres règles</h1><p id="about">En bleu, une IA qui a appris en jouant 153 600 parties. En rouge, les règles écrites à la main dont elle est partie. Chaque unité ne connaît que ce qu’elle voit elle-même.</p><button id="start" data-w="start" disabled></button><div class="load"><div id="load"></div></div><p id="others" hidden></p></div>
+<div class="screen open" id="intro"><h1 id="title">16 contre 16 : une seule IA commande toute l’armée</h1><p id="about">En bleu, une seule IA voit tout ce que voient ses 16 unités et les commande toutes. Elle a appris en jouant 92 160 parties. En rouge, les règles écrites à la main dont elle est partie.</p><button id="start" data-w="start" disabled></button><div class="load"><div id="load"></div></div><p id="others" hidden></p></div>
 <div class="screen" id="end"><h2 id="end-title"></h2><p id="end-text"></p><button id="again" data-w="again"></button></div>
 <footer>
   <div class="time"><div id="done"></div><canvas id="marks"></canvas><input id="seek" type="range" min="0" step="0.01" value="0" data-t="play"></div>
@@ -127,7 +128,7 @@
   </div>
 </footer>
 
-<script id="site" type="application/json">{"matches": [{"id": "ia-60", "name": "IA 60 (entra\u00een\u00e9e) / Tactique am\u00e9lior\u00e9e", "file": "/static/ia-60.a668911f93.json"}, {"id": "ia-57", "name": "IA 57 (entra\u00een\u00e9e) / Tactique am\u00e9lior\u00e9e", "file": "/static/ia-57.60d94e8445.json"}, {"id": "ia-50", "name": "IA 50 (entra\u00een\u00e9e) / Tactique am\u00e9lior\u00e9e", "file": "/static/ia-50.ca4677e886.json"}], "assets": ["/static/alpine-normal.8d02ce3aad.webp", "/static/alpine.36fbef0f6f.webp", "/static/dirt-normal.15dfa3f7d7.webp", "/static/dirt.27abd07534.webp", "/static/grass-normal.b7df02ff4e.webp", "/static/grass.8c8e456f0f.webp", "/static/meadow-normal.e43f6cdb3b.webp", "/static/meadow.e838f57509.webp", "/static/rock-normal.9c2d234a57.webp", "/static/rock.c76c2ef6c5.webp", "/static/sand.473cd32892.webp", "/static/sky.7ddbac51fc.webp", "/static/abrams.ebca2469dd.glb", "/static/birch.e17c5b6dec.glb", "/static/burke.ec5303eed8.glb", "/static/fir.01c4eb3b63.glb", "/static/lider.9cc94b09f6.glb", "/static/matrice.442c1d9924.glb", "/static/pine.bb9ec6841a.glb", "/static/t90.fd1ea2108d.glb"]}</script>
+<script id="site" type="application/json">{"matches": [{"id": "seize-regles", "name": "IA centralis\u00e9e (entra\u00een\u00e9e) / Tactique am\u00e9lior\u00e9e (16\u00d716)", "file": "/static/seize-regles.9b6953d0f3.json"}, {"id": "seize-autonomes", "name": "IA centralis\u00e9e (entra\u00een\u00e9e) / Unit\u00e9s autonomes (entra\u00een\u00e9es) (16\u00d716)", "file": "/static/seize-autonomes.e7af5da8b6.json"}, {"id": "ia-60", "name": "IA 60 (entra\u00een\u00e9e) / Tactique am\u00e9lior\u00e9e (8\u00d78)", "file": "/static/ia-60.a668911f93.json"}, {"id": "ia-57", "name": "IA 57 (entra\u00een\u00e9e) / Tactique am\u00e9lior\u00e9e (8\u00d78)", "file": "/static/ia-57.60d94e8445.json"}, {"id": "ia-50", "name": "IA 50 (entra\u00een\u00e9e) / Tactique am\u00e9lior\u00e9e (8\u00d78)", "file": "/static/ia-50.ca4677e886.json"}], "assets": ["/static/alpine-normal.8d02ce3aad.webp", "/static/alpine.36fbef0f6f.webp", "/static/dirt-normal.15dfa3f7d7.webp", "/static/dirt.27abd07534.webp", "/static/grass-normal.b7df02ff4e.webp", "/static/grass.8c8e456f0f.webp", "/static/meadow-normal.e43f6cdb3b.webp", "/static/meadow.e838f57509.webp", "/static/rock-normal.9c2d234a57.webp", "/static/rock.c76c2ef6c5.webp", "/static/sand.473cd32892.webp", "/static/sky.7ddbac51fc.webp", "/static/abrams.ebca2469dd.glb", "/static/birch.e17c5b6dec.glb", "/static/burke.ec5303eed8.glb", "/static/fir.01c4eb3b63.glb", "/static/lider.9cc94b09f6.glb", "/static/matrice.442c1d9924.glb", "/static/pine.bb9ec6841a.glb", "/static/t90.fd1ea2108d.glb"]}</script>
 <script type="module" src="/static/viewer.35f5aa083f.js"></script>
 </body>
 </html>

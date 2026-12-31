@@ -34,7 +34,8 @@ def build(matches: list[Path], output: Path, preview: Path | None, url: str | No
         match = json.loads(path.read_text(encoding="utf-8"))
         first = first or match
         content = json.dumps(pack(match), separators=(",", ":"), ensure_ascii=False)
-        entries.append({"id": path.stem, "name": " / ".join(match["names"]),
+        size = len(match["replay"]["frames"][0]["units"]) // 2
+        entries.append({"id": path.stem, "name": f"{' / '.join(match['names'])} ({size}×{size})",
                         "file": store(content.encode(), static, f"{path.stem}.json")})
     site = {"matches": entries,
             "assets": [store(path.read_bytes(), static, path.name) for path in sources]}
