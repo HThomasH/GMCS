@@ -295,9 +295,24 @@ The standard errors cover the choice of scenarios, not the luck of a training ru
 **The campaign should not start as planned:** with 0.98 the centralized networks may not learn, and the comparison would then measure
 a training problem, not the value of centralized control.
 
-**Proposed, awaiting approval: a third pilot of about two hours.** The same eight networks continue from 720 to 1,440 generations. Half of the games stay against
-squad and tactical. The other half are against four frozen networks of this pilot, two per system: independent 911 and 912 with 0.98, centralized
-911 and 912 with 0.986. It would show whether the centralized networks with 0.98 end up learning, which `gamma` to keep, and whether stronger, more varied opponents stop the narrowing.
+### Third pilot at 16 units
+
+**Approved by the user on 31 December 2026.** Fixed before the runs:
+
+- **Runs.** The eight networks of the second pilot continue for 720 generations, to 1,440 in all, each with its own `gamma`. The scenarios are new: seeds 921
+  and 922 replace 911 and 912. Profiles are `configs/pilot16_mixed_*.yaml`, started with `--start`.
+- **Opponents.** Schedule `best_opponents_v1`: of 32 scenarios per generation, 8 are against squad, 8 against tactical and 4 against each of
+  four frozen networks of the second pilot, from both seats. These are independent 911 and 912 with 0.98, and centralized 911 and 912 with 0.986, at generation 720.
+  Each system gives its two best networks. Four of the eight runs thus also meet their own starting network.
+- **Measure.** Same 100 scenarios from both seats as before, at generations 960, 1,200 and 1,440. The network at 720 is the reference.
+- **Does each network learn?** Same check: at 1,440, its gain over the squad rules against squad and tactical is above two standard errors.
+- **Which horizon?** A value of `gamma` can only be kept if its four networks pass that check. The second pilot showed that this
+  condition was missing: a value that stops one system from learning would bias the comparison. If both values pass, 0.986 is kept if it
+  is better on average and in at least three pairs of four, otherwise 0.98. If one passes, it is kept. If none does, there is no campaign.
+- **Does play stop narrowing?** The four other opponents are still never met in training. The answer is yes if the gain against them rises
+  from 720 to 1,440 on average and in at least six networks of eight.
+
+The runs change both the opponents and the length, so an improvement cannot be credited to one of them alone. Two seeds do not compare the two systems.
 
 ### Proposed plan
 

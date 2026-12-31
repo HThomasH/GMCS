@@ -36,7 +36,7 @@ class Experiment:
 
 # Opponent schedules by profile version. Versions 1 to 5 and 7 needed the removed Python engine.
 SCHEDULES = {6: ("tactical_mix_v1",), 8: ("varied_mix_v2", "varied_mix_v3"),
-             9: ("varied_mix_v3", "best_rules_v1")}
+             9: ("varied_mix_v3", "best_rules_v1", "best_opponents_v1")}
 
 
 def load(path: Path) -> Experiment:

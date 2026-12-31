@@ -73,6 +73,30 @@ def best_rules_v1(settings, pool, stream, generation, count):
                  for i in range(count))
 
 
+def best_opponents_v1(settings, pool, stream, generation, count):
+    """The two strongest scripted policies in half of the games, frozen networks in the others.
+
+    Squad and tactical alternate, and frozen networks take turns.
+    """
+    rules = ("fixed/squad", "fixed/tactical")
+    frozen = sorted(name for name in pool if name.startswith("fixed/")
+                    and name not in (*rules, "fixed/pursuit"))
+    if any(name not in pool for name in rules) or not frozen:
+        raise ValueError("The best opponents require squad, tactical and a frozen network")
+    if stream is Stream.FITNESS:
+        return held_out(settings.seed, {name: pool[name] for name in (*rules, *frozen)},
+                        stream, count)
+    if stream is not Stream.ROLLOUT:
+        raise ValueError("The best opponents only schedule rollout and fitness")
+    if count % 4:
+        raise ValueError("The best opponents require rollout trials in multiples of 4")
+    names, half = [], count // 2
+    for i in range(half):
+        names += rules[i % 2], frozen[(generation * half + i) % len(frozen)]
+    return tuple(Trial(derive(settings.seed, stream, generation, i + 1), name)
+                 for i, name in enumerate(names))
+
+
 def _paired_mix(settings, pool, stream, generation, count, fixed, blocks=1):
     if stream not in (Stream.ROLLOUT, Stream.FITNESS):
         raise ValueError("Paired opponent mixes only schedule rollout and fitness")

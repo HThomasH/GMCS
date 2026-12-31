@@ -17,6 +17,7 @@ torch = pytest.importorskip("torch")
 from gmcs.erl.collection import Trial  # noqa: E402
 from gmcs.erl.opponents import Stream, derive, training_pool  # noqa: E402
 from gmcs.erl.ppo import update  # noqa: E402
+from gmcs.individual.__main__ import main  # noqa: E402
 from gmcs.individual.experiment import (  # noqa: E402
     evaluate_only,
     load,
@@ -28,6 +29,7 @@ from gmcs.individual.experiment import (  # noqa: E402
 from gmcs.individual.learning import fit, returns  # noqa: E402
 from gmcs.individual.matches import collect  # noqa: E402
 from gmcs.individual.opponents import (  # noqa: E402
+    best_opponents_v1,
     best_rules_v1,
     tactical_mix_v1,
     varied_mix_v2,
@@ -353,6 +355,36 @@ def test_training_can_meet_only_the_best_rules(tmp_path, frozen):
                           trained_opponents={"past": entry(frozen[0])}))
 
 
+def test_training_can_mix_the_best_rules_and_frozen_networks():
+    settings = load(CONFIGS / "pilot16_rules_centralized.yaml").settings
+    pool = dict.fromkeys(("fixed/squad", "fixed/tactical", "fixed/pursuit", "current/x",
+                          "fixed/a", "fixed/b", "fixed/c", "fixed/d"))
+    # Worked example: of 32 games per side, 8 are against each script and 4 against each network.
+    trials = best_opponents_v1(settings, pool, Stream.ROLLOUT, 1, 32)
+    assert Counter(trial.opponent for trial in trials) == {
+        "fixed/squad": 8, "fixed/tactical": 8, **{f"fixed/{name}": 4 for name in "abcd"}}
+    rules = best_rules_v1(settings, pool, Stream.ROLLOUT, 1, 32)
+    assert [trial.seed for trial in trials] == [trial.seed for trial in rules]
+    fitness = best_opponents_v1(settings, pool, Stream.FITNESS, 1, 6)
+    assert {trial.opponent for trial in fitness} == set(pool) - {"fixed/pursuit", "current/x"}
+    with pytest.raises(ValueError, match="frozen network"):
+        best_opponents_v1(settings, dict.fromkeys(("fixed/squad", "fixed/tactical")),
+                          Stream.ROLLOUT, 1, 4)
+
+
+def test_the_third_pilot_only_changes_the_opponents_of_the_second():
+    for name in ("rules_centralized", "rules_independent",
+                 "horizon_centralized", "horizon_independent"):
+        before, after = (yaml.safe_load((CONFIGS / f"pilot16_{kind}{name}.yaml").read_text())
+                         for kind in ("", "mixed_"))
+        trained = after.pop("trained_opponents")
+        assert sorted(trained) == ["centralized_911", "centralized_912",
+                                   "independent_911", "independent_912"]
+        assert after.pop("opponent_schedule") == "best_opponents_v1"
+        assert before.pop("opponent_schedule") == "best_rules_v1"
+        assert after == before
+
+
 def test_the_second_pilot_changes_one_thing_at_a_time():
     near, near_alone, far, far_alone = (load(CONFIGS / f"pilot16_{name}.yaml") for name in (
         "rules_centralized", "rules_independent", "horizon_centralized", "horizon_independent"))
@@ -566,7 +598,7 @@ def test_a_network_for_8_units_can_oppose_a_team_of_16(tmp_path, frozen, command
     assert len(matches) == 2 and all(len(m.trajectories) == 16 for m in matches)
 
 
-def test_a_network_with_lists_continues_with_another_team_size(tmp_path, frozen):
+def test_a_network_with_lists_continues_with_another_team_size(tmp_path, frozen, monkeypatch):
     small = commanded(tmp_path, frozen, "centralized", policy_schema=3)
     run(small, tmp_path / "small", seed=1)
     champion = tmp_path / "small" / "generation-1.pt"
@@ -578,6 +610,15 @@ def test_a_network_with_lists_continues_with_another_team_size(tmp_path, frozen)
     assert first["population"][0]["fingerprint"] == trained
     assert first["protocol"]["start_sha256"] == entry(champion)["sha256"]
     assert first["protocol"]["groups"] == [[35, 13], [35, 31]]
+    # The command line passes the network on, and a stopped run resumes the same way.
+    line = ["gmcs", str(config), "--seed", "2", "--start", str(champion), "--output",
+            str(tmp_path / "line")]
+    monkeypatch.setattr("sys.argv", line)
+    main()
+    again = torch.load(tmp_path / "line" / "generation-0.pt", weights_only=True)
+    assert again["population"][0]["fingerprint"] == trained
+    monkeypatch.setattr("sys.argv", [*line, "--resume"])
+    main()
     with pytest.raises(ValueError, match="same kind"):
         run(bigger(tmp_path, frozen, "independent", policy_schema=3), tmp_path / "wrong",
             seed=2, start=champion)

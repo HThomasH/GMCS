@@ -827,5 +827,7 @@ stopped after two generations.
   networks pass, but centralized control passes only with `gamma: 0.986`. By the rule fixed in advance, 0.98 stays (0.986 is better in two pairs of
   four). All eight got worse against opponents they never met. Tables are in [the study](docs/centralized_control.md#result-of-the-second-pilot-at-16-units),
   raw games in `runs/pilot16-rules/evaluation-games.json`. Do not launch the 16-unit campaign as planned.
-- **Proposed, awaiting approval:** a third pilot of about two hours. The eight networks continue to 1,440 generations, half of the games against squad and
-  tactical, half against four frozen networks of the second pilot, two per system.
+- **Third 16-unit pilot approved by the user on 31 December.** The eight networks continue from 720 to 1,440 generations, half of the games against
+  squad and tactical, half against four frozen networks of the second pilot, two per system. Runs are in `runs/pilot16-mixed/`, with `launch.sh` to start
+  or resume. The plan is in [the study](docs/centralized_control.md#third-pilot-at-16-units). The 16-unit campaign still needs the user's approval.
+- The `--start` option of the command line was read but not passed on. It is fixed and tested. No earlier run used it.

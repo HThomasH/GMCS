@@ -1,0 +1,52 @@
+# Third pilot at 16 units, described in docs/centralized_control.md. It continues the networks of
+# pilot16_rules_independent.yaml with --start. Half of the games are against squad and tactical, half
+# against four networks of the second pilot, two per system.
+version: 9
+game_revision: 11
+policy_schema: 3
+execution_mode: command
+command: independent
+base_policy: squad
+simulator: native
+rule_exploration: 0.05
+game_config: front_16_game.yaml
+training_map: front_16.yaml
+unit_config: units_rev10_16.yaml
+# Starting cell of each group of the first team. The other team starts opposite.
+groups: [[35, 13], [35, 31]]
+opponent_schedule: best_opponents_v1
+trained_opponents:
+  centralized_911:
+    checkpoint: ../runs/pilot16-rules/pilot16_horizon_centralized-911/generation-720.pt
+    sha256: d7cbcbba470daab9835e07cb92fd971d424ddf09939108170c9f261325828d17
+  centralized_912:
+    checkpoint: ../runs/pilot16-rules/pilot16_horizon_centralized-912/generation-720.pt
+    sha256: 53e616668302d52ecf447152a2b106b0629e902ef1372dd752a501c9c3b2a4b5
+  independent_911:
+    checkpoint: ../runs/pilot16-rules/pilot16_rules_independent-911/generation-720.pt
+    sha256: 85e48b10a727bcaeb93796cca0791d362aada3b393c6af77df9e556f82ddcdab
+  independent_912:
+    checkpoint: ../runs/pilot16-rules/pilot16_rules_independent-912/generation-720.pt
+    sha256: 5f733ac7e3aff08b2f96dc84810be7201ab5d3d3e8d807a75978c73abc0d4aa4
+max_steps: 1020
+goal_hidden: 24
+train_goals: false
+train_execution: true
+train_types: [tank, ship, drone]
+erl:
+  generations: 720
+  evolution: false
+  population_size: 1
+  elite_count: 1
+  gradient_candidates: 1
+  rollout_episodes: 32
+  fitness_episodes: 1
+  validation_episodes: 4
+  test_episodes: 4
+  history_size: 4
+  hidden: 64
+  learning_rate: 0.003
+  gamma: 0.98
+  epochs: 8
+  workers: 1
+  device: cpu

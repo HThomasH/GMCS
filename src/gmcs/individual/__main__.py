@@ -30,7 +30,7 @@ def main():
             print(args.output / "evaluation.json")
             return
         state = run(args.config, args.output, resume=args.resume, until=args.until,
-                    device=args.device, seed=args.seed)
+                    device=args.device, seed=args.seed, start=args.start)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     path = args.output / f"generation-{state.generation}.json"
