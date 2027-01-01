@@ -847,5 +847,5 @@ stopped after two generations.
   raw files in `runs/compare16/`. The comparison must not be run again. The hourly check is deleted.
 - On 1 January the user asked whether games should be longer. **No:** unfinished duels stop fighting early, and four times more time changes almost nothing. Survivors see each other but stay
   out of range. See [the diagnosis](docs/centralized_control.md#why-duels-reach-the-limit).
-- **Proposed, awaiting the user's decision:** an objective to hold, which gives a reason to attack. It changes the game rules, so 8 and 16 units would be trained again with both systems and a
-  rule fixed in advance. Alternatives: a confirmation at 16 units with the current rules, or the pilot at 32 units.
+- **Decided by the user on 1 January: no objective to hold.** The game rules and durations stay as they are. Do not propose it again.
+- **Proposed, awaiting the user's decision:** a confirmation at 16 units with 16 new networks per system and a rule fixed in advance, about 28 hours, or the pilot at 32 units.
