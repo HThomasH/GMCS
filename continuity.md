@@ -848,4 +848,6 @@ stopped after two generations.
 - On 1 January the user asked whether games should be longer. **No:** unfinished duels stop fighting early, and four times more time changes almost nothing. Survivors see each other but stay
   out of range. See [the diagnosis](docs/centralized_control.md#why-duels-reach-the-limit).
 - **Decided by the user on 1 January: no objective to hold.** The game rules and durations stay as they are. Do not propose it again.
-- **Proposed, awaiting the user's decision:** a confirmation at 16 units with 16 new networks per system and a rule fixed in advance, about 28 hours, or the pilot at 32 units.
+- **Confirmation at 16 units approved by the user on 1 January 2027.** Sixteen new networks per system, seeds 1301 to 1316, same training, same rule, fixture set 2. Runs are in `runs/confirm16/`, with
+  `launch.sh` to start or resume and `check.sh` for the state. The plan is in [the study](docs/centralized_control.md#confirmation-at-16-units). Do not read results before the 32 runs are done. About 28 hours.
+  An hourly check watches it: delete it at the end.

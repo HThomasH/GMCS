@@ -419,3 +419,20 @@ an enemy about 60% of the time, but a unit could fire only 6% of the time. Survi
 and the other has none, so they can hardly reach each other.
 
 A likely reason, not tested: the score only counts surviving units, so nothing pushes a team to finish, and approaching risks a loss.
+
+## Confirmation at 16 units
+
+**Approved by the user on 1 January 2027**, who also decided to keep the game rules as they are, without an objective to hold. Fixed before the first run:
+
+- **Question.** Is centralized control stronger than independent units at 16 units a team? The first campaign was undecided by a very small margin.
+- **Networks.** Sixteen new ones per system, from the rules, seeds 1301 to 1316. Both systems share each seed. The networks of the first campaign take no part, because
+  extending a test that nearly succeeded would make a false verdict more likely. The final network counts, no run is replaced, and a network that fails to learn still counts.
+- **Training.** Exactly that of the [campaign](#campaign-plan), with the same frozen code (`679cde3`): `configs/campaign16_start_*.yaml` for 720 generations, then `configs/campaign16_*.yaml` for 1,680
+  with scenario seeds 1401 to 1416.
+- **Measure.** `scripts/compare_systems.py` once, when all 32 runs are done, with 100 scenarios from both seats, outside networks 58 to 61 and fixture set 2, whose scenarios have not been used
+  at 16 units. This makes 51,200 duels.
+- **Verdict.** The [decision rule](#decision-rule), unchanged, over sixteen networks per system. No result is read before the end, and no more networks are added, whatever the result.
+- **Limits.** Generations 600, 1,200 and 1,800 are also measured. If a system still gains more than 0.03 between the last two measures, the result only holds for this training length.
+
+In a simulation with the spread of the first campaign, a true gap of 0.07 is found 87% of the time, against 49% with eight networks. A gap of 0.05 is found 59% of the time, and 0.03 25%. With
+no gap, each system wins by mistake about 2% of the time. Time: about 28 hours.
