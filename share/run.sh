@@ -20,7 +20,11 @@ send() (  # Encrypt the files of one network that the verdict and the learning c
     openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:$KEY -in $R/send.tar -out $f.part && mv $f.part $f || return 1
   fi
   git add -f $f && { git diff --cached --quiet || git commit -qm "Add the encrypted network $1"; }
-  for wait in 0 5 15 45; do sleep $wait; git push -q origin HEAD:claude/confirm16-share && return 0; done; return 1
+  for wait in 0 5 15 45; do
+    sleep $((wait + RANDOM % 5))
+    # Other machines add their own files to the same branch.
+    git pull -q --rebase origin claude/confirm16-share && git push -q origin HEAD:claude/confirm16-share && return 0
+  done; return 1
 ) >> $R/logs/send.log 2>&1
 one() {
   part start-$1-$2 campaign16_start_$1 $2 $R/start/$1-$2 720 &&
