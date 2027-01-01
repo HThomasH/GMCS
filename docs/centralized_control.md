@@ -397,8 +397,25 @@ Centralized control still gains 0.031 between the last two measures. By the limi
 Win rates and the two remarks below were computed afterwards. They describe the result and are not part of the rule.
 
 - **Half of the duels (51%) reach the time limit.** Centralized control wins 77% of the duels that end before (+0.116) and 58% of those that do not (+0.025).
-  Against outside opponents, 33% of its games reach the limit, against 67% for independent units. The cause has not been studied.
+  Against outside opponents, 33% of its games reach the limit, against 67% for independent units. See [Why duels reach the limit](#why-duels-reach-the-limit).
 - Taken together, weighted by their precision, the two sizes give +0.051, about three standard errors above zero. This was not planned, so it is a reason to test again, not a verdict.
 
 As at 8 units, adding networks now would need a new rule, written before the new runs. With the spread measured here, a true gap of 0.07 would need about 13
 new networks per system to be found 80% of the time, and 17 for 90%.
+
+### Why duels reach the limit
+
+Diagnosis of 1 January 2027, without training: one scenario from both seats for each of the 64 pairs, 128 duels per size, played on to four times the limit.
+
+| | 8 units | 16 units |
+| --- | ---: | ---: |
+| Duels unfinished at the limit | 26% | 53% |
+| Duels unfinished at four times the limit | 22% | 42% |
+| Median time without a shot before the limit, unfinished duels | 578 of 720 ticks | 710 of 1,020 ticks |
+| Mean duel score at the limit, then at four times the limit | +0.054, +0.054 | +0.094, +0.095 |
+
+**Longer games would not help.** Fighting stops early and the leader changes in only 6% of the unfinished duels. At 16 units, during the quiet time of these duels, each side sees
+an enemy about 60% of the time, but a unit could fire only 6% of the time. Survivors watch each other out of range. In 37% of them, one side only has ships
+and the other has none, so they can hardly reach each other.
+
+A likely reason, not tested: the score only counts surviving units, so nothing pushes a team to finish, and approaching risks a loss.

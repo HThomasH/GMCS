@@ -845,5 +845,7 @@ stopped after two generations.
 - **16-unit campaign finished on 1 January 2027: undecided by the rule fixed in advance, leaning toward centralized control.** Duels +0.069, interval −0.003 to +0.141, 67% won.
   Outside opponents +0.062, interval +0.024 to +0.100. Growth of the gap since 8 units: undecided. Tables are in [the study](docs/centralized_control.md#result-of-the-campaign-at-16-units),
   raw files in `runs/compare16/`. The comparison must not be run again. The hourly check is deleted.
-- **Proposed, awaiting approval:** first find out why half of the duels at 16 units reach the time limit, without training. Then choose between a confirmation at 16 units with new
-  networks and a new rule, and the pilot at 32 units.
+- On 1 January the user asked whether games should be longer. **No:** unfinished duels stop fighting early, and four times more time changes almost nothing. Survivors see each other but stay
+  out of range. See [the diagnosis](docs/centralized_control.md#why-duels-reach-the-limit).
+- **Proposed, awaiting the user's decision:** an objective to hold, which gives a reason to attack. It changes the game rules, so 8 and 16 units would be trained again with both systems and a
+  rule fixed in advance. Alternatives: a confirmation at 16 units with the current rules, or the pilot at 32 units.
