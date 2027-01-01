@@ -437,6 +437,7 @@ A likely reason, not tested: the score only counts surviving units, so nothing p
 In a simulation with the spread of the first campaign, a true gap of 0.07 is found 87% of the time, against 49% with eight networks. A gap of 0.05 is found 59% of the time, and 0.03 25%. With
 no gap, each system wins by mistake about 2% of the time. Time: about 28 hours.
 
-**Two machines.** On 1 January, after 6 finished networks and before any result was read, the user approved a second cloud machine to finish sooner. It trains seeds 1316 down to 1310, the first one 1301 to 1309.
+**Four machines.** On 1 January, after 7 finished networks and before any result was read, the user approved three more cloud machines to finish sooner. The first one trains seeds 1301 to 1306, the
+second 1313 to 1316, the third 1310 to 1312 and the fourth 1307 to 1309.
 Both networks of a seed are trained on the same machine, and the code, settings and verdict do not change. The launcher is on the temporary branch `claude/confirm16-share`. The networks
 it exchanges are encrypted there, because the repository is public.

@@ -852,5 +852,6 @@ stopped after two generations.
   `launch.sh` to start or resume and `check.sh` for the state. The plan is in [the study](docs/centralized_control.md#confirmation-at-16-units). Do not read results before the 32 runs are done. About 28 hours.
   On 1 January at 18:05 UTC the container restarted on an older processor, about 2.5 times slower. Nothing was lost and the simulator gives the same scores there. Expected end: 3 January.
   An hourly check watches it: delete it at the end.
-  A second cloud session approved by the user trains seeds 1310 to 1316. It sends each finished network, encrypted, to the temporary branch `claude/confirm16-share` (`share/done/`). The key is
-  in `share.key` of the first session's scratchpad and in the second session's first message, never in the repository. Import its fourteen networks before the verdict, then delete the branch.
+  Three more cloud sessions approved by the user train seeds 1313 to 1316, 1310 to 1312 and 1307 to 1309. This machine trains 1301 to 1306. They send each finished network, encrypted, to the
+  temporary branch `claude/confirm16-share` (`share/done/`). The key is in `share.key` of the first session's scratchpad and in the first message of the other sessions, never in the repository.
+  Import their twenty networks before the verdict, then delete the branch.
