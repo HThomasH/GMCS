@@ -170,8 +170,8 @@ rule, written before the new runs.
 
 ## Next step: 16 units a team
 
-**Status:** the user approved the pilot on 30 December 2026, after the 8-unit result. **The pilot failed its check the same day**, see
-[Pilot result](#pilot-result-at-16-units). The campaign below is not approved and should not start as it is. The groups, maps, durations and network of the larger sizes are in
+**Status:** after three pilots, the campaign finished on 1 January 2027. **Verdict: undecided, leaning toward centralized control**, see
+[Result of the campaign](#result-of-the-campaign-at-16-units). The groups, maps, durations and network of the larger sizes are in
 [From 8 to 64 units a team](scaling.md).
 
 **Question:** does the gap between the two systems grow with the size of the teams? An independent
@@ -362,3 +362,43 @@ These runs do not compare the two systems.
    then 0.13 ± 0.05 gives 0.08 against 0.064, so the gap grows.
 
 Any change to this plan is written here before the campaign starts.
+
+### Result of the campaign at 16 units
+
+The sixteen runs finished without error on 1 January 2027, in 14 hours with stops. Measured once the same day with commit `679cde3`, fixture set 1. **The verdict is undecided**:
+the duel interval contains zero, by a very small margin.
+
+| Measure | 8 units | 16 units |
+| --- | ---: | ---: |
+| Duels, centralized against independent | +0.043 (−0.006 to +0.092) | +0.069 (−0.003 to +0.141) |
+| Score against outside opponents, centralized minus independent | +0.065 (+0.045 to +0.084) | +0.062 (+0.024 to +0.100) |
+| Duels won, drawn, lost by centralized control | 58.7%, 1.6%, 39.7% | 67.1%, 2.2%, 30.7% |
+| Duels from each seat | +0.042 and +0.044 | +0.068 and +0.070 |
+
+**Growth of the gap: undecided.** `d16 - d8` is +0.026, below the threshold of 0.087.
+
+Seven centralized networks of eight have a positive mean in their duels, from −0.028 to +0.183. This spread is the reason for the wide interval.
+
+| Opponent at 16 units | Centralized: score, wins | Independent: score, wins |
+| --- | ---: | ---: |
+| All seven outside opponents | +0.201, 88.2% | +0.139, 84.5% |
+| Squad rules | +0.284, 95.7% | +0.194, 91.4% |
+| Tactical rules | +0.260, 94.2% | +0.151, 83.0% |
+
+Mean score against outside opponents during training:
+
+| Generation | 600 | 1,200 | 1,800 | 2,400 |
+| --- | ---: | ---: | ---: | ---: |
+| Centralized | 0.147 | 0.142 | 0.169 | 0.201 |
+| Independent | 0.148 | 0.111 | 0.133 | 0.139 |
+
+Centralized control still gains 0.032 between the last two measures. By the limit fixed in advance, this result only holds for this training length.
+
+Win rates and the two remarks below were computed afterwards. They describe the result and are not part of the rule.
+
+- **Half of the duels (51%) reach the time limit.** Centralized control wins 77% of the duels that end before (+0.116) and 58% of those that do not (+0.025).
+  Against outside opponents, 33% of its games reach the limit, against 67% for independent units. The cause has not been studied.
+- Taken together, weighted by their precision, the two sizes give +0.051, about three standard errors above zero. This was not planned, so it is a reason to test again, not a verdict.
+
+As at 8 units, adding networks now would need a new rule, written before the new runs. With the spread measured here, a true gap of 0.07 would need about 13
+new networks per system to be found 80% of the time, and 17 for 90%.

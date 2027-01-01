@@ -842,3 +842,8 @@ stopped after two generations.
 - **16-unit campaign approved by the user on 31 December**, who asked for regular checks that it is not down. Runs are in `runs/campaign16/`, with `launch.sh` to start or
   resume. Each network runs in two parts, `start` (720 generations) then the rest (1,680). When all sixteen are done, run
   `scripts/compare_systems.py` once with fixture set 1, following [the plan](docs/centralized_control.md#campaign-plan). An hourly check watches it: delete it at the end.
+- **16-unit campaign finished on 1 January 2027: undecided by the rule fixed in advance, leaning toward centralized control.** Duels +0.069, interval −0.003 to +0.141, 67% won.
+  Outside opponents +0.062, interval +0.024 to +0.100. Growth of the gap since 8 units: undecided. Tables are in [the study](docs/centralized_control.md#result-of-the-campaign-at-16-units),
+  raw files in `runs/compare16/`. The comparison must not be run again. The hourly check is deleted.
+- **Proposed, awaiting approval:** first find out why half of the duels at 16 units reach the time limit, without training. Then choose between a confirmation at 16 units with new
+  networks and a new rule, and the pilot at 32 units.
