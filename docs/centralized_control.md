@@ -392,7 +392,7 @@ Mean score against outside opponents during training:
 | Centralized | 0.147 | 0.142 | 0.169 | 0.201 |
 | Independent | 0.148 | 0.111 | 0.133 | 0.139 |
 
-Centralized control still gains 0.032 between the last two measures. By the limit fixed in advance, this result only holds for this training length.
+Centralized control still gains 0.031 between the last two measures. By the limit fixed in advance, this result only holds for this training length.
 
 Win rates and the two remarks below were computed afterwards. They describe the result and are not part of the rule.
 
