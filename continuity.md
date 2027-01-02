@@ -858,4 +858,7 @@ stopped after two generations.
   The temporary branch is kept for now: it is the only copy of twenty networks outside the first session's container. Delete it when the user agrees.
 - **Pilot at 32 units approved by the user on 2 January 2027.** Two networks per system, seeds 931 and 932, 720 generations from the rules, `configs/pilot32_*.yaml`. Runs are in `runs/pilot32/`, with `launch.sh` to
   start or resume and `check.sh` for the state. The plan is in [the study](docs/centralized_control.md#pilot-at-32-units). Two to three hours on one machine. More machines would not make it faster.
+- **Standing request of the user, 2 January 2027:** when a pilot or a long training ends, put its best game on the [viewer site](prototypes/viewer3d/README.md). Say on the site what the networks are, and choose a lively game that ends before the limit.
+  The games are shown because they are lively, not as evidence. The user also wants a good game of 32 against 32 there, from the pilot at 32 units.
+  The game of the confirmation at 16 units is published and opens first: centralized 1311 against independent 1311, `runs/viewer3d/confirm16.yaml`. It replaces the pilot's game between the same two systems.
 - **Not approved:** a campaign at 32 units and anything at 64. Several machines would make a campaign faster.
