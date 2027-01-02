@@ -260,6 +260,16 @@ export function createDirector(match, world, end = match.last) {
     return {...chosen, total: best};
   }
 
+  // A tall screen steps back to keep the action in the picture, unless a hill would then hide it.
+  function stepBack(scene) {
+    const hidden = k => scene.checks.reduce((sum, {time}) => {
+      place(scene, scene.shot, time, eye, look);
+      eye.sub(look).multiplyScalar(k).add(look);
+      return sum + clear(eye, look) + Math.max(0, world.height(eye.x, eye.z) + 0.16 - eye.y) * 9;
+    }, 0), least = hidden(1);
+    return [1.35, 1.25, 1.15].find(k => hidden(k) <= least + 0.02) ?? 1;
+  }
+
   let current = null;
   return {
     scenes,
@@ -271,14 +281,14 @@ export function createDirector(match, world, end = match.last) {
     frame(time, clock, at, target, aspect) {
       const scene = scenes.findLast(s => s.start <= time) ?? scenes[0], old = current;
       current = scene;
-      const fit = aspect < 1 ? 1.35 : 1;
+      const tall = aspect < 1;
       if (scene.kind === "opening") {
-        const t = time / scene.end, angle = 2.75 + t * 0.35 + (time === 0 ? Math.sin(clock * 0.08) * 0.25 : 0), r = (25 - 10 * t) * fit;
+        const t = time / scene.end, angle = 2.75 + t * 0.35 + (time === 0 ? Math.sin(clock * 0.08) * 0.25 : 0), r = (25 - 10 * t) * (tall ? 1.35 : 1);
         target.set(0, 0, 1.5);
         at.set(Math.sin(angle) * r * 0.9, 6.5 - 3 * t, -Math.cos(angle) * r * 0.9);
       } else {
         place(scene, scene.shot, time, at, target);
-        if (fit > 1 && scene.shot.kind !== "drone") at.sub(target).multiplyScalar(fit).add(target);
+        if (tall && scene.shot.kind !== "drone") at.sub(target).multiplyScalar(scene.back ??= stepBack(scene)).add(target);
       }
       return old !== scene;
     },
