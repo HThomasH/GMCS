@@ -7,7 +7,8 @@ It [failed its check](centralized_control.md#pilot-result-at-16-units): only one
 In the [second pilot](centralized_control.md#result-of-the-second-pilot-at-16-units), six of eight did, but centralized control only with a longer horizon.
 In the [third pilot](centralized_control.md#result-of-the-third-pilot-at-16-units), all four networks with the longer horizon did.
 **The user approved the 16-unit [campaign](centralized_control.md#campaign-plan) on 31 December 2026.
-It [finished undecided](centralized_control.md#result-of-the-campaign-at-16-units). No pilot or campaign at 32 or 64 is approved.**
+It [finished undecided](centralized_control.md#result-of-the-campaign-at-16-units). The [confirmation](centralized_control.md#result-of-the-confirmation-at-16-units), with sixteen new networks per system,
+gave its verdict on 2 January 2027: centralized control is stronger at 16 units. No pilot or campaign at 32 or 64 is approved.**
 
 Sizes are 8, 16, 32 and 64 units a team. The user chose powers of two and dropped 80 units.
 

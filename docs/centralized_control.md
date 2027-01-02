@@ -452,5 +452,30 @@ The 32 runs finished without error on 2 January 2027. All used the same code and
 | Duels, centralized against independent | +0.069 (−0.003 to +0.141) | +0.109 (+0.075 to +0.143) |
 | Score against outside opponents, centralized minus independent | +0.062 (+0.024 to +0.100) | +0.072 (+0.048 to +0.095) |
 | Duels from each seat | +0.068 and +0.070 | +0.112 and +0.106 |
+| Duels won, drawn, lost by centralized control | 67.1%, 2.2%, 30.7% | 75.6%, 2.0%, 22.4% |
 
 All sixteen centralized networks have a positive mean in their duels, from +0.011 to +0.200. Fifteen of the sixteen independent networks lose on average. The best one, seed 1311, ties (−0.001).
+
+| Opponent at 16 units | Centralized: score, wins | Independent: score, wins |
+| --- | ---: | ---: |
+| All seven outside opponents | +0.215, 90.8% | +0.143, 84.7% |
+| Squad rules | +0.313, 98.0% | +0.194, 91.6% |
+| Tactical rules | +0.279, 95.9% | +0.146, 82.1% |
+| Network 60, former reference | +0.176, 87.5% | +0.140, 86.4% |
+
+Mean score against outside opponents during training:
+
+| Generation | 600 | 1,200 | 1,800 | 2,400 |
+| --- | ---: | ---: | ---: | ---: |
+| Centralized | 0.138 | 0.173 | 0.217 | 0.215 |
+| Independent | 0.151 | 0.130 | 0.133 | 0.143 |
+
+Neither system gains more than 0.03 between the last two measures (−0.002 and +0.010), so the reservation about training length does not apply here.
+
+The remarks below were computed afterwards. They describe the result and are not part of the rule.
+
+- **Where the advantage shows.** 54% of the duels reach the time limit. Centralized control wins 88% of the duels that end before (+0.181) and 65% of those that do not (+0.049).
+- **Growth of the gap since 8 units: a sign, not a verdict.** The confirmation did not plan this measure. The [rule of the first campaign](#campaign-plan), applied to these sixteen networks alone, would say
+  that the gap grows: +0.066, above the threshold of 0.060. With both campaigns at 16 units together, weighted by their precision, the gap is +0.100 at 16 units against +0.043 at 8, a difference of +0.057, about three standard errors.
+  Map, composition, duration, learning horizon and training opponents change with the size, so the number of units cannot be credited alone. A third size would test it.
+- **What the verdict covers.** These maps, teams, orders and training. Centralized control shares all information and also decides for every unit, so the verdict does not say which of the two gives the advantage.

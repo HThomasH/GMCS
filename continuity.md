@@ -850,8 +850,10 @@ stopped after two generations.
 - **Decided by the user on 1 January: no objective to hold.** The game rules and durations stay as they are. Do not propose it again.
 - **Confirmation at 16 units approved by the user on 1 January 2027.** Sixteen new networks per system, seeds 1301 to 1316, same training, same rule, fixture set 2. Runs are in `runs/confirm16/`, with
   `launch.sh` to start or resume and `check.sh` for the state. The plan is in [the study](docs/centralized_control.md#confirmation-at-16-units). Do not read results before the 32 runs are done. About 28 hours.
-  On 1 January at 18:05 UTC the container restarted on an older processor, about 2.5 times slower. Nothing was lost and the simulator gives the same scores there. Expected end: 3 January.
-  An hourly check watches it: delete it at the end.
-  Three more cloud sessions approved by the user train seeds 1313 to 1316, 1310 to 1312 and 1307 to 1309. This machine trains 1301 to 1306. They send each finished network, encrypted, to the
-  temporary branch `claude/confirm16-share` (`share/done/`). The key is in `share.key` of the first session's scratchpad and in the first message of the other sessions, never in the repository.
-  Import their twenty networks before the verdict, then delete the branch.
+  Three more cloud sessions approved by the user trained seeds 1307 to 1316 and sent their networks, encrypted, on the temporary branch `claude/confirm16-share` (`share/done/`). The key is in `share.key`
+  of the first session's scratchpad and in the first message of the other sessions, never in the repository.
+- **Confirmation finished on 2 January 2027: centralized control is stronger at 16 units, by the rule fixed in advance.** Duels +0.109, interval +0.075 to +0.143, 75.6% won. Outside opponents +0.072, interval
+  +0.048 to +0.095. No reservation about training length. The gap seems larger than at 8 units (+0.043), but this measure was not planned. Tables are in
+  [the study](docs/centralized_control.md#result-of-the-confirmation-at-16-units), raw files in `runs/compare-confirm16/`. The comparison must not be run again. The hourly check is deleted.
+  The temporary branch is kept for now: it is the only copy of twenty networks outside the first session's container. Delete it when the user agrees.
+- **Proposed on 2 January, awaiting approval:** a pilot at 32 units, two networks per system, before any campaign at that size. 64 units after that.
