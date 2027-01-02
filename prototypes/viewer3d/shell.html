@@ -22,8 +22,9 @@ __HEAD__
   .sides { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: end; text-shadow: 0 1px 4px rgb(0 0 0 / .8); }
   .side { min-width: 0; } .side:last-child { text-align: right; }
   .side strong { display: block; font-size: 15px; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .army { display: flex; gap: 3px; } .side:last-child .army { justify-content: flex-end; }
+  .army { display: flex; flex-wrap: wrap; gap: 3px; } .side:last-child .army { justify-content: flex-end; }
   .army svg { width: 22px; height: 22px; pointer-events: auto; cursor: pointer; filter: drop-shadow(0 1px 2px #000); }
+  .army svg { flex: none; } .many .army svg { width: 16px; height: 16px; }
   .army svg.lost { opacity: .22; fill: #cdd6dc !important; }
   #clock { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; }
   .balance { position: relative; height: 5px; margin-top: 6px; background: #ff5a3c; }
@@ -74,7 +75,7 @@ __HEAD__
   footer { transition: opacity .5s, transform .5s; } .idle footer { opacity: 0; transform: translate(-50%, 30px); } .idle #scene { cursor: none; } .idle .side strong { opacity: .8; }
   @media (max-width: 760px) {
     #feed { top: auto; bottom: 178px; right: 10px; font-size: 12px; } #feed .kill { font-size: 13px; } #card { top: 100px; left: 10px; width: 210px; }
-    footer { padding: 4px 8px 8px; } .row { gap: 6px; } .row > label > span { display: none; } select { max-width: 118px; } .army svg { width: 17px; height: 17px; } .side strong { font-size: 13px; } .spacer { display: none; }
+    footer { padding: 4px 8px 8px; } .row { gap: 6px; } .row > label > span { display: none; } select { max-width: 118px; } .army svg { width: 17px; height: 17px; } .many .army { gap: 2px; } .many .army svg { width: 11px; height: 11px; } .side strong { font-size: 13px; } .spacer { display: none; }
     .pop { position: fixed; left: 10px; right: 10px; bottom: 150px; width: auto !important; }
   }
   body:has(#intro.open) #tags { visibility: hidden; }

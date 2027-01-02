@@ -260,6 +260,8 @@ const story = [...match.shots.map(shot => ({tick: shot.time, shot})), ...match.d
 const clockText = tick => { const s = Math.floor(tick / 2); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 names.forEach((name, i) => { $(`name${i}`).textContent = name; });
 const ICON = {tank: "M2 13h20l-2 5H4zM6 8h9v4H6zM15 9h8v1.6h-8z", ship: "M1 14h22l-4 6H5zM8 8h7v5H8zM11 3h1.5v5H11z", drone: "M9 10h6v4H9zM2 6h7v1.6H2zM15 6h7v1.6h-7zM2 16h7v1.6H2zM15 16h7v1.6h-7zM5 7l5 4-1 1-5-4zM19 7l-5 4 1 1 5-4zM5 17l5-4-1-1-5 4zM19 17l-5-4 1-1 5 4z"};
+// Large teams get smaller icons, on several rows.
+document.body.classList.toggle("many", match.units.length > 16);
 for (const unit of match.units) {
   const e = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   e.setAttribute("viewBox", "0 0 24 24");
