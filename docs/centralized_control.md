@@ -441,3 +441,16 @@ no gap, each system wins by mistake about 2% of the time. Time: about 28 hours.
 second 1313 to 1316, the third 1310 to 1312 and the fourth 1307 to 1309.
 Both networks of a seed are trained on the same machine, and the code, settings and verdict do not change. The launcher is on the temporary branch `claude/confirm16-share`. The networks
 it exchanges are encrypted there, because the repository is public.
+
+### Result of the confirmation at 16 units
+
+The 32 runs finished without error on 2 January 2027. All used the same code and settings: only the seeds differ. Measured once the same day with commit `679cde3`, fixture set 2.
+**The verdict is that centralized control is stronger**: the duel interval is above zero, the mean is positive from both seats, and centralized control is also stronger against outside opponents.
+
+| Measure | First campaign, 8 networks per system | Confirmation, 16 networks per system |
+| --- | ---: | ---: |
+| Duels, centralized against independent | +0.069 (−0.003 to +0.141) | +0.109 (+0.075 to +0.143) |
+| Score against outside opponents, centralized minus independent | +0.062 (+0.024 to +0.100) | +0.072 (+0.048 to +0.095) |
+| Duels from each seat | +0.068 and +0.070 | +0.112 and +0.106 |
+
+All sixteen centralized networks have a positive mean in their duels, from +0.011 to +0.200. Fifteen of the sixteen independent networks lose on average. The best one, seed 1311, ties (−0.001).
