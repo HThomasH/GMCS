@@ -856,4 +856,6 @@ stopped after two generations.
   +0.048 to +0.095. No reservation about training length. The gap seems larger than at 8 units (+0.043), but this measure was not planned. Tables are in
   [the study](docs/centralized_control.md#result-of-the-confirmation-at-16-units), raw files in `runs/compare-confirm16/`. The comparison must not be run again. The hourly check is deleted.
   The temporary branch is kept for now: it is the only copy of twenty networks outside the first session's container. Delete it when the user agrees.
-- **Proposed on 2 January, awaiting approval:** a pilot at 32 units, two networks per system, before any campaign at that size. 64 units after that.
+- **Pilot at 32 units approved by the user on 2 January 2027.** Two networks per system, seeds 931 and 932, 720 generations from the rules, `configs/pilot32_*.yaml`. Runs are in `runs/pilot32/`, with `launch.sh` to
+  start or resume and `check.sh` for the state. The plan is in [the study](docs/centralized_control.md#pilot-at-32-units). Two to three hours on one machine. More machines would not make it faster.
+- **Not approved:** a campaign at 32 units and anything at 64. Several machines would make a campaign faster.

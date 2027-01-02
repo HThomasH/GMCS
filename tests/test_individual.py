@@ -396,6 +396,18 @@ def test_the_campaign_of_16_units_follows_the_recipe_of_the_pilots():
             assert ours == tested
 
 
+def test_the_pilot_of_32_units_follows_the_recipe_of_16():
+    for command in ("centralized", "independent"):
+        ours, recipe, design = (yaml.safe_load((CONFIGS / f"{name}_{command}.yaml").read_text())
+                                for name in ("pilot32", "campaign16_start", "campaign32"))
+        # Worked example: 16 scenarios from both seats are 32 games, 16 against each script.
+        assert (ours["erl"].pop("rollout_episodes"), ours["erl"].pop("gamma")) == (16, 0.99)
+        del recipe["erl"]["rollout_episodes"], recipe["erl"]["gamma"]
+        for field in ("game_config", "training_map", "unit_config", "groups", "max_steps"):
+            assert ours.pop(field) == design[field] != recipe.pop(field)
+        assert ours == recipe
+
+
 def test_the_second_pilot_changes_one_thing_at_a_time():
     near, near_alone, far, far_alone = (load(CONFIGS / f"pilot16_{name}.yaml") for name in (
         "rules_centralized", "rules_independent", "horizon_centralized", "horizon_independent"))
@@ -553,6 +565,7 @@ def test_long_profile_only_changes_the_number_of_generations(experiment):
     ("campaign8_centralized", "campaign8_independent"),
     ("campaign16_start_centralized", "campaign16_start_independent"),
     ("campaign16_centralized", "campaign16_independent"),
+    ("pilot32_centralized", "pilot32_independent"),
 ))
 def test_a_centralized_profile_and_its_control_differ_only_in_command(monkeypatch, profile):
     # The frozen opponents are generated files outside source control.

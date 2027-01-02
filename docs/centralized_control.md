@@ -479,3 +479,22 @@ The remarks below were computed afterwards. They describe the result and are not
   that the gap grows: +0.066, above the threshold of 0.060. With both campaigns at 16 units together, weighted by their precision, the gap is +0.100 at 16 units against +0.043 at 8, a difference of +0.057, about three standard errors.
   Map, composition, duration, learning horizon and training opponents change with the size, so the number of units cannot be credited alone. A third size would test it.
 - **What the verdict covers.** These maps, teams, orders and training. Centralized control shares all information and also decides for every unit, so the verdict does not say which of the two gives the advantage.
+
+## Pilot at 32 units
+
+**Approved by the user on 2 January 2027**, after the confirmation at 16 units. Fixed before the runs:
+
+- **Question.** Do both systems learn at this size, and in how many generations? Two seeds do not compare the two systems.
+- **Runs.** Two networks per system, from the rules, seeds 931 and 932, 720 generations, with `configs/pilot32_*.yaml`. This is the first part of the recipe of the 16-unit campaign. What changes comes
+  from [the design of this size](scaling.md#design): map, composition, groups, limit of 1,440 ticks, 16 scenarios per generation from both seats instead of 32, and `gamma: 0.99` instead of 0.986, scaled to the map.
+- **Opponents.** Schedule `best_rules_v1`: 8 scenarios against squad and 8 against tactical. They were measured again on this map, 40 scenarios from both seats, fixture set 97. They remain the best
+  scripted policies and are about equal: squad scores −0.026 against tactical, which scores +0.012 against squad (standard errors 0.007). Both win every game against pursuit, which is left out.
+- **Measure.** 100 scenarios from both seats, fixture set 96, at generations 120, 240, 480 and 720.
+- **Does each network learn?** Same check as at 16 units: at 720, its mean score against squad and tactical is above that of the squad rules in the same games by more than two standard errors.
+- **Does progress carry over?** Also measured against four opponents never met in training: pursuit, network 60 and the two networks of seed 1311 of the confirmation, one per system, trained at 16 units. This is reported and decides nothing.
+- **What next?** If all four networks learn, a campaign can be proposed to the user. If one does not, its training is studied or extended first. The share of games that reach the limit is reported.
+
+Before the pilot, centralized network 1311 already beats the squad rules on this map without training there: the rules score −0.092 and win 11% of the games. Independent network 1311 loses to them, by 0.079. This is one network of
+each system, the strongest of its kind in the confirmation. The pilot still starts from the rules, as the user wants for both systems.
+
+Measured time per generation: 8.5 seconds for centralized control and 5.5 for independent units, the same for one network alone as for four at once. Two to three hours are expected, since games get longer during training.
